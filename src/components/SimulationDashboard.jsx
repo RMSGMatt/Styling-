@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState, useRef } from "react";
 import MapView from "./MapView";
 import ScenarioBuilder from "./ScenarioBuilder";
+import ScenarioLayers from "./ScenarioLayers";
+import { buildLayer, mergeLayer, isTriggerScenario } from "./scenarioLayers";
 import { Line } from "react-chartjs-2";
 import Select from "react-select";
 import Papa from "papaparse";
@@ -1874,7 +1876,7 @@ export default function SimulationDashboard({
         const res = await fetch(`${API_BASE}/api/narrative/generate`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("token") || localStorage.getItem("access_token") || ""}` },
-          body: JSON.stringify({ scenario: runName || "Supply chain disruption scenario", kpis: { serviceLevelPct: execOnTimePct, peakBacklogUnits: execPeakBacklog, timeToRecoverDays: execTtrDays, timeToSurviveDays: execTtsDays, demandAtRiskUnits: execLateUnits, facilitiesImpacted: 0, revenueExposure: execRevenueExposure } })
+          body: JSON.stringify({ scenario: (layerInfo ? `${scenarioData.name}. ${layerInfo.delta}` : runName) || "Supply chain disruption scenario", kpis: { serviceLevelPct: execOnTimePct, peakBacklogUnits: execPeakBacklog, timeToRecoverDays: execTtrDays, timeToSurviveDays: execTtsDays, demandAtRiskUnits: execLateUnits, facilitiesImpacted: 0, revenueExposure: execRevenueExposure } })
         });
         const data = await res.json();
         if (data.status === "success" && data.narrative) {
@@ -2143,6 +2145,17 @@ export default function SimulationDashboard({
           scenarioData.demandAdjustments.forEach((adj) => { rows.forEach((row) => { const sku = row.sku || row.SKU; const facility = row.facility || row.Facility || row.plant || row.Plant; const matchesSku = !adj.sku || sku?.toString().trim() === adj.sku.trim(); const matchesFacility = !adj.facility || facility?.toString().trim() === adj.facility.trim(); if (matchesSku && matchesFacility) { const original = Number(row.demand || row.Demand || 0) || 0; const delta = adj.changeType === "absolute" ? Number(adj.value || 0) : (Number(adj.value || 0) / 100) * original; row.demand = original + delta; } }); });
           transformedDemand = Papa.unparse(rows);
         }
+        // An Early Warning launch carries the scenario's parameters but no disruption rows: build them on this network.
+        if (!scenarioData?.disruptionScenarios?.length && !scenarioData?.layers?.length && isTriggerScenario(scenarioData?.name)) {
+          const built = await buildLayer({ key: scenarioData.name, params: scenarioData.supply_reduction_pct != null ? scenarioData : null, files, apiBase: API_BASE });
+          if (!built.ok) { alert(built.message); return; }
+          Object.assign(scenarioData, mergeLayer(scenarioData, built.layer, "replace", null));
+        }
+        if (scenarioData?.layers?.length) {
+          const ran = scenarioData.layers.map((l) => l.key).join("|");
+          scenarioData.lastRunLayers = ran;
+          setScenarioData((prev) => ({ ...(prev && Object.keys(prev).length ? prev : scenarioData), lastRunLayers: ran }));
+        }
         if (!scenarioData?.disruptionScenarios?.length) { try { const stored = localStorage.getItem("forc_active_scenario"); if (stored) Object.assign(scenarioData, JSON.parse(stored)); } catch { } }
         if (scenarioData?.disruptionScenarios?.length) {
           const scenarioRows = scenarioData.disruptionScenarios.map((scenario) => ({ start_date: scenario.startDate || scenario.start_date || "2025-01-01", end_date: scenario.endDate || scenario.end_date || "2025-01-10", facility: scenario.facility || "ScenarioFacility", sku: scenario.sku || "", severity: scenario.severity !== undefined && scenario.severity !== null && scenario.severity !== "" ? scenario.severity : 1.0, production_impact: scenario.production_impact !== undefined ? scenario.production_impact : scenario.severity, shipping_impact: scenario.shipping_impact !== undefined ? scenario.shipping_impact : 0.0 }));
@@ -2176,7 +2189,7 @@ export default function SimulationDashboard({
                 const from = row.from_facility ?? row.from ?? row.src ?? row.source;
                 const to = row.to_facility ?? row.to ?? row.dst ?? row.destination;
                 const skuOk = !adj.sku || norm(row.sku ?? row.SKU) === norm(adj.sku);
-                if (skuOk && norm(from) === norm(adj.from_facility) && norm(to) === norm(adj.to_facility)) {
+                if (skuOk && norm(from) === norm(adj.from_facility) && (!adj.to_facility || norm(to) === norm(adj.to_facility))) {
                   const key = ["lead_time_days", "lead_time", "lt"].find((k) => k in row) || "lead_time_days";
                   row[key] = String((Number(row[key]) || 0) + add);
                   hit += 1;
@@ -2245,8 +2258,35 @@ export default function SimulationDashboard({
     firstServiceImpactDate: kpis?.firstServiceImpactDate ?? null,
   };
 
+  // Layered disruptions: describe the run when it had two or more Early Warning layers.
+  const layerInfo = (() => {
+    const ls = scenarioData?.layers || [];
+    if (ls.length < 2 || !hasNarrativeRun || scenarioData?.lastRunLayers !== ls.map((l) => l.key).join("|")) return null;
+    const b = scenarioData?.layerBase;
+    const last = ls[ls.length - 1];
+    let delta = "";
+    if (b && Number.isFinite(b.service)) {
+      delta = `Against ${b.label} alone, adding ${last.label} took service from ${b.service.toFixed(1)}% to ${execOnTimePct.toFixed(1)}%`;
+      if (typeof b.revenue === "number" && typeof execRevenueExposure === "number") delta += ` and revenue at risk from ${formatCurrencyCompact(b.revenue)} to ${formatCurrencyCompact(execRevenueExposure)}`;
+      delta += ".";
+      if (Math.abs(execOnTimePct - b.service) < 0.2) delta += ` The second disruption hit lines that were already short, so it added little. Start it later (after the first has drained stock) to see the two compound.`;
+    }
+    return { title: `Layered disruptions: ${ls.length} running at once`, items: ls, delta };
+  })();
+  const layeredCallout = () => layerInfo && (
+    <div className="rounded-xl border p-4" style={{ borderColor: "rgba(245,158,11,0.45)", background: "rgba(245,158,11,0.06)" }}>
+      <p className="text-[11px] uppercase tracking-[0.18em] text-amber-300/90 mb-1">{layerInfo.title}</p>
+      <ul className="text-xs text-slate-200 space-y-0.5 mb-1">
+        {layerInfo.items.map((l, i) => <li key={l.key}>{i + 1}. {l.label}: {l.parts.join(", ").replace(/_/g, " ")} ({l.window.start} to {l.window.end})</li>)}
+      </ul>
+      {layerInfo.delta && <p className="text-xs text-slate-300">{layerInfo.delta}</p>}
+      <p className="text-[11px] text-slate-400 mt-1">Overlapping disruptions compound: stock spent covering the first is not there for the second.</p>
+    </div>
+  );
+
   const renderImpactSummary = () => (
     <div className="space-y-6">
+      {layeredCallout()}
       <div
         className="rounded-2xl p-5 shadow-xl border"
         style={{
@@ -2726,6 +2766,16 @@ export default function SimulationDashboard({
               );
             })()}
           </div>
+
+          <ScenarioLayers
+            files={files}
+            apiBase={API_BASE}
+            scenarioData={scenarioData}
+            setScenarioData={setScenarioData}
+            snapshot={{ service: Number(kpis?.onTimeFulfillment ?? 0), revenue: typeof scorecard?.revenue_at_risk === "number" ? scorecard.revenue_at_risk : null, backlog: Number(kpis?.peakBacklogUnits ?? kpis?.peakBacklog ?? 0) }}
+            onRun={() => handleRunSimulationWithScenario(null, runName)}
+          />
+          {layeredCallout()}
 
           <ScenarioBuilder
             scenarioData={scenarioData}
