@@ -2274,7 +2274,7 @@ export default function SimulationDashboard({
     <div className="rounded-xl border p-4" style={{ borderColor: "rgba(245,158,11,0.45)", background: "rgba(245,158,11,0.06)" }}>
       <p className="text-[11px] uppercase tracking-[0.18em] text-amber-300/90 mb-1">{layerInfo.title}</p>
       <p className="text-xs text-slate-200 mb-1">{layerInfo.labels.join(" + ")}</p>
-      <p className="text-xs text-slate-300">{layerInfo.text}{layerInfo.metric === "revenue" && layerInfo.effect ? ` Overlap effect: ${layerInfo.effect > 0 ? "+" : ""}${formatCurrencyCompact(layerInfo.effect)} of revenue at risk.` : ""}</p>
+      <p className="text-xs text-slate-300">{layerInfo.text}{layerInfo.metric === "revenue" && layerInfo.effect > 0 ? ` Overlap effect: +${formatCurrencyCompact(layerInfo.effect)} of revenue at risk.` : ""}</p>
       {layerInfo.best && <p className="text-xs text-slate-200 mt-1"><span style={{ color: "#9FD63A" }}>Best way through:</span> {layerInfo.best}</p>}
     </div>
   );

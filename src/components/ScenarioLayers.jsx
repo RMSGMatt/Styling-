@@ -178,7 +178,8 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined }) {
             </div>
             <div className="rounded-md p-2" style={{ background: v.effect > 0 ? "rgba(239,68,68,0.15)" : "rgba(46,196,166,0.12)" }}>
               <p className="text-[11px]" style={{ color: v.effect > 0 ? "#fca5a5" : "#5eead4" }}>Overlap effect</p>
-              <p className="text-base font-semibold" style={{ color: v.effect > 0 ? "#fca5a5" : "#5eead4" }}>{v.effect > 0 ? "+" : ""}{fmt(v.effect)}</p>
+              <p className="text-base font-semibold" style={{ color: v.effect > 0 ? "#fca5a5" : "#5eead4" }}>{v.effect > 0 ? `+${fmt(v.effect)}` : fmt(0)}</p>
+              {v.effect < 0 && <p className="text-[10px] text-slate-400">Nothing added: together cost less than the sum</p>}
             </div>
           </div>
           <p className="text-xs text-slate-200 mt-2">{v.text}</p>
