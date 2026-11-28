@@ -1876,7 +1876,7 @@ export default function SimulationDashboard({
         const res = await fetch(`${API_BASE}/api/narrative/generate`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("token") || localStorage.getItem("access_token") || ""}` },
-          body: JSON.stringify({ scenario: (layerInfo ? `${scenarioData.name}. ${layerInfo.delta}` : runName) || "Supply chain disruption scenario", kpis: { serviceLevelPct: execOnTimePct, peakBacklogUnits: execPeakBacklog, timeToRecoverDays: execTtrDays, timeToSurviveDays: execTtsDays, demandAtRiskUnits: execLateUnits, facilitiesImpacted: 0, revenueExposure: execRevenueExposure } })
+          body: JSON.stringify({ scenario: (layerInfo ? `${scenarioData.name}. ${layerInfo.text}` : runName) || "Supply chain disruption scenario", kpis: { serviceLevelPct: execOnTimePct, peakBacklogUnits: execPeakBacklog, timeToRecoverDays: execTtrDays, timeToSurviveDays: execTtsDays, demandAtRiskUnits: execLateUnits, facilitiesImpacted: 0, revenueExposure: execRevenueExposure } })
         });
         const data = await res.json();
         if (data.status === "success" && data.narrative) {
@@ -2110,6 +2110,7 @@ export default function SimulationDashboard({
     try {
       const activeScenario = (() => {
         try {
+          if (scenarioOverride && typeof scenarioOverride === "object" && Object.keys(scenarioOverride).length > 0) return { ...scenarioOverride };
           if (scenarioData && typeof scenarioData === "object" && Object.keys(scenarioData).length > 0) return scenarioData;
           const raw = localStorage.getItem("currentScenarioJSON");
           if (raw) { const parsed = JSON.parse(raw); if (parsed && typeof parsed === "object" && Object.keys(parsed).length > 0) return parsed; }
@@ -2258,29 +2259,18 @@ export default function SimulationDashboard({
     firstServiceImpactDate: kpis?.firstServiceImpactDate ?? null,
   };
 
-  // Layered disruptions: describe the run when it had two or more Early Warning layers.
+  // Layered disruptions: the combined run on screen came from the War Room's layered panel; say so, with the overlap effect.
   const layerInfo = (() => {
-    const ls = scenarioData?.layers || [];
-    if (ls.length < 2 || !hasNarrativeRun || scenarioData?.lastRunLayers !== ls.map((l) => l.key).join("|")) return null;
-    const b = scenarioData?.layerBase;
-    const last = ls[ls.length - 1];
-    let delta = "";
-    if (b && Number.isFinite(b.service)) {
-      delta = `Against ${b.label} alone, adding ${last.label} took service from ${b.service.toFixed(1)}% to ${execOnTimePct.toFixed(1)}%`;
-      if (typeof b.revenue === "number" && typeof execRevenueExposure === "number") delta += ` and revenue at risk from ${formatCurrencyCompact(b.revenue)} to ${formatCurrencyCompact(execRevenueExposure)}`;
-      delta += ".";
-      if (Math.abs(execOnTimePct - b.service) < 0.2) delta += ` The second disruption hit lines that were already short, so it added little. Start it later (after the first has drained stock) to see the two compound.`;
-    }
-    return { title: `Layered disruptions: ${ls.length} running at once`, items: ls, delta };
+    const st = scenarioData?.stack;
+    if (!st?.verdict || !hasNarrativeRun || !String(scenarioData?.name || "").startsWith("Layered disruptions")) return null;
+    return { title: `Layered disruptions: ${st.labels.length} running at once`, labels: st.labels, text: st.verdict.text,
+             effect: st.verdict.effect, metric: st.verdict.metric };
   })();
   const layeredCallout = () => layerInfo && (
     <div className="rounded-xl border p-4" style={{ borderColor: "rgba(245,158,11,0.45)", background: "rgba(245,158,11,0.06)" }}>
       <p className="text-[11px] uppercase tracking-[0.18em] text-amber-300/90 mb-1">{layerInfo.title}</p>
-      <ul className="text-xs text-slate-200 space-y-0.5 mb-1">
-        {layerInfo.items.map((l, i) => <li key={l.key}>{i + 1}. {l.label}: {l.parts.join(", ").replace(/_/g, " ")} ({l.window.start} to {l.window.end})</li>)}
-      </ul>
-      {layerInfo.delta && <p className="text-xs text-slate-300">{layerInfo.delta}</p>}
-      <p className="text-[11px] text-slate-400 mt-1">Overlapping disruptions compound: stock spent covering the first is not there for the second.</p>
+      <p className="text-xs text-slate-200 mb-1">{layerInfo.labels.join(" + ")}</p>
+      <p className="text-xs text-slate-300">{layerInfo.text}{layerInfo.metric === "revenue" && layerInfo.effect ? ` Overlap effect: ${layerInfo.effect > 0 ? "+" : ""}${formatCurrencyCompact(layerInfo.effect)} of revenue at risk.` : ""}</p>
     </div>
   );
 
@@ -2733,7 +2723,7 @@ export default function SimulationDashboard({
               const baseSvc = (() => { const raw = baseKpis?.onTimeFulfillment ?? baseKpis?.serviceLevelPct ?? 0; const n = typeof raw === "string" ? parseFloat(raw.replace(/[^0-9.]/g, "")) : Number(raw); return Number.isFinite(n) ? n : 0; })();
               const curSvc = Number(kpis?.onTimeFulfillment ?? 0);
               const svcDelta = curSvc - baseSvc;
-              const baseRev = Number(baseKpis?.revenueExposure ?? 0); const curRev = Number(kpis?.revenueExposure ?? 0); const revDelta = curRev - baseRev;
+              const baseRev = Number(baselineRun?.scorecard?.revenue_at_risk ?? baselineRun?.raw?.scorecard?.revenue_at_risk ?? baseKpis?.revenueExposure ?? 0); const curRev = Number(typeof scorecard?.revenue_at_risk === "number" ? scorecard.revenue_at_risk : (kpis?.revenueExposure ?? 0)); const revDelta = curRev - baseRev;
               const baseTtr = Number(baseKpis?.ttrDays ?? baseKpis?.timeToRecoverDays ?? 0); const curTtr = Number(kpis?.ttrDays ?? kpis?.timeToRecoverDays ?? 0); const ttrDelta = curTtr - baseTtr;
               const curBacklog = Number(kpis?.peakBacklogUnits ?? kpis?.peakBacklog ?? 0); const baseBacklog = Number(baseKpis?.peakBacklogUnits ?? 0); const backlogDelta = curBacklog - baseBacklog;
               const curRisk = Number(kpis?.demandAtRiskUnits ?? kpis?.occurrenceUnfulfilledUnits ?? kpis?.peakBacklogUnits ?? 0); const baseRisk = Number(baseKpis?.demandAtRiskUnits ?? baseKpis?.occurrenceUnfulfilledUnits ?? baseKpis?.peakBacklogUnits ?? 0); const riskDelta = curRisk - baseRisk;
@@ -2770,12 +2760,8 @@ export default function SimulationDashboard({
           <ScenarioLayers
             files={files}
             apiBase={API_BASE}
-            scenarioData={scenarioData}
-            setScenarioData={setScenarioData}
-            snapshot={{ service: Number(kpis?.onTimeFulfillment ?? 0), revenue: typeof scorecard?.revenue_at_risk === "number" ? scorecard.revenue_at_risk : null, backlog: Number(kpis?.peakBacklogUnits ?? kpis?.peakBacklog ?? 0) }}
-            onRun={() => handleRunSimulationWithScenario(null, runName)}
+            onRunCombined={(scen) => { setScenarioData(scen); try { localStorage.setItem("currentScenarioName", scen.name); } catch { /* storage unavailable */ } handleRunSimulationWithScenario(scen, scen.name); }}
           />
-          {layeredCallout()}
 
           <ScenarioBuilder
             scenarioData={scenarioData}

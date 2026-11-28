@@ -36,12 +36,21 @@ export const layeredName = (layers) => (layers || []).map((l) => l.label).join("
 // results, kept as the base for the added impact only when that run had exactly the current layers.
 export function mergeLayer(prev, layer, mode, snapshot) {
   const p = prev || {};
-  const old = mode === "add" ? (p.layers || []).filter((l) => l.key !== layer.key) : [];
+  let old = mode === "add" ? (p.layers || []).filter((l) => l.key !== layer.key) : [];
+  let manualRows = (p.disruptionScenarios || []).filter((r) => !r._layer);
+  let manualLanes = (p.laneAdjustments || []).filter((r) => !r._layer);
+  // Adding a layer to a scenario that is not a layer yet (an event replay, a hand-built disruption): it becomes layer 1.
+  if (mode === "add" && !old.length && (manualRows.length || manualLanes.length)) {
+    old = [baseLayer(p, manualRows, manualLanes)];
+    manualRows = []; manualLanes = [];
+  }
+  // Starting fresh drops every disruption and lane delay, not just earlier layers.
+  if (mode !== "add") { manualRows = []; manualLanes = []; }
   const layers = [...old, layer];
-  const manualRows = (p.disruptionScenarios || []).filter((r) => !r._layer);
-  const manualLanes = (p.laneAdjustments || []).filter((r) => !r._layer);
-  const prevKeys = (p.layers || []).map((l) => l.key).join("|");
-  const ranPrev = mode === "add" && prevKeys && p.lastRunLayers === prevKeys;
+  const prevKeys = (p.layers?.length ? p.layers : old).map((l) => l.key).join("|");
+  // A replay or hand-built scenario that becomes layer 1 was the run on screen, so its results are the base.
+  const fromActive = !p.layers?.length && old.length === 1 && old[0].key === "base";
+  const ranPrev = mode === "add" && prevKeys && (p.lastRunLayers === prevKeys || fromActive);
   const name = layers.length > 1 ? `Layered disruptions: ${layeredName(layers)}` : layer.label;
   try { localStorage.setItem("currentScenarioName", name); } catch { /* storage unavailable */ }
   return {
@@ -50,7 +59,24 @@ export function mergeLayer(prev, layer, mode, snapshot) {
     layers,
     disruptionScenarios: [...manualRows, ...layers.flatMap((l) => l.rows)],
     laneAdjustments: [...manualLanes, ...layers.flatMap((l) => l.lanes)],
-    layerBase: ranPrev && snapshot ? { ...snapshot, label: layeredName(p.layers) } : null,
+    layerBase: ranPrev && snapshot ? { ...snapshot, label: layeredName(old) } : null,
+  };
+}
+
+// The active scenario as a layer, so a replay or a hand-built disruption can be layered on.
+function baseLayer(p, rows, lanes) {
+  const uniq = (a) => [...new Set(a.filter(Boolean))];
+  const starts = rows.map((r) => r.startDate || r.start_date).filter(Boolean).sort();
+  const ends = rows.map((r) => r.endDate || r.end_date).filter(Boolean).sort();
+  const key = "base";
+  return {
+    key, label: p.name || "Current scenario",
+    parts: uniq(rows.map((r) => r.sku)).length ? uniq(rows.map((r) => r.sku)) : ["all parts at the site"],
+    suppliers: uniq(rows.map((r) => r.facility)),
+    window: { start: starts[0] || "", end: ends[ends.length - 1] || "" },
+    assumptions: [],
+    rows: rows.map((r) => ({ ...r, _layer: key })),
+    lanes: lanes.map((r) => ({ ...r, _layer: key })),
   };
 }
 
@@ -65,4 +91,20 @@ export function clearLayers(prev) {
     layerBase: null,
     lastRunLayers: "",
   };
+}
+
+// An event replay (laminate plant fire, Thailand flood, AI allocation squeeze ...) as a layer.
+export function layerFromReplay(b) {
+  const key = `replay_${b.key || b.name}`;
+  const rows = (b.disruptions || []).map((d) => {
+    const end = new Date(d.startDate); end.setDate(end.getDate() + Number(d.duration || 0));
+    return { facility: d.facility, ...(d.sku ? { sku: d.sku } : {}), startDate: d.startDate, endDate: end.toISOString().slice(0, 10),
+             severity: d.productionImpact / 100, production_impact: d.productionImpact / 100, shipping_impact: d.shippingImpact / 100, _layer: key };
+  });
+  const lanes = (b.laneDelays || []).map((l) => ({ from_facility: l.fromFacility, to_facility: l.toFacility, ...(l.sku ? { sku: l.sku } : {}),
+                                                   additional_lead_days: l.delayDays, _layer: key }));
+  const uniq = (a) => [...new Set(a.filter(Boolean))];
+  const parts = uniq(rows.map((r) => r.sku));
+  return { key, label: b.title || b.name, parts: parts.length ? parts : ["all parts at the site"], suppliers: uniq(rows.map((r) => r.facility)),
+           window: { start: b.start || rows[0]?.startDate || "", end: b.end || "" }, assumptions: [b.variant_label].filter(Boolean), rows, lanes };
 }

@@ -1,62 +1,187 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import Papa from "papaparse";
 import { SCENARIO_CONFIG } from "./ControlTowerEhancements/RiskIntelligence/scenarioConfig";
-import { buildLayer, mergeLayer, clearLayers } from "./scenarioLayers";
+import { buildLayer, layerFromReplay } from "./scenarioLayers";
 
-// War Room panel: run an Early Warning scenario on the loaded network, then layer a second one on top.
-export default function ScenarioLayers({ files, apiBase, scenarioData, setScenarioData, snapshot, onRun }) {
-  const keys = Object.keys(SCENARIO_CONFIG);
-  const [key, setKey] = useState(keys.includes("AI_capacity_allocation_squeeze") ? "AI_capacity_allocation_squeeze" : keys[0]);
-  const [start, setStart] = useState("");
+// War Room: layered disruptions. Tick two or more, choose when each starts, and FOR-C runs each alone and all of them
+// together, then shows what the overlap adds.
+const PRICE_ONLY = new Set(["freight_rate_shock", "lithium_price_spike"]);
+const STARTS = [[0, "At the start"], [14, "In 2 weeks"], [30, "In 1 month"], [60, "In 2 months"], [90, "In 3 months"]];
+const MAX = 4;
+const token = () => { try { return localStorage.getItem("token") || localStorage.getItem("access_token") || ""; } catch { return ""; } };
+const readText = (f) => new Promise((res) => { if (!f) return res(""); const r = new FileReader(); r.onload = (e) => res(e.target.result || ""); r.onerror = () => res(""); r.readAsText(f); });
+const parse = (t) => (Papa.parse(t || "", { header: true, skipEmptyLines: true, transformHeader: (h) => h.replace(/^\uFEFF/, "").trim() }).data || []);
+const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const money = (v) => (v == null ? "n/a" : Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : Math.abs(v) >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
+const units = (v) => (v == null ? "n/a" : `${Math.round(v).toLocaleString()} units`);
+const nice = (s) => String(s || "").replace(/_/g, " ");
+
+export default function ScenarioLayers({ files, apiBase, onRunCombined }) {
+  const [items, setItems] = useState([]);
+  const [picked, setPicked] = useState({});
+  const [start, setStart] = useState({});
+  const [showAll, setShowAll] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");
-  const layers = scenarioData?.layers || [];
-  const keysNow = layers.map((l) => l.key).join("|");
-  const ranNow = keysNow && scenarioData?.lastRunLayers === keysNow;
+  const [progress, setProgress] = useState("");
+  const [error, setError] = useState("");
+  const [skipped, setSkipped] = useState([]);
+  const [result, setResult] = useState(null);
+  const live = useRef(true);
+  useEffect(() => () => { live.current = false; }, []);
 
-  async function go(mode) {
-    setBusy(true); setMsg("");
-    const r = await buildLayer({ key, startDate: start, files, apiBase });
-    setBusy(false);
-    if (!r.ok) { setMsg(r.message); return; }
-    setScenarioData((prev) => mergeLayer(prev, r.layer, mode, snapshot));
-    if (mode === "add" && layers.length && !ranNow) setMsg("Layer added. Run the earlier layers on their own first if you want the added impact of this one shown separately.");
+  // The list: the network's own disruption file, real events that reach this network, then Early Warning scenarios.
+  useEffect(() => {
+    let on = true;
+    (async () => {
+      const list = [];
+      const fileRows = parse(await readText(files?.disruptions)).filter((r) => String(r.facility || r.Facility || "").trim());
+      if (fileRows.length) {
+        const sites = [...new Set(fileRows.map((r) => nice(r.facility || r.Facility)))];
+        const s0 = fileRows.map((r) => r.start_date).filter(Boolean).sort()[0];
+        const s1 = fileRows.map((r) => r.end_date).filter(Boolean).sort().slice(-1)[0];
+        list.push({ id: "file", kind: "file", label: "Disruption in your network file", sub: `${sites.slice(0, 2).join(", ")}${sites.length > 2 ? "..." : ""}${s0 ? `, ${s0} to ${s1}` : ""}`, tag: "Your file", rows: fileRows });
+      }
+      try {
+        const r = await fetch(`${apiBase}/api/scenarios/replays`, { headers: { Authorization: `Bearer ${token()}` } });
+        const b = r.ok ? await r.json() : null;
+        (b?.status === "ok" ? b.replays || [] : []).filter((x) => x.applies).forEach((x) =>
+          list.push({ id: `replay:${x.key}`, kind: "replay", key: x.key, label: x.title, sub: `Hits ${x.hits.length} of your site${x.hits.length === 1 ? "" : "s"}`, tag: "Real event" }));
+      } catch { /* replays need a loaded network; the list works without them */ }
+      Object.entries(SCENARIO_CONFIG).filter(([k]) => !PRICE_ONLY.has(k)).forEach(([k, c]) => {
+        const p = c.defaultParams || {};
+        list.push({ id: `trigger:${k}`, kind: "trigger", key: k, label: c.label, tag: "Early warning",
+          sub: p.supply_reduction_pct != null ? `${Math.round(p.supply_reduction_pct * 100)}% of supply lost for ${p.duration_weeks} weeks` : "" });
+      });
+      if (on) setItems(list);
+    })();
+    return () => { on = false; };
+  }, [files?.disruptions, apiBase]);
+
+  const chosen = items.filter((i) => picked[i.id]);
+  const toggle = (id) => { setError(""); setPicked((p) => ({ ...p, [id]: !p[id] })); };
+
+  async function run() {
+    if (chosen.length < 2) { setError("Pick at least two disruptions."); return; }
+    if (chosen.length > MAX) { setError(`Pick up to ${MAX}.`); return; }
+    setBusy(true); setError(""); setSkipped([]); setResult(null); setProgress("Placing the disruptions on your network");
+    const dem = parse(await readText(files?.demand));
+    const base = dem.map((r) => String(r.Date || r.date || "").slice(0, 10)).filter(Boolean).sort()[0] || new Date().toISOString().slice(0, 10);
+    const layers = []; const miss = [];
+    for (const it of chosen) {
+      const when = addDays(base, Number(start[it.id] || 0));
+      if (it.kind === "file") {
+        layers.push({ key: "file", label: it.label, rows: it.rows, lanes: [], window: {} });
+      } else if (it.kind === "trigger") {
+        const r = await buildLayer({ key: it.key, startDate: when, files, apiBase });
+        if (r.ok) layers.push(r.layer); else miss.push(`${it.label}: ${r.message}`);
+      } else {
+        try {
+          const resp = await fetch(`${apiBase}/api/scenarios/replays/${it.key}`, { method: "POST", headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" }, body: JSON.stringify({ variant: "reported", start_date: when }) });
+          const b = await resp.json();
+          if (resp.ok && b.status === "ok" && b.disruptions?.length) layers.push(layerFromReplay({ ...b, key: it.key, title: it.label }));
+          else miss.push(`${it.label}: ${b?.note || (b?.errors || [])[0] || "does not reach your network"}`);
+        } catch { miss.push(`${it.label}: could not reach the replay service`); }
+      }
+    }
+    setSkipped(miss);
+    if (layers.length < 2) { setBusy(false); setProgress(""); setError("Fewer than two of these reach your network, so there is nothing to layer."); return; }
+
+    const fd = new FormData();
+    [["demand", files?.demand], ["locations", files?.locations], ["processes", files?.processes], ["bom", files?.bom],
+     ["location_materials", files?.locationMaterials], ["lanes", files?.lanes], ["unit_prices", files?.unitPrices]]
+      .forEach(([k, f]) => { if (f) fd.append(k, f, `${k}.csv`); });
+    fd.append("layers", JSON.stringify(layers.map((l) => ({ label: l.label, rows: l.rows, lanes: l.lanes, window: l.window }))));
+    let job;
+    try {
+      const r = await fetch(`${apiBase}/api/scenario/stack`, { method: "POST", headers: { Authorization: `Bearer ${token()}` }, body: fd });
+      const b = await r.json();
+      if (!r.ok) { setBusy(false); setProgress(""); setError(b.message || "Could not start the runs."); return; }
+      job = b.job;
+    } catch { setBusy(false); setProgress(""); setError("Could not reach the server."); return; }
+
+    setProgress(job.progress);
+    for (;;) {
+      await new Promise((res) => setTimeout(res, 3000));
+      if (!live.current) return;
+      let j;
+      try { j = (await (await fetch(`${apiBase}/api/scenario/stack/${job.id}`, { headers: { Authorization: `Bearer ${token()}` } })).json()).job; } catch { continue; }
+      if (!j) continue;
+      if (j.status === "running") { setProgress(j.progress); continue; }
+      setBusy(false); setProgress("");
+      if (j.status !== "done") { setError(j.message || "The runs failed. Try again."); return; }
+      setResult(j);
+      const name = `Layered disruptions: ${layers.map((l) => l.label).join(" + ")}`;
+      onRunCombined?.({
+        name, demandAdjustments: [], inventoryPolicies: [],
+        disruptionScenarios: layers.flatMap((l) => l.rows.map((r) => ({ ...r, _layer: undefined }))),
+        laneAdjustments: layers.flatMap((l) => l.lanes || []),
+        stack: { labels: layers.map((l) => l.label), solos: j.solos, together: j.together, verdict: j.verdict },
+      });
+      return;
+    }
   }
 
-  const cfg = SCENARIO_CONFIG[key] || {};
-  const p = cfg.defaultParams || {};
+  const visible = showAll ? items : items.filter((i, n) => n < 6 || picked[i.id]);
+  const v = result?.verdict;
+  const fmt = v?.metric === "revenue" ? money : units;
+  const tag = (t) => ({ "Real event": "rgba(139,92,246,0.18)", "Early warning": "rgba(245,158,11,0.18)", "Your file": "rgba(46,196,166,0.18)" }[t]);
+
   return (
     <div className="bg-slate-800/40 border border-slate-700 rounded-lg p-4 mb-6">
-      <p className="text-sm font-semibold text-white">Early Warning scenarios, layered</p>
-      <p className="text-xs text-slate-400 mt-1 mb-3">Run a scenario on this network, then add a second one on top to see what the overlap does. A buffer spent on the first disruption is not there for the second.</p>
-      <div className="flex flex-wrap gap-2 items-end text-xs">
-        <label className="flex flex-col gap-1 text-slate-400">Scenario
-          <select value={key} onChange={(e) => setKey(e.target.value)} className="px-2 py-1 rounded-md bg-slate-900 border border-slate-700 text-slate-200" style={{ minWidth: 260 }}>
-            {keys.map((k) => <option key={k} value={k}>{SCENARIO_CONFIG[k].label}</option>)}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-slate-400">Starts (blank: two weeks in)
-          <input type="date" value={start} onChange={(e) => setStart(e.target.value)} className="px-2 py-1 rounded-md bg-slate-900 border border-slate-700 text-slate-200" />
-        </label>
-        <button type="button" disabled={busy} onClick={() => go("replace")} className="px-3 py-1.5 rounded-md font-semibold bg-lime-400 hover:bg-lime-300 text-slate-900 disabled:opacity-50">{busy ? "Building..." : "Use this scenario"}</button>
-        <button type="button" disabled={busy || !layers.length} onClick={() => go("add")} className="px-3 py-1.5 rounded-md font-semibold border border-lime-400 text-lime-300 hover:bg-lime-400/10 disabled:opacity-40">Add as a layer</button>
+      <p className="text-sm font-semibold text-white">Layered disruptions</p>
+      <p className="text-xs text-slate-400 mt-1 mb-3">Tick two or more and choose when each starts. FOR-C runs each one alone and all of them together, then shows what the overlap costs.</p>
+      <div className="border border-slate-700 rounded-md divide-y divide-slate-700">
+        {visible.map((it) => (
+          <label key={it.id} className="flex items-center gap-3 px-3 py-2 text-xs cursor-pointer hover:bg-slate-800/60">
+            <input type="checkbox" checked={!!picked[it.id]} onChange={() => toggle(it.id)} disabled={busy} />
+            <span className="flex-1 min-w-0">
+              <span className={picked[it.id] ? "text-slate-100 font-semibold" : "text-slate-200"}>{it.label}</span>
+              <span className="ml-2 px-1.5 py-0.5 rounded text-[10px] text-slate-200" style={{ background: tag(it.tag) }}>{it.tag}</span>
+              {it.sub && <span className="block text-slate-400 text-[11px]">{it.sub}</span>}
+            </span>
+            {it.kind === "file" ? <span className="text-[11px] text-slate-500 w-32 text-right">Dates from file</span> : (
+              <select value={start[it.id] || 0} onChange={(e) => setStart((s) => ({ ...s, [it.id]: Number(e.target.value) }))} disabled={busy}
+                onClick={(e) => e.stopPropagation()} className="w-32 px-2 py-1 rounded-md bg-slate-900 border border-slate-700 text-slate-200 text-[11px]">
+                {STARTS.map(([d, l]) => <option key={d} value={d}>{l}</option>)}
+              </select>
+            )}
+          </label>
+        ))}
+        {items.length > 6 && (
+          <button type="button" onClick={() => setShowAll((s) => !s)} className="w-full text-left px-3 py-2 text-[11px] text-slate-400 hover:text-slate-200">
+            {showAll ? "Show fewer" : `Show ${items.length - visible.length} more`}
+          </button>
+        )}
       </div>
-      {p.supply_reduction_pct != null && (
-        <p className="text-[11px] text-slate-500 mt-2">{Math.round(p.supply_reduction_pct * 100)}% of supply lost for {p.duration_weeks} weeks{p.lead_time_multiplier ? `, lead times ${p.lead_time_multiplier}x` : ""}.</p>
-      )}
-      {msg && <p className="text-xs text-amber-300 mt-2">{msg}</p>}
-      {layers.length > 0 && (
-        <div className="mt-3 space-y-2">
-          <p className="text-[11px] uppercase tracking-wide text-slate-500">{layers.length > 1 ? "Layered disruptions" : "Active scenario"}</p>
-          {layers.map((l, i) => (
-            <div key={l.key} className="text-xs text-slate-300 bg-slate-900/60 border border-slate-700 rounded-md px-3 py-2">
-              <span className="font-semibold text-slate-100">{i + 1}. {l.label}</span>
-              <span className="text-slate-400"> · {l.parts.join(", ").replace(/_/g, " ")} from {l.suppliers.join(", ").replace(/_/g, " ")} · {l.window.start} to {l.window.end}</span>
+      <div className="flex items-center justify-end gap-3 mt-3">
+        {error && <span className="text-xs text-red-300">{error}</span>}
+        {busy && <span className="text-xs text-slate-300">{progress}...</span>}
+        <button type="button" onClick={run} disabled={busy} className="px-3 py-1.5 rounded-md font-semibold bg-lime-400 hover:bg-lime-300 text-slate-900 text-xs disabled:opacity-50">
+          {busy ? "Running..." : `Run separately and together${chosen.length >= 2 ? ` (${chosen.length + 1} runs)` : ""}`}
+        </button>
+      </div>
+      {skipped.length > 0 && <ul className="mt-2 text-[11px] text-amber-300 list-disc pl-5">{skipped.map((s) => <li key={s}>Left out: {s}</li>)}</ul>}
+      {v && (
+        <div className="mt-4 border border-slate-700 rounded-md p-3">
+          <p className="text-[11px] text-slate-400 mb-2">{v.metric === "revenue" ? "Revenue at risk" : "Demand not met"}</p>
+          <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}>
+            {result.solos.map((s) => (
+              <div key={s.label} className="bg-slate-900/60 rounded-md p-2">
+                <p className="text-[11px] text-slate-400 truncate" title={s.label}>{s.label} alone</p>
+                <p className="text-base font-semibold text-slate-100">{fmt(s[v.metric])}</p>
+              </div>
+            ))}
+            <div className="bg-slate-900/60 rounded-md p-2">
+              <p className="text-[11px] text-slate-400">All together</p>
+              <p className="text-base font-semibold text-slate-100">{fmt(v.together)}</p>
             </div>
-          ))}
-          <div className="flex gap-3 items-center">
-            {onRun && <button type="button" onClick={onRun} className="px-3 py-1.5 rounded-md font-semibold bg-lime-400 hover:bg-lime-300 text-slate-900 text-xs">Run {layers.length > 1 ? "layered scenario" : "scenario"}</button>}
-            <button type="button" onClick={() => setScenarioData((prev) => clearLayers(prev))} className="text-[11px] text-slate-400 hover:text-slate-200 underline">Clear layers</button>
+            <div className="rounded-md p-2" style={{ background: v.effect > 0 ? "rgba(239,68,68,0.15)" : "rgba(46,196,166,0.12)" }}>
+              <p className="text-[11px]" style={{ color: v.effect > 0 ? "#fca5a5" : "#5eead4" }}>Overlap effect</p>
+              <p className="text-base font-semibold" style={{ color: v.effect > 0 ? "#fca5a5" : "#5eead4" }}>{v.effect > 0 ? "+" : ""}{fmt(v.effect)}</p>
+            </div>
           </div>
+          <p className="text-xs text-slate-200 mt-2">{v.text}</p>
+          <p className="text-[11px] text-slate-500 mt-1">The combined run is loading into the dashboards. Service level: {result.solos.map((s) => `${s.label} ${s.service?.toFixed(1)}%`).join(", ")}; together {result.together.service?.toFixed(1)}%.</p>
         </div>
       )}
     </div>
