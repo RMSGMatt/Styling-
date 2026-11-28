@@ -176,11 +176,17 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined }) {
               <p className="text-[11px] text-slate-400">All together</p>
               <p className="text-base font-semibold text-slate-100">{fmt(v.together)}</p>
             </div>
-            <div className="rounded-md p-2" style={{ background: v.effect > 0 ? "rgba(239,68,68,0.15)" : "rgba(46,196,166,0.12)" }}>
-              <p className="text-[11px]" style={{ color: v.effect > 0 ? "#fca5a5" : "#5eead4" }}>Overlap effect</p>
-              <p className="text-base font-semibold" style={{ color: v.effect > 0 ? "#fca5a5" : "#5eead4" }}>{v.effect > 0 ? `+${fmt(v.effect)}` : fmt(0)}</p>
-              {v.effect < 0 && <p className="text-[10px] text-slate-400">Nothing added: together cost less than the sum</p>}
-            </div>
+            {(() => {
+              const worst = Math.max(...result.solos.map((x) => x[v.metric] || 0));
+              const added = Math.max(0, (v.together || 0) - worst);
+              return (
+                <div className="rounded-md p-2" style={{ background: added > 0 ? "rgba(239,68,68,0.15)" : "rgba(46,196,166,0.12)" }}>
+                  <p className="text-[11px]" style={{ color: added > 0 ? "#fca5a5" : "#5eead4" }}>Added by layering</p>
+                  <p className="text-base font-semibold" style={{ color: added > 0 ? "#fca5a5" : "#5eead4" }}>+{fmt(added)}</p>
+                  <p className="text-[10px] text-slate-400">over the worst one alone{v.effect > 0 ? `, and ${fmt(v.effect)} more than the sum` : ""}</p>
+                </div>
+              );
+            })()}
           </div>
           <p className="text-xs text-slate-200 mt-2">{v.text}</p>
           {result.response && (
@@ -205,7 +211,7 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined }) {
               )}
             </div>
           )}
-          <p className="text-[11px] text-slate-500 mt-1">The combined run is loading into the dashboards. Service level: {result.solos.map((s) => `${s.label} ${s.service?.toFixed(1)}%`).join(", ")}; together {result.together.service?.toFixed(1)}%.</p>
+          <p className="text-[11px] text-slate-500 mt-1">The combined run also loads into Verdict and Details. Service level: {result.solos.map((s) => `${s.label} ${s.service?.toFixed(1)}%`).join(", ")}; together {result.together.service?.toFixed(1)}%.</p>
         </div>
       )}
     </div>
