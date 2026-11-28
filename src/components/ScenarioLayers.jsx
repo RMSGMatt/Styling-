@@ -115,7 +115,7 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined }) {
         name, demandAdjustments: [], inventoryPolicies: [],
         disruptionScenarios: layers.flatMap((l) => l.rows.map((r) => ({ ...r, _layer: undefined }))),
         laneAdjustments: layers.flatMap((l) => l.lanes || []),
-        stack: { labels: layers.map((l) => l.label), solos: j.solos, together: j.together, verdict: j.verdict },
+        stack: { labels: layers.map((l) => l.label), solos: j.solos, together: j.together, verdict: j.verdict, response: j.response },
       });
       return;
     }
@@ -158,7 +158,7 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined }) {
         {error && <span className="text-xs text-red-300">{error}</span>}
         {busy && <span className="text-xs text-slate-300">{progress}...</span>}
         <button type="button" onClick={run} disabled={busy} className="px-3 py-1.5 rounded-md font-semibold bg-lime-400 hover:bg-lime-300 text-slate-900 text-xs disabled:opacity-50">
-          {busy ? "Running..." : `Run separately and together${chosen.length >= 2 ? ` (${chosen.length + 1} runs)` : ""}`}
+          {busy ? "Running..." : `Run separately and together${chosen.length >= 2 ? ` (up to ${chosen.length + 4} runs)` : ""}`}
         </button>
       </div>
       {skipped.length > 0 && <ul className="mt-2 text-[11px] text-amber-300 list-disc pl-5">{skipped.map((s) => <li key={s}>Left out: {s}</li>)}</ul>}
@@ -182,6 +182,28 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined }) {
             </div>
           </div>
           <p className="text-xs text-slate-200 mt-2">{v.text}</p>
+          {result.response && (
+            <div className="mt-3 rounded-md p-3" style={{ background: "rgba(159,214,58,0.07)", border: "1px solid rgba(159,214,58,0.3)" }}>
+              <p className="text-[11px] uppercase tracking-wide mb-1" style={{ color: "#9FD63A" }}>Best way through</p>
+              <p className="text-xs text-slate-100">{result.response.text}</p>
+              {result.response.options?.length > 0 && (
+                <table className="w-full mt-2 text-[11px] text-slate-300">
+                  <thead><tr className="text-slate-500 text-left"><th className="font-normal">Extra stock</th><th className="font-normal">{v.metric === "revenue" ? "Revenue at risk" : "Demand not met"}</th><th className="font-normal">Loss avoided</th><th className="font-normal">Service</th></tr></thead>
+                  <tbody>
+                    <tr><td>None</td><td>{fmt(v.together)}</td><td>-</td><td>{result.together.service?.toFixed(1)}%</td></tr>
+                    {result.response.options.map((o) => (
+                      <tr key={o.days} className={result.response.best?.days === o.days ? "text-lime-300 font-semibold" : ""}>
+                        <td>{o.days} days{result.response.best?.days === o.days ? " (recommended)" : ""}</td><td>{fmt(o.left)}</td><td>{Math.round(o.pct)}%</td><td>{o.service?.toFixed(1)}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              {result.response.best?.stock?.length > 0 && (
+                <p className="text-[11px] text-slate-400 mt-2">Extra stock held at the start of the first disruption: {result.response.best.stock.slice(0, 6).map((x) => `${x.units.toLocaleString()} ${nice(x.part)} at ${nice(x.plant)}`).join("; ")}.</p>
+              )}
+            </div>
+          )}
           <p className="text-[11px] text-slate-500 mt-1">The combined run is loading into the dashboards. Service level: {result.solos.map((s) => `${s.label} ${s.service?.toFixed(1)}%`).join(", ")}; together {result.together.service?.toFixed(1)}%.</p>
         </div>
       )}

@@ -1880,7 +1880,7 @@ export default function SimulationDashboard({
         const res = await fetch(`${API_BASE}/api/narrative/generate`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("token") || localStorage.getItem("access_token") || ""}` },
-          body: JSON.stringify({ scenario: (layerInfo ? `${scenarioData.name}. ${layerInfo.text}` : runName) || "Supply chain disruption scenario", kpis: { serviceLevelPct: execOnTimePct, peakBacklogUnits: execPeakBacklog, timeToRecoverDays: execTtrDays, timeToSurviveDays: execTtsDays, demandAtRiskUnits: execLateUnits, facilitiesImpacted: 0, revenueExposure: execRevenueExposure } })
+          body: JSON.stringify({ scenario: (layerInfo ? `${scenarioData.name}. ${layerInfo.text} ${layerInfo.best}` : runName) || "Supply chain disruption scenario", kpis: { serviceLevelPct: execOnTimePct, peakBacklogUnits: execPeakBacklog, timeToRecoverDays: execTtrDays, timeToSurviveDays: execTtsDays, demandAtRiskUnits: execLateUnits, facilitiesImpacted: 0, revenueExposure: execRevenueExposure } })
         });
         const data = await res.json();
         if (data.status === "success" && data.narrative) {
@@ -2268,13 +2268,14 @@ export default function SimulationDashboard({
     const st = scenarioData?.stack;
     if (!st?.verdict || !hasNarrativeRun || !String(scenarioData?.name || "").startsWith("Layered disruptions")) return null;
     return { title: `Layered disruptions: ${st.labels.length} running at once`, labels: st.labels, text: st.verdict.text,
-             effect: st.verdict.effect, metric: st.verdict.metric };
+             effect: st.verdict.effect, metric: st.verdict.metric, best: st.response?.text || "" };
   })();
   const layeredCallout = () => layerInfo && (
     <div className="rounded-xl border p-4" style={{ borderColor: "rgba(245,158,11,0.45)", background: "rgba(245,158,11,0.06)" }}>
       <p className="text-[11px] uppercase tracking-[0.18em] text-amber-300/90 mb-1">{layerInfo.title}</p>
       <p className="text-xs text-slate-200 mb-1">{layerInfo.labels.join(" + ")}</p>
       <p className="text-xs text-slate-300">{layerInfo.text}{layerInfo.metric === "revenue" && layerInfo.effect ? ` Overlap effect: ${layerInfo.effect > 0 ? "+" : ""}${formatCurrencyCompact(layerInfo.effect)} of revenue at risk.` : ""}</p>
+      {layerInfo.best && <p className="text-xs text-slate-200 mt-1"><span style={{ color: "#9FD63A" }}>Best way through:</span> {layerInfo.best}</p>}
     </div>
   );
 
