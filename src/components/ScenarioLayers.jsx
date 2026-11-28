@@ -130,6 +130,7 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined }) {
     <div className="bg-slate-800/40 border border-slate-700 rounded-lg p-4 mb-6">
       <p className="text-sm font-semibold text-white">Layered disruptions</p>
       <p className="text-xs text-slate-400 mt-1 mb-3">Tick two or more and choose when each starts. FOR-C runs each one alone and all of them together, then shows what the overlap costs.</p>
+      {!files?.demand && <p className="text-xs text-amber-300 mb-3">Load your network first (Control Tower, or upload files under Simulation Inputs). Layered runs use the network loaded here.</p>}
       <div className="border border-slate-700 rounded-md divide-y divide-slate-700">
         {visible.map((it) => (
           <label key={it.id} className="flex items-center gap-3 px-3 py-2 text-xs cursor-pointer hover:bg-slate-800/60">

@@ -322,6 +322,7 @@ const TABS = [
   { id: "verdict", label: "Verdict" },
   { id: "actions", label: "Options" },
   { id: "impact", label: "Details" },
+  { id: "layered", label: "Layered disruptions", alwaysOn: true, badge: "New" },
   { id: "intelligence", label: "Intelligence", advanced: true },
   { id: "analysis", label: "Analysis", advanced: true },
   { id: "warroom", label: "War Room", advanced: true },
@@ -333,7 +334,7 @@ function TabNav({ activeTab, setActiveTab, hasRun, showAdvanced, setShowAdvanced
     <div className="flex gap-1 flex-wrap border-b mb-6" style={{ borderColor: "#1E2733" }}>
       {visibleTabs.map((tab) => {
         const isActive = activeTab === tab.id;
-        const isDisabled = !hasRun;
+        const isDisabled = !hasRun && !tab.alwaysOn;
         return (
           <button
             key={tab.id}
@@ -348,6 +349,9 @@ function TabNav({ activeTab, setActiveTab, hasRun, showAdvanced, setShowAdvanced
             }}
           >
             {tab.label}
+            {tab.badge && !isDisabled && (
+              <span className="ml-1.5 px-1.5 py-0.5 rounded text-[9px] font-semibold" style={{ background: "rgba(159,214,58,0.15)", color: "#9FD63A" }}>{tab.badge}</span>
+            )}
             {isDisabled && (
               <span className="ml-1.5 text-[9px] text-slate-600">●</span>
             )}
@@ -2638,6 +2642,17 @@ export default function SimulationDashboard({
     </div>
   );
 
+  const renderLayered = () => (
+    <div className="space-y-4">
+      {layeredCallout()}
+      <ScenarioLayers
+        files={files}
+        apiBase={API_BASE}
+        onRunCombined={(scen) => { setScenarioData(scen); try { localStorage.setItem("currentScenarioName", scen.name); } catch { /* storage unavailable */ } handleRunSimulationWithScenario(scen, scen.name); }}
+      />
+    </div>
+  );
+
   const renderWarRoom = () => (
     <div className="space-y-6">
       <div className="rounded-2xl p-5 border" style={{ background: "linear-gradient(140deg, rgba(18,23,30,0.98), rgba(12,15,20,0.98))", borderColor: "#1E2733" }}>
@@ -2757,11 +2772,6 @@ export default function SimulationDashboard({
             })()}
           </div>
 
-          <ScenarioLayers
-            files={files}
-            apiBase={API_BASE}
-            onRunCombined={(scen) => { setScenarioData(scen); try { localStorage.setItem("currentScenarioName", scen.name); } catch { /* storage unavailable */ } handleRunSimulationWithScenario(scen, scen.name); }}
-          />
 
           <ScenarioBuilder
             scenarioData={scenarioData}
@@ -3051,6 +3061,15 @@ export default function SimulationDashboard({
           <button type="button" onClick={() => setActiveTab("actions")} className="rounded-md border border-slate-700 px-3 py-2 text-slate-200 hover:border-slate-500">See response options</button>
           <button type="button" onClick={() => setActiveTab("impact")} className="rounded-md border border-slate-700 px-3 py-2 text-slate-200 hover:border-slate-500">Full details</button>
         </div>
+        {layerInfo ? layeredCallout() : (
+          <div className="rounded-xl border p-4 flex flex-wrap items-center justify-between gap-3" style={{ borderColor: "rgba(159,214,58,0.35)", background: "rgba(159,214,58,0.05)" }}>
+            <div>
+              <p className="text-sm font-semibold text-slate-100">What if a second disruption hits while you recover?</p>
+              <p className="text-xs text-slate-400 mt-0.5">Disruptions overlap. Layer two or more and see whether they cost more together than apart.</p>
+            </div>
+            <button type="button" onClick={() => setActiveTab("layered")} className="px-3 py-2 rounded-md font-semibold bg-lime-400 hover:bg-lime-300 text-slate-900 text-xs">Layer disruptions</button>
+          </div>
+        )}
       </div>
     );
   };
@@ -3103,6 +3122,7 @@ export default function SimulationDashboard({
       case "actions": return renderActions();
       case "analysis": return renderAnalysis();
       case "warroom": return renderWarRoom();
+      case "layered": return renderLayered();
       default: return renderVerdict();
     }
   };
