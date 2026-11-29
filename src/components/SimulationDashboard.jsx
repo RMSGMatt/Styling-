@@ -2663,6 +2663,7 @@ export default function SimulationDashboard({
       <ScenarioLayers
         files={files}
         apiBase={API_BASE}
+        onLoadNetwork={() => loadNetwork({ keepScenario: true, noRun: true })}
         onRunCombined={(scen) => {
           setScenarioData(scen);
           try {
@@ -2991,8 +2992,10 @@ export default function SimulationDashboard({
       autoLoadedRef.current = true;
       const label = opts.label || "Your network: baseline";
       setRunName(label);
-      setPendingSampleLabel(label);
-      setPendingSample(true);
+      if (!opts.noRun) {
+        setPendingSampleLabel(label);
+        setPendingSample(true);
+      }
       if (Array.isArray(body.warnings) && body.warnings.length) setSampleError(body.warnings.join(" "));
       return "ok";
     } catch (e) {

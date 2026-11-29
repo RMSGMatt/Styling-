@@ -16,7 +16,7 @@ const money = (v) => (v == null ? "n/a" : Math.abs(v) >= 1e6 ? `$${(v / 1e6).toF
 const units = (v) => (v == null ? "n/a" : `${Math.round(v).toLocaleString()} units`);
 const nice = (s) => String(s || "").replace(/_/g, " ");
 
-export default function ScenarioLayers({ files, apiBase, onRunCombined }) {
+export default function ScenarioLayers({ files, apiBase, onRunCombined, onLoadNetwork }) {
   const [items, setItems] = useState([]);
   const [picked, setPicked] = useState({});
   const [start, setStart] = useState({});
@@ -28,6 +28,16 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined }) {
   const [result, setResult] = useState(null);
   const live = useRef(true);
   useEffect(() => () => { live.current = false; }, []);
+  // No network on this page yet: bring in the one loaded in the Control Tower, without running it.
+  const [netState, setNetState] = useState("");
+  const triedLoad = useRef(false);
+  useEffect(() => {
+    if (files?.demand || triedLoad.current || !onLoadNetwork) return;
+    triedLoad.current = true;
+    setNetState("loading");
+    Promise.resolve(onLoadNetwork()).then((r) => { if (live.current) setNetState(r === "ok" ? "" : r || "blocked"); })
+      .catch(() => { if (live.current) setNetState("blocked"); });
+  }, [files?.demand, onLoadNetwork]);
 
   // The list: the network's own disruption file, real events that reach this network, then Early Warning scenarios.
   useEffect(() => {
@@ -148,7 +158,13 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined }) {
     <div className="bg-slate-800/40 border border-slate-700 rounded-lg p-4 mb-6">
       <p className="text-sm font-semibold text-white">Layered disruptions</p>
       <p className="text-xs text-slate-400 mt-1 mb-3">Tick two or more and choose when each starts. FOR-C runs each one alone and all of them together, then shows what the overlap costs.</p>
-      {!files?.demand && <p className="text-xs text-amber-300 mb-3">Load your network first (Control Tower, or upload files under Simulation Inputs). Layered runs use the network loaded here.</p>}
+      {!files?.demand && (
+        <p className="text-xs text-amber-300 mb-3">
+          {netState === "loading" ? "Loading your network from the Control Tower..."
+            : netState === "none" ? "No network is loaded in the Control Tower yet. Load one there, or upload files under Simulation Inputs."
+            : "Could not load your network. Upload files under Simulation Inputs, or check the network in the Control Tower."}
+        </p>
+      )}
       <div className="border border-slate-700 rounded-md divide-y divide-slate-700">
         {visible.map((it) => (
           <label key={it.id} className="flex items-center gap-3 px-3 py-2 text-xs cursor-pointer hover:bg-slate-800/60">
