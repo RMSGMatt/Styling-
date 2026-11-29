@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import BriefCostSettings from "./ControlTowerEhancements/briefs/BriefCostSettings";
 
 // Cost of waiting: replays the current run with a one-time stock buy placed on
 // different dates (real simulator, server side) and charts what each week of delay costs.
@@ -104,6 +105,7 @@ export default function CostOfWaiting({ apiBase, outputUrls, simulationHistory, 
   const runId = useMemo(() => findRunId(outputUrls, simulationHistory), [outputUrls, simulationHistory]);
   const [levers, setLevers] = useState(LEVERS.map((l) => ({ ...l, premium: "" })));
   const [unitValue, setUnitValue] = useState("");
+  const [uvFromSettings, setUvFromSettings] = useState(false);
   const [metric, setMetric] = useState("days_short");
   const [runs, setRuns] = useState({});
   const [selected, setSelected] = useState(null);
@@ -165,25 +167,28 @@ export default function CostOfWaiting({ apiBase, outputUrls, simulationHistory, 
   // Price the options with the account's Cost settings, like decision briefs do: once the replay names the part that
   // runs short, fill the premiums and the part's unit cost (from the inventory file) wherever the user left them blank.
   const [costs, setCosts] = useState(null);
+  const [editCosts, setEditCosts] = useState(false);
+  const [costsGen, setCostsGen] = useState(0);
   const target = useMemo(() => {
     const x = levers.map((l) => runs[l.id]?.result).find((rr) => rr?.target?.sku);
     return x ? x.target : null;
   }, [levers, runs]);
   useEffect(() => {
-    if (!target?.sku || costs?.sku === String(target.sku).toUpperCase()) return;
+    if (!target?.sku || (costs?.sku === String(target.sku).toUpperCase() && costs?.gen === costsGen)) return;
     let on = true;
     fetch(`${apiBase}/api/option-costs?sku=${encodeURIComponent(target.sku)}&facility=${encodeURIComponent(target.facility || "")}`, { headers: { Authorization: `Bearer ${token()}` } })
       .then((r) => (r.ok ? r.json() : null))
       .then((c) => {
         if (!on || !c || c.status !== "ok") return;
-        setCosts(c);
-        setLevers((ls) => ls.map((l) => (l.premium !== "" ? l : { ...l, premium: String(l.id === "second" ? c.alt_price_premium_pct : c.expedite_premium_pct), fromSettings: true })));
-        if (c.unit_cost) setUnitValue((v) => (v === "" ? String(c.unit_cost) : v));
+        setCosts({ ...c, gen: costsGen });
+        setLevers((ls) => ls.map((l) => (l.premium !== "" && !l.fromSettings ? l : { ...l, premium: String(l.id === "second" ? c.alt_price_premium_pct : c.expedite_premium_pct), fromSettings: true })));
+        if (c.unit_cost) setUnitValue((v) => (v === "" || uvFromSettings ? String(c.unit_cost) : v));
+        if (c.unit_cost) setUvFromSettings(true);
       })
       .catch(() => {});
     return () => { on = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target?.sku, target?.facility, apiBase]);
+  }, [target?.sku, target?.facility, apiBase, costsGen]);
 
   const updateLever = (id, patch) => { setLevers((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l))); setRuns((s) => { const n = { ...s }; if (patch.lt !== undefined) delete n[id]; return n; }); };
 
@@ -226,7 +231,7 @@ export default function CostOfWaiting({ apiBase, outputUrls, simulationHistory, 
                 <input type="number" min="1" max="180" value={l.lt} onChange={(e) => updateLever(l.id, { lt: e.target.value })} className={`${inputCls} w-20`} />
               </label>
               <label className="text-[11px] text-slate-400">Price premium %
-                <input type="number" min="0" step="any" value={l.premium} placeholder="optional" onChange={(e) => updateLever(l.id, { premium: e.target.value })} className={`${inputCls} w-24`} />
+                <input type="number" min="0" step="any" value={l.premium} placeholder={costs ? "optional" : "after run"} onChange={(e) => updateLever(l.id, { premium: e.target.value, fromSettings: false })} className={`${inputCls} w-24`} />
               </label>
             </div>
           </div>
@@ -236,13 +241,29 @@ export default function CostOfWaiting({ apiBase, outputUrls, simulationHistory, 
       <div className="flex flex-wrap items-end gap-3 mt-3">
         <label className="text-[11px] text-slate-400">
           Value per unit, optional ($)
-          <input type="number" min="0" step="any" value={unitValue} onChange={(e) => setUnitValue(e.target.value)} placeholder="e.g. 850" className={`${inputCls} w-32`} />
+          <input type="number" min="0" step="any" value={unitValue} onChange={(e) => { setUnitValue(e.target.value); setUvFromSettings(false); }} placeholder="e.g. 850" className={`${inputCls} w-32`} />
         </label>
         <button type="button" onClick={() => runAll()} disabled={busy}
           className="rounded-md bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50">
           {busy ? "Running replays" : doneIds.length ? "Re-run comparison" : "Compare response options"}
         </button>
       </div>
+      {(() => {
+        const using = costs?.defaults?.length ? costs.defaults : null;
+        const btn = <button type="button" onClick={() => setEditCosts(true)} className="ml-2 rounded-md border border-amber-400/60 px-2.5 py-1 text-[12px] font-semibold text-amber-200 hover:bg-amber-400/10">Open Cost settings</button>;
+        if (!costs) return (
+          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-950/30 px-3 py-2 text-[12.5px] text-amber-100">
+            <span><b>Prices come from your Cost settings.</b> They fill in here once the comparison finds the part that runs short. Check your premiums and qualification cost first, or the comparison shows timing only.</span>{btn}
+          </div>
+        );
+        if (using) return (
+          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-950/30 px-3 py-2 text-[12.5px] text-amber-100">
+            <span><b>Using default figures</b> for {using.map((d) => ({ expedite_premium_pct: "expedite premium", alt_price_premium_pct: "second-source premium", qualification_cost: "qualification cost", qualification_weeks: "qualification time" }[d] || String(d).replace(/_/g, " "))).join(", ")}. Set your own so the costs below reflect your suppliers.</span>{btn}
+          </div>
+        );
+        return null;
+      })()}
+      {editCosts && <BriefCostSettings onClose={() => { setEditCosts(false); setCostsGen((g) => g + 1); }} />}
       {costs && (
         <p className="mt-2 text-[11px] text-slate-500">
           Premiums{costs.unit_cost ? " and value per unit" : ""} for {String(costs.sku).replace(/_/g, " ")} come from your Cost settings ({costs.class_label}{costs.defaults?.length ? ", defaults where you have not set a figure" : ""}){costs.unit_cost ? `; value per unit is the ${costs.value_basis || "unit cost from your inventory file"}` : ""}; a second source adds ${fmtInt(costs.qualification_cost)} to qualify. Edit any field to override.
