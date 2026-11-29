@@ -1439,6 +1439,8 @@ export default function ControlTower({
     return () => { cancelled = true; };
   }, [API_BASE_CT]);
   const removeSnapshot = async () => {
+    // Removing the network deletes everything stored with it, not just the data files.
+    if (!window.confirm("Remove your network? This also deletes your decision briefs, Safety Stock proposals and accepted targets, Cost settings and part mapping. Your simulation runs stay in Simulation History.")) return;
     try {
       const token = localStorage.getItem("token") || localStorage.getItem("access_token") || "";
       await fetch(`${API_BASE_CT}/api/network-snapshot`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
