@@ -446,7 +446,9 @@ function UnifiedAttentionPanel({ kpis, alertsOverride, hasKpiData, ctNarrative, 
     current_doh: a.current_doh,
     severity: a.severity,
     title: `${a.facility} · ${a.sku}`,
-    detail: a.belowFloor
+    detail: a.building
+      ? `Building to the new target: ${a.current_doh.toFixed(1)} of ${Math.round(a.floor)} days${a.buildUnits ? `, about ${a.buildUnits.toLocaleString()} more units` : ""}`
+      : a.belowFloor
       ? `DOH ${a.current_doh.toFixed(1)} below floor of ${a.floor}${a.dropPct ? ` (down ${a.dropPct.toFixed(0)}% since last snapshot)` : ""}`
       : `DOH down ${a.dropPct.toFixed(0)}% since last snapshot (floor: ${a.floor})`,
     sourceTag: a.source === "csv_upload" ? "Safety Stock · CSV" : "Safety Stock · Live",

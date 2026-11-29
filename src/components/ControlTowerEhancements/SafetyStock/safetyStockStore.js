@@ -175,8 +175,13 @@ export function deriveSafetyStockAlerts(currentSnapshot, previousSnapshot) {
       if (pctChange < 0) dropPct = Math.abs(pctChange);
     }
 
+    // Below a target raised by an accepted simulation proposal, but at or above the old floor: stock is being built
+    // up to the new target, which is a plan to follow, not an emergency.
+    const building = belowFloor && !!row.target_add_days && row.current_doh >= (row.base_floor ?? DEFAULT_DOH_FLOOR) && !(dropPct != null && dropPct > ACT_DROP_PCT);
+
     let severity = null;
-    if (belowFloor && dropPct != null && dropPct > ACT_DROP_PCT) severity = "escalate";
+    if (building) severity = "watch";
+    else if (belowFloor && dropPct != null && dropPct > ACT_DROP_PCT) severity = "escalate";
     else if (belowFloor || (dropPct != null && dropPct > ACT_DROP_PCT)) severity = "act";
     else if (dropPct != null && dropPct >= WATCH_DROP_PCT) severity = "watch";
 
@@ -191,6 +196,8 @@ export function deriveSafetyStockAlerts(currentSnapshot, previousSnapshot) {
       floor,
       belowFloor,
       dropPct,
+      building,
+      buildUnits: building && row.avg_daily_usage ? Math.round((floor - row.current_doh) * row.avg_daily_usage) : null,
       source: currentSnapshot.source,
     });
   }

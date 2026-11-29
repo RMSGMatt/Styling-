@@ -30,6 +30,7 @@ const SEVERITY_STYLE = {
   escalate: { color: "#fff", bg: "#7f1d1d", border: "#ef4444", label: "ESCALATE" },
   act:      { color: "#FCA5A5", bg: "rgba(239,68,68,0.12)", border: "rgba(239,68,68,0.4)", label: "ACT" },
   watch:    { color: "#FCD34D", bg: "rgba(245,158,11,0.12)", border: "rgba(245,158,11,0.4)", label: "WATCH" },
+  build:    { color: "#9FD63A", bg: "rgba(159,214,58,0.12)", border: "rgba(159,214,58,0.4)", label: "BUILD" },
   ok:       { color: "#86efac", bg: "rgba(34,197,94,0.10)", border: "rgba(34,197,94,0.3)", label: "OK" },
 };
 
@@ -185,7 +186,8 @@ export default function SafetyStockView() {
     return {
       ...row,
       floor,
-      severity: alert?.severity || "ok",
+      severity: alert?.building ? "build" : (alert?.severity || "ok"),
+      buildUnits: alert?.buildUnits ?? null,
       dropPct: alert?.dropPct ?? null,
       previousDoh: prevRow ? prevRow.current_doh : null,
       pctChange,
@@ -302,7 +304,7 @@ export default function SafetyStockView() {
                     </td>
                     <td className="px-4 py-2.5 text-right" style={{ color: "#E2E8F0" }}>{row.current_doh.toFixed(1)}</td>
                     <td className="px-4 py-2.5 text-right" style={{ color: row.target_add_days ? "#9FD63A" : "#64748B" }} title={row.target_add_days ? `Raised by ${row.target_add_days} days from ${row.target_source}` : undefined}>
-                      {Number.isInteger(row.floor) ? row.floor : Number(row.floor).toFixed(1)}{row.target_add_days ? ` (+${row.target_add_days})` : ""}
+                      {Number.isInteger(row.floor) || row.target_add_days ? Math.round(row.floor) : Number(row.floor).toFixed(1)}{row.target_add_days ? ` (+${row.target_add_days})` : ""}
                     </td>
                     <td className="px-4 py-2.5 text-right" style={{ color: changeColor }}>
                       {row.pctChange == null ? "—" : `${row.pctChange > 0 ? "+" : ""}${row.pctChange.toFixed(0)}%`}
@@ -311,9 +313,11 @@ export default function SafetyStockView() {
                       <span
                         className="text-[10px] font-bold px-2 py-0.5 rounded-full"
                         style={{ background: style.bg, color: style.color, border: `1px solid ${style.border}` }}
+                        title={row.severity === "build" ? `Stock is above the old floor but below the target you accepted${row.buildUnits ? `: about ${row.buildUnits.toLocaleString()} more units to reach it` : ""}.` : undefined}
                       >
                         {style.label}
                       </span>
+                      {row.severity === "build" && row.buildUnits ? <div className="text-[10px] mt-0.5" style={{ color: "#94A3B8" }}>+{row.buildUnits.toLocaleString()} units</div> : null}
                     </td>
                     {fromNetwork && (
                       <td className="px-4 py-2.5 text-right">
