@@ -33,7 +33,7 @@ export default function WatchLogCard({ compact = false, slim = false }) {
     return (
       <section className="rounded-xl" style={{ background: "#111B21", border: "1px solid #1f3a2e", padding: "10px 14px" }}>
         <div style={{ fontSize: 13, fontWeight: 700, color: "#E8F2EC" }}>Watch log</div>
-        <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>Nothing near your sites, naming your suppliers, or in your commodities. Checked every 4 hours.</div>
+        <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>Nothing new near your sites, naming your suppliers, or in your commodities since the last check. Checked every 4 hours; logged incidents are under Early Warning.</div>
       </section>
     );
   }
@@ -49,7 +49,7 @@ export default function WatchLogCard({ compact = false, slim = false }) {
       </div>
       {!entries.length && (
         <div style={{ fontSize: 12.5, color: MUTED }}>
-          FOR-C watches hazard alerts and supply chain news for events near your sites, naming your suppliers, or in the commodities your parts use. Nothing found yet.
+          Nothing new since the last check. FOR-C watches hazard alerts and supply chain news for events near your sites, naming your suppliers, or in the commodities your parts use. Incidents already logged are in the Incident log below.
         </div>
       )}
       <div style={{ display: "grid", gap: 6 }}>
