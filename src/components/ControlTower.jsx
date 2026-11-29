@@ -1240,7 +1240,14 @@ function LatestRunVerdict({ simulationHistory, switchView }) {
       )}
       <div className="mt-3 flex flex-wrap gap-2">
         <button onClick={() => switchView("simulation")} className="px-4 py-2 rounded-lg text-sm font-bold" style={{ background: "#9CF700", color: "#020617" }}>Open the verdict and decision clock</button>
-        <button onClick={runSample} className="px-4 py-2 rounded-lg text-sm font-semibold border" style={{ borderColor: "rgba(159,214,58,0.35)", color: "#9FD63A" }}>Run the sample again</button>
+        {layered ? (
+          <button onClick={() => { try { localStorage.setItem("forc_open_tab", "layered"); } catch { /* storage unavailable */ } switchView("simulation"); }}
+            className="px-4 py-2 rounded-lg text-sm font-semibold border" style={{ borderColor: "rgba(159,214,58,0.35)", color: "#9FD63A" }}>Open Layered disruptions</button>
+        ) : (
+          <button onClick={runSample} className="px-4 py-2 rounded-lg text-sm font-semibold border" style={{ borderColor: "rgba(159,214,58,0.35)", color: "#9FD63A" }}>
+            {/^sample/i.test(String(namedRun || "")) ? "Run the sample again" : "Try the sample scenario"}
+          </button>
+        )}
       </div>
     </section>
   );

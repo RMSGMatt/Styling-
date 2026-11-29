@@ -1679,7 +1679,13 @@ export default function SimulationDashboard({
 }) {
   const API_BASE = import.meta.env.VITE_API_BASE || "https://supply-chain-simulator-v2.onrender.com";
   const [presentationMode, setPresentationMode] = useState(false);
-  const [activeTab, setActiveTab] = useState(() => { try { return localStorage.getItem("forc_layer_preselect") ? "layered" : "verdict"; } catch { return "verdict"; } });
+  const [activeTab, setActiveTab] = useState(() => {
+    try {
+      const asked = localStorage.getItem("forc_open_tab");
+      localStorage.removeItem("forc_open_tab");
+      return localStorage.getItem("forc_layer_preselect") || asked === "layered" ? "layered" : "verdict";
+    } catch { return "verdict"; }
+  });
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [pendingSample, setPendingSample] = useState(false);
   const [pendingSampleLabel, setPendingSampleLabel] = useState("Sample: Taiwan fab disruption");
@@ -2659,7 +2665,6 @@ export default function SimulationDashboard({
 
   const renderLayered = () => (
     <div className="space-y-4">
-      {layeredCallout()}
       <ScenarioLayers
         files={files}
         apiBase={API_BASE}

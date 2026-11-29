@@ -37,10 +37,14 @@ export default function BriefsCard({ onOpenRun }) {
   const list = briefs.filter((b, i) => b.status !== "error" ||
     !briefs.slice(0, i).some((x) => x.status !== "error" && (x.trigger || {}).scenario === (b.trigger || {}).scenario));
   if (!loaded || !usage || !(usage.limit > 0)) return null;
-  // "Not exposed" and failed briefs stay in the full list but out of the first view.
-  const primary = list.filter((b) => b.outcome !== "no_exposure" && b.status !== "error");
+  // A brief is superseded when a newer finished brief exists for the same trigger (a manual and an automatic one, or
+  // a rerun): only the newest is shown and counted. Older ones stay under "Show all". Briefs come newest first.
+  const key = (b) => (b.trigger || {}).scenario || b.id;
+  const superseded = (b, i) => list.slice(0, i).some((x) => x.status === "done" && key(x) === key(b));
+  // "Not exposed", failed and superseded briefs stay in the full list but out of the first view.
+  const primary = list.filter((b, i) => b.outcome !== "no_exposure" && b.status !== "error" && !superseded(b, i));
   const shown = all ? list : primary.slice(0, 5);
-  const pending = list.filter(needsDecision).length;
+  const pending = primary.filter(needsDecision).length;
 
   return (
     <section className="mb-6 rounded-xl" style={{ background: "#111B21", border: "1px solid #1f3a2e", padding: 14 }}>
