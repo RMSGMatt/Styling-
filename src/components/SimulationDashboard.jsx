@@ -2948,13 +2948,31 @@ export default function SimulationDashboard({
     try {
       if (!opts.keepScenario) clearActiveScenario();
       const names = { demand: "demand", disruptions: "disruptions", locations: "locations", processes: "processes", bom: "bom", locationMaterials: "location_materials", lanes: "lanes" };
-      for (const [key, file] of Object.entries(names)) {
+      // The default sample is built on the server from the same network the Control Tower sample loads, so both give
+      // the same numbers. The files in /sample-network stay as a fallback and for other editions.
+      let fromServer = false;
+      if (!opts.dir) {
+        try {
+          const token = localStorage.getItem("token") || localStorage.getItem("access_token") || "";
+          const r = await fetch(`${API_BASE}/api/network-snapshot/sample-sim-inputs`, { headers: { Authorization: `Bearer ${token}` } });
+          const b = r.ok ? await r.json() : null;
+          if (b?.status === "ok" && b.files) {
+            for (const [key, file] of Object.entries(names)) {
+              if (typeof b.files[file] !== "string") throw new Error(file);
+              handleFileChange(key, new File([b.files[file]], `${file}.csv`, { type: "text/csv" }));
+            }
+            handleFileChange("unitPrices", typeof b.files.unit_prices === "string" ? new File([b.files.unit_prices], "unit_prices.csv", { type: "text/csv" }) : null);
+            fromServer = true;
+          }
+        } catch { fromServer = false; }
+      }
+      for (const [key, file] of Object.entries(fromServer ? {} : names)) {
         const res = await fetch(`/sample-network/${typeof opts.dir === "string" && opts.dir ? opts.dir + "/" : ""}${file}.csv`);
         if (!res.ok) throw new Error(file);
         const blob = await res.blob();
         handleFileChange(key, new File([blob], `${file}.csv`, { type: "text/csv" }));
       }
-      try {
+      if (!fromServer) try {
         const pr = await fetch(`/sample-network/${typeof opts.dir === "string" && opts.dir ? opts.dir + "/" : ""}unit_prices.csv`);
         const ptxt = pr.ok ? await pr.text() : "";
         handleFileChange("unitPrices", ptxt && !ptxt.trim().startsWith("<") ? new File([ptxt], "unit_prices.csv", { type: "text/csv" }) : null);
