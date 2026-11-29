@@ -162,6 +162,29 @@ export default function CostOfWaiting({ apiBase, outputUrls, simulationHistory, 
     if (alive.current && gen.current === myGen) setBusy(false);
   };
 
+  // Price the options with the account's Cost settings, like decision briefs do: once the replay names the part that
+  // runs short, fill the premiums and the part's unit cost (from the inventory file) wherever the user left them blank.
+  const [costs, setCosts] = useState(null);
+  const target = useMemo(() => {
+    const x = levers.map((l) => runs[l.id]?.result).find((rr) => rr?.target?.sku);
+    return x ? x.target : null;
+  }, [levers, runs]);
+  useEffect(() => {
+    if (!target?.sku || costs?.sku === String(target.sku).toUpperCase()) return;
+    let on = true;
+    fetch(`${apiBase}/api/option-costs?sku=${encodeURIComponent(target.sku)}&facility=${encodeURIComponent(target.facility || "")}`, { headers: { Authorization: `Bearer ${token()}` } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((c) => {
+        if (!on || !c || c.status !== "ok") return;
+        setCosts(c);
+        setLevers((ls) => ls.map((l) => (l.premium !== "" ? l : { ...l, premium: String(l.id === "second" ? c.alt_price_premium_pct : c.expedite_premium_pct), fromSettings: true })));
+        if (c.unit_cost) setUnitValue((v) => (v === "" ? String(c.unit_cost) : v));
+      })
+      .catch(() => {});
+    return () => { on = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target?.sku, target?.facility, apiBase]);
+
   const updateLever = (id, patch) => { setLevers((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l))); setRuns((s) => { const n = { ...s }; if (patch.lt !== undefined) delete n[id]; return n; }); };
 
   const uv = Number(unitValue) > 0 ? Number(unitValue) : null;
@@ -220,6 +243,11 @@ export default function CostOfWaiting({ apiBase, outputUrls, simulationHistory, 
           {busy ? "Running replays" : doneIds.length ? "Re-run comparison" : "Compare response options"}
         </button>
       </div>
+      {costs && (
+        <p className="mt-2 text-[11px] text-slate-500">
+          Premiums{costs.unit_cost ? " and value per unit" : ""} for {String(costs.sku).replace(/_/g, " ")} come from your Cost settings ({costs.class_label}{costs.defaults?.length ? ", defaults where you have not set a figure" : ""}){costs.unit_cost ? " and your inventory file" : ""}; a second source adds ${fmtInt(costs.qualification_cost)} to qualify. Edit any field to override.
+        </p>
+      )}
 
       {busy && (
         <div className="mt-3" role="status" aria-live="polite">
@@ -254,14 +282,17 @@ export default function CostOfWaiting({ apiBase, outputUrls, simulationHistory, 
             <tbody>
               {doneIds.map((l) => {
                 const rr = runs[l.id].result; const sl = slopeOf(rr);
-                const cost = uv && Number(l.premium) > 0 ? rr.qty * uv * (Number(l.premium) / 100) : null;
+                const premium = uv && Number(l.premium) > 0 ? rr.qty * uv * (Number(l.premium) / 100) : null;
+                // A second source also carries its qualification cost (Cost settings), as in decision briefs.
+                const qual = l.id === "second" && costs?.qualification_cost ? Number(costs.qualification_cost) : 0;
+                const cost = premium != null ? premium + qual : null;
                 return (
                   <tr key={l.id} onClick={() => setSelected(selected === l.id ? null : l.id)} className={`cursor-pointer border-t border-slate-800 ${selLever && l.id === selLever.id ? "bg-amber-950/30 text-amber-100" : "hover:bg-slate-900"}`}>
                     <td className="px-3 py-1.5 font-semibold">{l.label}</td>
                     <td className="px-3 py-1.5">{l.lt} days</td>
                     <td className="px-3 py-1.5">{fmtDateLong(rr.last_responsible_date)}{rr.quick ? (rr.verified ? " (replay checked)" : " (estimate)") : ""}</td>
                     <td className="px-3 py-1.5">{sl ? `${Math.round(sl.days)} days short, ${fmtInt(sl.units)} units` : "n/a"}</td>
-                    <td className="px-3 py-1.5">{cost ? `$${fmtInt(cost)} premium` : "enter price premium and value per unit"}</td>
+                    <td className="px-3 py-1.5">{cost ? `$${fmtInt(cost)}${qual ? ` (premium plus $${fmtInt(qual)} qualification)` : " premium"}` : "enter price premium and value per unit"}</td>
                   </tr>
                 );
               })}

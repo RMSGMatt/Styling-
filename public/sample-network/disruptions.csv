@@ -1,2 +1,2 @@
-facility,start_date,end_date,severity,production_impact,shipping_impact
-FAB_TAIWAN_01,2026-07-01,2026-09-28,1.0,1.0,1.0
+facility,sku,start_date,end_date,severity,production_impact,shipping_impact
+FAB_TAIWAN_01,,2026-12-29,2027-03-28,1.0,1.0,1.0
