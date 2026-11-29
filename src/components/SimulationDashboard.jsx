@@ -3095,7 +3095,7 @@ export default function SimulationDashboard({
     const sub = isHealthy
       ? `${Math.round(verdictPct)}% of demand is served in full.`
       : `${hidden ? `That is ${lag} days of looking fine while exposure builds. ` : ""}Over the scenario, ${Math.round(verdictPct)}% of demand is served in full (fill rate).`;
-    const revText = !isHealthy && execRevenueExposure > 0 ? ` About $${Math.round(execRevenueExposure).toLocaleString("en-US")} of revenue is at risk.` : "";
+    const revText = !isHealthy && execRevenueExposure > 0 ? ` About ${execRevenueExposure >= 1e6 ? `$${(execRevenueExposure / 1e6).toFixed(1)}M` : execRevenueExposure >= 1e3 ? `$${Math.round(execRevenueExposure / 1e3)}k` : `$${Math.round(execRevenueExposure)}`} of revenue is at risk.` : "";
     const subFull = sub + revText;
     const clock = computeClock(clockLevers, scorecard?.first_shortage_date, scorecard?.disruption_start);
     const exportName = (runName || "scenario").replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "") || "scenario";

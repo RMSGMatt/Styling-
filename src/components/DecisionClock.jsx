@@ -62,7 +62,7 @@ export default function DecisionClock({ firstShortageDate, disruptionStart, sku,
       <p className="text-[11px] uppercase tracking-[0.18em] text-amber-300/90">Decision clock</p>
       <p className="text-sm text-slate-200 mt-2 leading-6">
         Customers first run short on <span className="font-semibold text-slate-50">{fmtLong(firstShortageDate)}</span>
-        {sku ? <> ({sku}{facility ? ` at ${facility}` : ""})</> : null}. A fix has to arrive before then, so the order has to be placed earlier by however long that fix takes.
+        {sku ? <> ({String(sku).replace(/_/g, " ")}{facility ? ` at ${String(facility).replace(/_/g, " ")}` : ""})</> : null}. A fix has to arrive before then, so the order has to be placed earlier by however long that fix takes.
       </p>
       <div className="mt-3 overflow-x-auto">
         <table className="w-full min-w-[480px] text-left text-sm">
