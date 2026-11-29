@@ -1992,7 +1992,8 @@ export default function ControlTower({
               {/* 0. How urgent */}
               <AlertBand items={decisionItems} recommended={recommended} onOpenChain={openEarlyWarning}
                          onOpenCommodity={(commodity) => { setRiskIntelFocus({ commodity }); setActiveView("risk"); }}
-                         onReview={() => document.getElementById("decision-inbox")?.scrollIntoView({ behavior: "smooth", block: "center" })} />
+                         onReview={() => document.getElementById("decision-inbox")?.scrollIntoView({ behavior: "smooth", block: "center" })}
+                         onOpenSafetyStock={() => setActiveView("safetystock")} />
 
               {/* 1. How are we doing */}
               {snapshot && (() => {

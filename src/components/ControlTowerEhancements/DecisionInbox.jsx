@@ -48,6 +48,14 @@ export function useDecisionItems(apiBase, commodities = [], recommended = null) 
       .then((r) => (r.ok ? r.json() : null)).then((b) => { if (live) setChains(Array.isArray(b?.chains) ? b.chains : []); }).catch(() => live && setChains([]));
     return () => { live = false; };
   }, [apiBase]);
+  // Risk buffers accepted from Layered disruptions: shown as handled, not counted as a decision.
+  const [buffers, setBuffers] = useState(null);
+  useEffect(() => {
+    let live = true;
+    fetch(`${apiBase}/api/stock-targets`, { headers: { Authorization: `Bearer ${token()}` } })
+      .then((r) => (r.ok ? r.json() : null)).then((b) => { if (live) setBuffers(b?.summary || null); }).catch(() => {});
+    return () => { live = false; };
+  }, [apiBase]);
   const useCommodities = commodities.length > 0 && !commodities.some((c) => ELECTRONICS.has(c.key));
   const waiting = currentBriefs(loaded ? briefs : []).filter(needsDecision);
   const hotChains = useCommodities ? [] : (chains || []).filter((c) => c.stage_rank >= 2).sort((a, b) => b.stage_rank - a.stage_rank);
@@ -55,12 +63,12 @@ export function useDecisionItems(apiBase, commodities = [], recommended = null) 
   const total = waiting.length + hotChains.length + hotCommodities.length + (recommended ? 1 : 0);
   const ready = chains !== null && loaded;
   const act = hotChains.some((c) => c.stage === "act") || hotCommodities.some((c) => (c.score ?? 0) >= 75) || recommended?.status === "bad";
-  return { waiting, hotChains, hotCommodities, total, ready, act };
+  return { waiting, hotChains, hotCommodities, total, ready, act, buffers };
 }
 
 /** The first thing on the dashboard: how urgent things are right now, one chip per item. */
-export function AlertBand({ items, recommended, onOpenChain, onOpenCommodity, onReview }) {
-  const { waiting, hotChains, hotCommodities, total, ready, act } = items;
+export function AlertBand({ items, recommended, onOpenChain, onOpenCommodity, onReview, onOpenSafetyStock }) {
+  const { waiting, hotChains, hotCommodities, total, ready, act, buffers } = items;
   if (!ready) return null;
   const color = !total ? "#2EC4A6" : act ? "#F87171" : "#F4A742";
   const Chip = ({ label, tag, tagColor, onClick }) => (
@@ -85,6 +93,11 @@ export function AlertBand({ items, recommended, onOpenChain, onOpenCommodity, on
         {hotCommodities.map((c) => <Chip key={c.key} label={c.label} tag={`${c.level || "High"} ${c.score}`} tagColor={c.color || "#F4A742"} onClick={() => onOpenCommodity(c.key)} />)}
         {waiting.length > 0 && <Chip label={`${waiting.length} brief${waiting.length === 1 ? "" : "s"}`} tag="Decide" tagColor="#F4A742" onClick={onReview} />}
         {recommended && <Chip label={recommended.short} tag="KPI" tagColor={recommended.status === "bad" ? "#F87171" : "#F4A742"} onClick={onReview} />}
+        {buffers?.targets > 0 && (
+          <Chip label={`Buffers on ${buffers.targets} part${buffers.targets === 1 ? "" : "s"}`}
+                tag={buffers.protects ? `$${buffers.protects >= 1e6 ? `${(buffers.protects / 1e6).toFixed(1)}M` : `${Math.round(buffers.protects / 1e3)}k`} protected` : "In place"}
+                tagColor="#2EC4A6" onClick={onOpenSafetyStock || onReview} />
+        )}
         {total > 0 && (
           <button type="button" onClick={onReview} style={{ marginLeft: "auto", fontSize: 12.5, fontWeight: 700, color: "#0B0F13", background: LIME, border: 0, borderRadius: 8, padding: "5px 12px", cursor: "pointer" }}>
             Review
