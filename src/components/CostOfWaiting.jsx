@@ -101,6 +101,9 @@ function slopeOf(r) {
   };
 }
 
+// A decide-by date before today has already passed.
+const isPast = (d) => { if (!d) return false; const t = new Date(); const today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; return String(d).slice(0, 10) < today; };
+
 export default function CostOfWaiting({ apiBase, outputUrls, simulationHistory, hasRun }) {
   const runId = useMemo(() => findRunId(outputUrls, simulationHistory), [outputUrls, simulationHistory]);
   const [levers, setLevers] = useState(LEVERS.map((l) => ({ ...l, premium: "" })));
@@ -311,7 +314,9 @@ export default function CostOfWaiting({ apiBase, outputUrls, simulationHistory, 
                   <tr key={l.id} onClick={() => setSelected(selected === l.id ? null : l.id)} className={`cursor-pointer border-t border-slate-800 ${selLever && l.id === selLever.id ? "bg-amber-950/30 text-amber-100" : "hover:bg-slate-900"}`}>
                     <td className="px-3 py-1.5 font-semibold">{l.label}</td>
                     <td className="px-3 py-1.5">{l.lt} days</td>
-                    <td className="px-3 py-1.5">{fmtDateLong(rr.last_responsible_date)}{rr.quick ? (rr.verified ? " (replay checked)" : " (estimate)") : ""}</td>
+                    <td className="px-3 py-1.5">{isPast(rr.last_responsible_date)
+                      ? <><span className="line-through text-slate-500">{fmtDateLong(rr.last_responsible_date)}</span> <span className="text-red-400 font-semibold">Already passed</span></>
+                      : <>{fmtDateLong(rr.last_responsible_date)}{rr.quick ? (rr.verified ? " (replay checked)" : " (estimate)") : ""}</>}</td>
                     <td className="px-3 py-1.5">{sl ? `${Math.round(sl.days)} days short, ${fmtInt(sl.units)} units` : "n/a"}</td>
                     <td className="px-3 py-1.5">{cost ? `$${fmtInt(cost)}${qual ? ` (premium plus $${fmtInt(qual)} qualification)` : " premium"}` : "enter price premium and value per unit"}</td>
                   </tr>
@@ -323,10 +328,12 @@ export default function CostOfWaiting({ apiBase, outputUrls, simulationHistory, 
       )}
       {slowest && (
         <p className="mt-3 text-sm leading-6 text-slate-200">
-          <span className="font-semibold text-amber-200">{slowest.label}:</span> decide by {fmtDateLong(slowest.date)}, about {slowest.weeks} weeks before the first shortage appears on {fmtDateLong(slowest.first)}. Slower options need an earlier call, which is why qualifying alternates before a disruption matters.
+          <span className="font-semibold text-amber-200">{slowest.label}:</span> {isPast(slowest.date)
+            ? <>the window closed on {fmtDateLong(slowest.date)}, about {slowest.weeks} weeks before the first shortage on {fmtDateLong(slowest.first)}. It is too late for this response unless it can arrive faster.</>
+            : <>decide by {fmtDateLong(slowest.date)}, about {slowest.weeks} weeks before the first shortage appears on {fmtDateLong(slowest.first)}.</>} Slower options need an earlier call, which is why qualifying alternates before a disruption matters.
         </p>
       )}
-      {doneIds.length > 0 && <p className="mt-1 text-[10px] text-slate-500">Select a row for its detail. The full weekly sweep is run for the broker option; the others are estimated by shifting its dates and confirmed by replaying the scenario.</p>}
+      {doneIds.length > 0 && <p className="mt-1 text-[10px] text-slate-500">Decide by is the last date that still avoids nearly all of the shortage (90% of the avoidable short days), checked by replaying the scenario; the Decision clock on Verdict uses lead-time arithmetic to avoid every short day, so it reads about a week earlier. Select a row for its detail. The full weekly sweep is run for the broker option; the others are estimated by shifting its dates and confirmed by replaying the scenario.</p>}
 
       {selLever && cur.status === "done" && r?.ok && (
         <div className="mt-4">
