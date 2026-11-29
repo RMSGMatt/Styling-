@@ -12,6 +12,7 @@ import React, { useState, useRef, useEffect } from "react";
 import Papa from "papaparse";
 import { getApiBase } from "../../../config/apiBase";
 import { buildSafetyStockPayload } from "../../SimulationDashboard";
+import ProposedTargets from "./ProposedTargets";
 import {
   loadLatestSnapshot,
   fetchNetworkSafetyStock,
@@ -36,11 +37,12 @@ export default function SafetyStockView() {
   const [manualSnapshot, setSnapshot] = useState(() => loadLatestSnapshot());
   const [manualPrevious, setPrevious] = useState(() => loadPreviousSnapshot());
   const [net, setNet] = useState(null);
+  const [netKey, setNetKey] = useState(0);
   useEffect(() => {
     let cancelled = false;
     fetchNetworkSafetyStock().then((n) => { if (!cancelled) setNet(n); });
     return () => { cancelled = true; };
-  }, []);
+  }, [netKey]);
   // A CSV the user uploaded wins; otherwise days on hand come from the loaded network.
   const snapshot = manualSnapshot || net?.current || null;
   const previous = manualSnapshot ? manualPrevious : (net?.previous || null);
@@ -224,6 +226,8 @@ export default function SafetyStockView() {
         )}
       </div>
 
+      <ProposedTargets onChanged={() => setNetKey((k) => k + 1)} />
+
       {/* Upload zone */}
       <div
         onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
@@ -297,7 +301,9 @@ export default function SafetyStockView() {
                       {row.previousDoh != null ? row.previousDoh.toFixed(1) : "—"}
                     </td>
                     <td className="px-4 py-2.5 text-right" style={{ color: "#E2E8F0" }}>{row.current_doh.toFixed(1)}</td>
-                    <td className="px-4 py-2.5 text-right" style={{ color: "#64748B" }}>{Number.isInteger(row.floor) ? row.floor : Number(row.floor).toFixed(1)}</td>
+                    <td className="px-4 py-2.5 text-right" style={{ color: row.target_add_days ? "#9FD63A" : "#64748B" }} title={row.target_add_days ? `Raised by ${row.target_add_days} days from ${row.target_source}` : undefined}>
+                      {Number.isInteger(row.floor) ? row.floor : Number(row.floor).toFixed(1)}{row.target_add_days ? ` (+${row.target_add_days})` : ""}
+                    </td>
                     <td className="px-4 py-2.5 text-right" style={{ color: changeColor }}>
                       {row.pctChange == null ? "—" : `${row.pctChange > 0 ? "+" : ""}${row.pctChange.toFixed(0)}%`}
                     </td>

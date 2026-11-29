@@ -229,19 +229,25 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined, onLoadNe
               <p className="text-xs text-slate-100">{result.response.text}</p>
               {result.response.options?.length > 0 && (
                 <table className="w-full mt-2 text-[11px] text-slate-300">
-                  <thead><tr className="text-slate-500 text-left"><th className="font-normal">Extra stock</th><th className="font-normal">{v.metric === "revenue" ? "Revenue at risk" : "Demand not met"}</th><th className="font-normal">Loss avoided</th><th className="font-normal">Service</th></tr></thead>
+                  <thead><tr className="text-slate-500 text-left"><th className="font-normal">Extra stock</th><th className="font-normal">{v.metric === "revenue" ? "Revenue at risk" : "Demand not met"}</th><th className="font-normal">Loss avoided</th>
+                    {result.response.priced && <><th className="font-normal">Carrying cost</th><th className="font-normal">Net gain</th></>}<th className="font-normal">Service</th></tr></thead>
                   <tbody>
-                    <tr><td>None</td><td>{fmt(v.together)}</td><td>-</td><td>{result.together.service?.toFixed(1)}%</td></tr>
+                    <tr><td>None</td><td>{fmt(v.together)}</td><td>-</td>{result.response.priced && <><td>-</td><td>-</td></>}<td>{result.together.service?.toFixed(1)}%</td></tr>
                     {result.response.options.map((o) => (
                       <tr key={o.days} className={result.response.best?.days === o.days ? "text-lime-300 font-semibold" : ""}>
-                        <td>{o.days} days{result.response.best?.days === o.days ? " (recommended)" : ""}</td><td>{fmt(o.left)}</td><td>{Math.round(o.pct)}%</td><td>{o.service?.toFixed(1)}%</td>
+                        <td>{o.days} days{result.response.best?.days === o.days ? " (recommended)" : ""}</td><td>{fmt(o.left)}</td><td>{Math.round(o.pct)}%</td>
+                        {result.response.priced && <><td>{money(o.cost)}</td><td>{money(o.net)}</td></>}<td>{o.service?.toFixed(1)}%</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               )}
               {result.response.best?.stock?.length > 0 && (
-                <p className="text-[11px] text-slate-400 mt-2">Extra stock held at the start of the first disruption: {result.response.best.stock.slice(0, 6).map((x) => `${x.units.toLocaleString()} ${nice(x.part)} at ${nice(x.plant)}`).join("; ")}.</p>
+                <p className="text-[11px] text-slate-400 mt-2">Extra stock: {result.response.best.stock.slice(0, 6).map((x) => `${x.units.toLocaleString()} ${nice(x.part)} at ${nice(x.plant)}`).join("; ")}{result.response.best.stock.length > 6 ? "..." : ""}.
+                  {result.response.priced ? " Carrying cost = extra units x unit cost x your carrying rate (Cost settings on Decision briefs) x the days the stock is held." : ""}</p>
+              )}
+              {result.response.proposal_id && (
+                <p className="text-[11px] mt-1" style={{ color: "#9FD63A" }}>Sent to Safety Stock as a proposed target. Accept it there to raise the floors for these parts.</p>
               )}
             </div>
           )}

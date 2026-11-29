@@ -3011,6 +3011,17 @@ export default function SimulationDashboard({
     }
   };
 
+  // The Simulate page runs the network loaded in the Control Tower by default: with no inputs here, load it (without
+  // running it), unless the sample or a launched scenario is about to fill them.
+  const netLoadTriedRef = useRef(false);
+  useEffect(() => {
+    if (netLoadTriedRef.current || files?.demand) return;
+    try { if (["forc_run_sample", "forc_exposure_sim"].some((k) => localStorage.getItem(k))) return; } catch { /* storage unavailable */ }
+    netLoadTriedRef.current = true;
+    loadNetwork({ keepScenario: true, noRun: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [files?.demand]);
+
   useEffect(() => {
     if (pendingSample && isSimulationReady && !isRunning) {
       setPendingSample(false);
