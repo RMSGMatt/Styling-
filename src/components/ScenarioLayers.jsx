@@ -55,7 +55,7 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined, onLoadNe
         const r = await fetch(`${apiBase}/api/scenarios/replays`, { headers: { Authorization: `Bearer ${token()}` } });
         const b = r.ok ? await r.json() : null;
         (b?.status === "ok" ? b.replays || [] : []).filter((x) => x.applies).forEach((x) =>
-          list.push({ id: `replay:${x.key}`, kind: "replay", key: x.key, label: x.title, sub: `Hits ${x.hits.length} of your site${x.hits.length === 1 ? "" : "s"}`, tag: "Real event" }));
+          list.push({ id: `replay:${x.key}`, kind: "replay", key: x.key, label: x.title, sub: x.hits.length === 1 ? "Hits one of your sites" : `Hits ${x.hits.length} of your sites`, tag: "Real event" }));
       } catch { /* replays need a loaded network; the list works without them */ }
       Object.entries(SCENARIO_CONFIG).filter(([k]) => !PRICE_ONLY.has(k)).forEach(([k, c]) => {
         const p = c.defaultParams || {};
@@ -170,7 +170,7 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined, onLoadNe
           <label key={it.id} className="flex items-center gap-3 px-3 py-2 text-xs cursor-pointer hover:bg-slate-800/60">
             <input type="checkbox" checked={!!picked[it.id]} onChange={() => toggle(it.id)} disabled={busy} />
             <span className="flex-1 min-w-0">
-              <span className={picked[it.id] ? "text-slate-100 font-semibold" : "text-slate-200"}>{it.label}</span>
+              <span className={picked[it.id] ? "text-slate-100 font-semibold" : "text-slate-200"}>{String(it.label).replace(/\s+\u2014\s+/g, ": ")}</span>
               <span className="ml-2 px-1.5 py-0.5 rounded text-[10px] text-slate-200" style={{ background: tag(it.tag) }}>{it.tag}</span>
               {it.sub && <span className="block text-slate-400 text-[11px]">{it.sub}</span>}
             </span>
