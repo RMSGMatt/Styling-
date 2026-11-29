@@ -113,3 +113,9 @@ export function useBriefs() {
   }, []);
   return s;
 }
+
+/** Drop briefs superseded by a newer finished brief for the same trigger (briefs come newest first). */
+export function currentBriefs(briefs) {
+  const key = (b) => (b.trigger || {}).scenario || b.id;
+  return briefs.filter((b, i) => !briefs.slice(0, i).some((x) => x.status === "done" && key(x) === key(b)));
+}

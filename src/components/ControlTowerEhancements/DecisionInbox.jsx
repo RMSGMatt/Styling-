@@ -4,7 +4,7 @@
  * Replaces the separate early warning strip, briefs card and recommended-action banner on the dashboard.
  */
 import React, { useEffect, useState } from "react";
-import { useBriefs } from "./briefs/briefStore";
+import { useBriefs, currentBriefs } from "./briefs/briefStore";
 import BriefView from "./briefs/BriefView";
 import { STAGE, oneLine, commodityLine } from "./RiskIntelligence/EarlyWarning";
 
@@ -49,7 +49,7 @@ export function useDecisionItems(apiBase, commodities = [], recommended = null) 
     return () => { live = false; };
   }, [apiBase]);
   const useCommodities = commodities.length > 0 && !commodities.some((c) => ELECTRONICS.has(c.key));
-  const waiting = (loaded ? briefs : []).filter(needsDecision);
+  const waiting = currentBriefs(loaded ? briefs : []).filter(needsDecision);
   const hotChains = useCommodities ? [] : (chains || []).filter((c) => c.stage_rank >= 2).sort((a, b) => b.stage_rank - a.stage_rank);
   const hotCommodities = useCommodities ? commodities.filter((c) => (c.score ?? 0) >= 55).sort((a, b) => (b.score ?? 0) - (a.score ?? 0)) : [];
   const total = waiting.length + hotChains.length + hotCommodities.length + (recommended ? 1 : 0);
