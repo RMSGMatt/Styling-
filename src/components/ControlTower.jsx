@@ -1381,7 +1381,11 @@ export default function ControlTower({
   const resolvedRole = (localStorage.getItem("role") || "").toString().trim().toLowerCase();
   const isAdmin = resolvedRole === "admin";
 
-  const [activeView, setActiveView] = useState(view === "reports" ? "reports" : "dashboard");
+  const [activeView, setActiveView] = useState(() => {
+    // Another screen (Layered disruptions) can ask to open a Control Tower view once.
+    try { const v = localStorage.getItem("forc_ct_view"); if (v) { localStorage.removeItem("forc_ct_view"); return v; } } catch { /* storage unavailable */ }
+    return view === "reports" ? "reports" : "dashboard";
+  });
   // Early Warning: which chain to open (from a Dashboard tile) and the unread alert count for the sidebar badge.
   const [earlyFocus, setEarlyFocus] = useState(null);
   const [cpUnseen, setCpUnseen] = useState(0);

@@ -252,7 +252,9 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined, onLoadNe
               {result.response.proposal_id && (
                 <p className="text-[11px] mt-1" style={{ color: "#9FD63A" }}>Sent to Safety Stock as a proposed target{result.response.until ? (result.response.first_end && result.response.first_end !== result.response.until
                     ? `; each part steps down when its own disruption ends (${dayLabel(result.response.first_end)} to ${dayLabel(result.response.until)})`
-                    : `, held until ${dayLabel(result.response.until)} when the disruptions end`) : ""}. Accept it there to raise the floors for these parts.</p>
+                    : `, held until ${dayLabel(result.response.until)} when the disruptions end`) : ""}. Accept it there to raise the floors for these parts.
+                  <button type="button" onClick={() => { try { localStorage.setItem("forc_ct_view", "safetystock"); } catch { /* storage unavailable */ } if (window.__FORC_SWITCHVIEW) window.__FORC_SWITCHVIEW("control"); }}
+                    className="ml-2 rounded-md px-3 py-1 text-[12px] font-semibold" style={{ background: "#9FD63A", color: "#020617" }}>Review in Safety Stock</button></p>
               )}
             </div>
           )}

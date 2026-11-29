@@ -253,7 +253,7 @@ export default function SafetyStockView() {
           {fromNetwork ? "Optional: drop a CSV here to override the network data, or click to browse" : snapshot ? "Drop a new snapshot to replace, or click to browse" : "Drop your current inventory CSV here, or click to browse"}
         </p>
         <p className="text-xs mt-1" style={{ color: "#64748B" }}>
-          Expected columns: facility, sku, current_doh, doh_floor (optional — defaults to {DEFAULT_DOH_FLOOR} days)
+          Expected columns: facility, sku, current_doh, doh_floor (optional, defaults to {DEFAULT_DOH_FLOOR} days)
         </p>
       </div>
 
