@@ -65,7 +65,12 @@ export default function ProposedTargets({ onChanged }) {
                 <span className="font-semibold">+{p.days} days</span> on {p.items.length} part{p.items.length === 1 ? "" : "s"} at {[...new Set(p.items.map((i) => nice(i.facility)))].length} site{[...new Set(p.items.map((i) => i.facility))].length === 1 ? "" : "s"}
                 {p.net != null ? <> · avoids {money(p.saved)} for {money(p.cost)} carrying, <span style={{ color: "#9FD63A" }}>net {money(p.net)}</span></> : p.pct != null ? <> · avoids {Math.round(p.pct)}% of the loss</> : null}
               </p>
-              <p className="text-[11px]" style={{ color: "#64748B" }}>{p.name} · {day(p.created_at)}{p.until ? ` · held until ${day(`${p.until}T00:00:00`)}, when the disruptions end` : ""}</p>
+              <p className="text-[11px]" style={{ color: "#64748B" }}>{p.name} · {day(p.created_at)}{(() => {
+                const us = [...new Set((p.items || []).map((i) => i.until).filter(Boolean))].sort();
+                if (us.length > 1) return ` · each part steps down when its own disruption ends, ${day(`${us[0]}T00:00:00`)} to ${day(`${us[us.length - 1]}T00:00:00`)}`;
+                const u = us[0] || p.until;
+                return u ? ` · held until ${day(`${u}T00:00:00`)}, when the disruptions end` : "";
+              })()}</p>
             </div>
             <div className="flex gap-2 shrink-0">
               <button type="button" onClick={() => setOpen((o) => ({ ...o, [p.id]: !o[p.id] }))} className="text-[11px] underline" style={{ color: "#94A3B8" }}>{open[p.id] ? "Hide parts" : "Show parts"}</button>
@@ -75,9 +80,9 @@ export default function ProposedTargets({ onChanged }) {
           </div>
           {open[p.id] && (
             <table className="w-full mt-2 text-[11px]" style={{ color: "#CBD5E1" }}>
-              <thead><tr className="text-left" style={{ color: "#64748B" }}><th className="font-normal">Site</th><th className="font-normal">Part</th><th className="font-normal">Extra units</th><th className="font-normal">Stock value</th><th className="font-normal">Carrying cost</th></tr></thead>
+              <thead><tr className="text-left" style={{ color: "#64748B" }}><th className="font-normal">Site</th><th className="font-normal">Part</th><th className="font-normal">Extra units</th><th className="font-normal">Stock value</th><th className="font-normal">Carrying cost</th><th className="font-normal">Held until</th></tr></thead>
               <tbody>{p.items.map((i) => (
-                <tr key={`${i.facility}|${i.sku}`}><td>{nice(i.facility)}</td><td>{nice(i.sku)}</td><td>{Number(i.units || 0).toLocaleString()}</td><td>{money(i.capital)}</td><td>{money(i.carrying_cost)}</td></tr>
+                <tr key={`${i.facility}|${i.sku}`}><td>{nice(i.facility)}</td><td>{nice(i.sku)}</td><td>{Number(i.units || 0).toLocaleString()}</td><td>{money(i.capital)}</td><td>{money(i.carrying_cost)}</td><td>{i.until ? day(`${i.until}T00:00:00`) : "-"}</td></tr>
               ))}</tbody>
             </table>
           )}
