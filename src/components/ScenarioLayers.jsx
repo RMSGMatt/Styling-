@@ -16,6 +16,9 @@ const money = (v) => (v == null ? "n/a" : Math.abs(v) >= 1e6 ? `$${(v / 1e6).toF
 const units = (v) => (v == null ? "n/a" : `${Math.round(v).toLocaleString()} units`);
 const nice = (s) => String(s || "").replace(/_/g, " ");
 
+// "2027-07-14" -> "Jul 14, 2027"
+const dayLabel = (d) => { const t = new Date(`${String(d).slice(0, 10)}T00:00:00`); return isNaN(t) ? String(d) : t.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
+
 export default function ScenarioLayers({ files, apiBase, onRunCombined, onLoadNetwork }) {
   const [items, setItems] = useState([]);
   const [picked, setPicked] = useState({});
@@ -248,8 +251,8 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined, onLoadNe
               )}
               {result.response.proposal_id && (
                 <p className="text-[11px] mt-1" style={{ color: "#9FD63A" }}>Sent to Safety Stock as a proposed target{result.response.until ? (result.response.first_end && result.response.first_end !== result.response.until
-                    ? `; each part steps down when its own disruption ends (${result.response.first_end} to ${result.response.until})`
-                    : `, held until ${result.response.until} when the disruptions end`) : ""}. Accept it there to raise the floors for these parts.</p>
+                    ? `; each part steps down when its own disruption ends (${dayLabel(result.response.first_end)} to ${dayLabel(result.response.until)})`
+                    : `, held until ${dayLabel(result.response.until)} when the disruptions end`) : ""}. Accept it there to raise the floors for these parts.</p>
               )}
             </div>
           )}
