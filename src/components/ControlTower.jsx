@@ -1451,6 +1451,15 @@ export default function ControlTower({
     } catch {}
     setSnapshot(null); setSnapshotState("none"); setCtNarrative("");
   };
+  const resetDemo = async () => {
+    // Example network only: undo accepted Safety Stock buffers so the demo can be run again. Nothing else changes.
+    if (!window.confirm("Reset the demo? Accepted Safety Stock buffers are cleared and their proposal goes back to waiting for Accept. Simulation runs, briefs and Cost settings stay as they are.")) return;
+    try {
+      const token = localStorage.getItem("token") || localStorage.getItem("access_token") || "";
+      await fetch(`${API_BASE_CT}/api/stock-targets/all`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ action: "reset_demo" }) });
+    } catch { /* network error: the reload shows the current state */ }
+    window.location.assign("/control-tower");
+  };
   const [exposure, setExposure] = useState(null);
   const [exposureState, setExposureState] = useState("idle");
   const [exposureExample, setExposureExample] = useState(false);
@@ -2040,6 +2049,7 @@ export default function ControlTower({
                             ))}
                           </div>
                           <button type="button" onClick={() => setShowSnapshotCard(true)} className="underline" style={{ color: "#94A3B8" }}>Update data</button>
+                          {snapshot.source === "sample" && <button type="button" onClick={resetDemo} className="underline" style={{ color: "#FCD34D" }}>Reset demo</button>}
                           <button type="button" onClick={removeSnapshot} className="underline" style={{ color: "#64748B" }}>Remove</button>
                         </div>
                       </div>
