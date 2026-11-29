@@ -303,8 +303,8 @@ export default function SafetyStockView() {
                       {row.previousDoh != null ? row.previousDoh.toFixed(1) : "—"}
                     </td>
                     <td className="px-4 py-2.5 text-right" style={{ color: "#E2E8F0" }}>{row.current_doh.toFixed(1)}</td>
-                    <td className="px-4 py-2.5 text-right" style={{ color: row.target_add_days ? "#9FD63A" : "#64748B" }} title={row.target_add_days ? `Raised by ${row.target_add_days} days from ${row.target_source}` : undefined}>
-                      {Number.isInteger(row.floor) || row.target_add_days ? Math.round(row.floor) : Number(row.floor).toFixed(1)}{row.target_add_days ? ` (+${row.target_add_days})` : ""}
+                    <td className="px-4 py-2.5 text-right" style={{ color: row.target_add_days ? "#9FD63A" : "#64748B" }} title={row.target_add_days ? `Raised by ${row.target_add_days} days from ${row.target_source}${row.target_until ? `, until ${row.target_until}; then it steps back down` : ""}` : undefined}>
+                      {Math.abs(Number(row.floor) - Math.round(Number(row.floor))) < 0.05 ? Math.round(Number(row.floor)) : Number(row.floor).toFixed(1)}{row.target_add_days ? ` (+${row.target_add_days})` : ""}
                     </td>
                     <td className="px-4 py-2.5 text-right" style={{ color: changeColor }}>
                       {row.pctChange == null ? "—" : `${row.pctChange > 0 ? "+" : ""}${row.pctChange.toFixed(0)}%`}

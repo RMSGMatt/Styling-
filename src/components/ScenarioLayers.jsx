@@ -247,7 +247,7 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined, onLoadNe
                   {result.response.priced ? " Carrying cost = extra units x unit cost x your carrying rate (Cost settings on Decision briefs) x the days the stock is held." : ""}</p>
               )}
               {result.response.proposal_id && (
-                <p className="text-[11px] mt-1" style={{ color: "#9FD63A" }}>Sent to Safety Stock as a proposed target. Accept it there to raise the floors for these parts.</p>
+                <p className="text-[11px] mt-1" style={{ color: "#9FD63A" }}>Sent to Safety Stock as a proposed target{result.response.until ? `, held until ${result.response.until} when the disruptions end` : ""}. Accept it there to raise the floors for these parts.</p>
               )}
             </div>
           )}

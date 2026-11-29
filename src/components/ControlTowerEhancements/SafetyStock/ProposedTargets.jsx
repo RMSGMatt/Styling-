@@ -37,10 +37,24 @@ export default function ProposedTargets({ onChanged }) {
 
   const proposals = data?.proposals || [];
   const accepted = Object.entries(data?.accepted || {});
+  const active = accepted.filter(([, v]) => v.active !== false);
+  const ended = accepted.filter(([, v]) => v.active === false);
+  const sm = data?.summary;
+  const soon = (iso) => iso && (new Date(`${iso}T00:00:00`) - new Date()) / 864e5 <= 14;
   if (!proposals.length && !accepted.length) return null;
 
   return (
     <div className="rounded-2xl border p-4 mb-5" style={{ borderColor: "rgba(159,214,58,0.35)", background: "rgba(9,25,19,0.45)" }}>
+      {sm && (
+        <div className="rounded-xl px-3 py-2.5 mb-3" style={{ background: "rgba(2,6,23,0.5)", border: "1px solid rgba(71,85,105,0.5)" }}>
+          <p className="text-[10px] uppercase tracking-widest" style={{ color: "#64748B" }}>Risk buffers in effect</p>
+          <p className="text-sm mt-0.5" style={{ color: "#E2E8F0" }}>
+            {sm.stock_value != null ? <><span className="font-semibold">{money(sm.stock_value)}</span> of extra stock, <span className="font-semibold">{money(sm.monthly_carry)}</span> a month to carry</> : <>{sm.targets} raised target{sm.targets === 1 ? "" : "s"} (add unit costs to price them)</>}
+            {sm.protects != null && <>, protecting <span className="font-semibold" style={{ color: "#9FD63A" }}>{money(sm.protects)}</span> of revenue at risk</>}
+            {sm.next_end && <span style={{ color: soon(sm.next_end) ? "#FCD34D" : "#94A3B8" }}> · first one ends {day(`${sm.next_end}T00:00:00`)}</span>}
+          </p>
+        </div>
+      )}
       <p className="text-sm font-semibold" style={{ color: "#9FD63A" }}>Proposed by simulation</p>
       <p className="text-xs mt-0.5 mb-3" style={{ color: "#94A3B8" }}>Buffers that Layered disruptions found worth holding. Accepting one raises those floors in the table below, so the monitor alerts against the new target.</p>
       {proposals.map((p) => (
@@ -51,7 +65,7 @@ export default function ProposedTargets({ onChanged }) {
                 <span className="font-semibold">+{p.days} days</span> on {p.items.length} part{p.items.length === 1 ? "" : "s"} at {[...new Set(p.items.map((i) => nice(i.facility)))].length} site{[...new Set(p.items.map((i) => i.facility))].length === 1 ? "" : "s"}
                 {p.net != null ? <> · avoids {money(p.saved)} for {money(p.cost)} carrying, <span style={{ color: "#9FD63A" }}>net {money(p.net)}</span></> : p.pct != null ? <> · avoids {Math.round(p.pct)}% of the loss</> : null}
               </p>
-              <p className="text-[11px]" style={{ color: "#64748B" }}>{p.name} · {day(p.created_at)}</p>
+              <p className="text-[11px]" style={{ color: "#64748B" }}>{p.name} · {day(p.created_at)}{p.until ? ` · held until ${day(`${p.until}T00:00:00`)}, when the disruptions end` : ""}</p>
             </div>
             <div className="flex gap-2 shrink-0">
               <button type="button" onClick={() => setOpen((o) => ({ ...o, [p.id]: !o[p.id] }))} className="text-[11px] underline" style={{ color: "#94A3B8" }}>{open[p.id] ? "Hide parts" : "Show parts"}</button>
@@ -71,11 +85,15 @@ export default function ProposedTargets({ onChanged }) {
       ))}
       {accepted.length > 0 && (
         <details className="mt-2">
-          <summary className="text-xs cursor-pointer" style={{ color: "#94A3B8" }}>{accepted.length} accepted target{accepted.length === 1 ? "" : "s"} in effect</summary>
+          <summary className="text-xs cursor-pointer" style={{ color: "#94A3B8" }}>
+            {active.length} accepted target{active.length === 1 ? "" : "s"} in effect{ended.length ? `, ${ended.length} ended` : ""}
+          </summary>
           <ul className="mt-1 text-[11px]" style={{ color: "#CBD5E1" }}>
-            {accepted.map(([k, v]) => (
-              <li key={k} className="flex justify-between gap-3 py-0.5">
-                <span>{nice(k.replace("|", " · "))}: +{v.buffer_days} days <span style={{ color: "#64748B" }}>({v.source})</span></span>
+            {[...active, ...ended].map(([k, v]) => (
+              <li key={k} className="flex justify-between gap-3 py-0.5" style={{ opacity: v.active === false ? 0.55 : 1 }}>
+                <span>{nice(k.replace("|", " · "))}: +{v.buffer_days} days
+                  {v.until ? <span style={{ color: v.active === false ? "#64748B" : soon(v.until) ? "#FCD34D" : "#94A3B8" }}> {v.active === false ? "ended" : "until"} {day(`${v.until}T00:00:00`)}</span> : <span style={{ color: "#64748B" }}> no end date</span>}
+                  <span style={{ color: "#64748B" }}> ({v.source})</span></span>
                 <button type="button" disabled={!!busy} onClick={() => decide("x", "remove", k)} className="underline" style={{ color: "#94A3B8" }}>Remove</button>
               </li>
             ))}
