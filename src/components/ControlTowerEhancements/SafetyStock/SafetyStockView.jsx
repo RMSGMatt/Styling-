@@ -209,7 +209,7 @@ export default function SafetyStockView() {
             </span>
           </h2>
           <p className="text-xs mt-1" style={{ color: "#94A3B8" }}>
-            Ground-truth inventory monitoring — independent of Simulation Dashboard's scenario data.
+            Inventory against target, from your live network data. Targets can be raised by buffers you accept from Layered disruptions.
             {snapshot && (
               <> Last snapshot: {new Date(snapshot.timestamp).toLocaleString()}
                 {previous && ` · compared against ${new Date(previous.timestamp).toLocaleString()}`}.
