@@ -57,8 +57,26 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined }) {
     return () => { on = false; };
   }, [files?.disruptions, apiBase]);
 
+  // Opened from Early Warning with triggers to run together: tick them once the list has loaded.
+  useEffect(() => {
+    if (!items.length) return;
+    let pre = null;
+    try { pre = JSON.parse(localStorage.getItem("forc_layer_preselect") || "null"); localStorage.removeItem("forc_layer_preselect"); } catch { pre = null; }
+    if (!Array.isArray(pre) || !pre.length) return;
+    const ids = pre.filter((id) => items.some((i) => i.id === id)).slice(0, MAX);
+    setPicked(Object.fromEntries(ids.map((id) => [id, true])));
+    setStart(Object.fromEntries(ids.map((id, n) => [id, n === 0 ? 0 : 30])));
+  }, [items]);
+
   const chosen = items.filter((i) => picked[i.id]);
-  const toggle = (id) => { setError(""); setPicked((p) => ({ ...p, [id]: !p[id] })); };
+  // Each disruption ticked after the first starts a month later by default: same-day stacks mostly hit lines that are
+  // already short, which hides how disruptions compound. The user can change it.
+  const toggle = (id) => {
+    setError("");
+    const on = !picked[id];
+    if (on && start[id] == null && items.find((i) => i.id === id)?.kind !== "file" && chosen.length > 0) setStart((s) => ({ ...s, [id]: 30 }));
+    setPicked((p) => ({ ...p, [id]: on }));
+  };
 
   async function run() {
     if (chosen.length < 2) { setError("Pick at least two disruptions."); return; }

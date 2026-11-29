@@ -1679,7 +1679,7 @@ export default function SimulationDashboard({
 }) {
   const API_BASE = import.meta.env.VITE_API_BASE || "https://supply-chain-simulator-v2.onrender.com";
   const [presentationMode, setPresentationMode] = useState(false);
-  const [activeTab, setActiveTab] = useState("verdict");
+  const [activeTab, setActiveTab] = useState(() => { try { return localStorage.getItem("forc_layer_preselect") ? "layered" : "verdict"; } catch { return "verdict"; } });
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [pendingSample, setPendingSample] = useState(false);
   const [pendingSampleLabel, setPendingSampleLabel] = useState("Sample: Taiwan fab disruption");
@@ -1855,6 +1855,20 @@ export default function SimulationDashboard({
   })();
   const verdictPct = scorecardFill ?? execOnTimePct;
   const hasNarrativeRun = execOnTimePct > 0 || execLateUnits > 0 || execPeakBacklog > 0 || execTtrDays > 0 || execRevenueExposure > 0 || scorecardFill !== null;
+
+  // Opening Simulate with nothing loaded shows the latest run's verdict instead of an empty page, unless something
+  // is about to run (the sample, a launched scenario) or the user came here to layer disruptions.
+  const lastRunLoadedRef = useRef(false);
+  useEffect(() => {
+    if (lastRunLoadedRef.current || hasNarrativeRun || simulationStatus === "running" || !onReloadRun) return;
+    const latest = Array.isArray(simulationHistory) ? simulationHistory[0] : null;
+    if (!latest) return;
+    try {
+      if (["forc_run_sample", "forc_exposure_sim", "forc_layer_preselect"].some((k) => localStorage.getItem(k))) return;
+    } catch { /* storage unavailable */ }
+    lastRunLoadedRef.current = true;
+    onReloadRun(latest);
+  }, [hasNarrativeRun, simulationStatus, simulationHistory, onReloadRun]);
   const isHealthy = hasNarrativeRun && verdictPct >= 97;
 
   useEffect(() => {
@@ -2649,7 +2663,15 @@ export default function SimulationDashboard({
       <ScenarioLayers
         files={files}
         apiBase={API_BASE}
-        onRunCombined={(scen) => { setScenarioData(scen); try { localStorage.setItem("currentScenarioName", scen.name); } catch { /* storage unavailable */ } handleRunSimulationWithScenario(scen, scen.name); }}
+        onRunCombined={(scen) => {
+          setScenarioData(scen);
+          try {
+            localStorage.setItem("currentScenarioName", scen.name);
+            const st = scen.stack || {};
+            localStorage.setItem("forc_last_layered", JSON.stringify({ name: scen.name, text: st.verdict?.text || "", best: st.response?.text || "", at: Date.now() }));
+          } catch { /* storage unavailable */ }
+          handleRunSimulationWithScenario(scen, scen.name);
+        }}
       />
     </div>
   );

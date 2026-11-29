@@ -11,12 +11,34 @@ import { SCENARIO_CONFIG } from "./scenarioConfig";
 import BriefButton from "../briefs/BriefButton";
 import BriefView from "../briefs/BriefView";
 import { BRIEF_COST_ONLY } from "../briefs/briefStore";
+import { useRiskTriggers } from "./useRiskTriggers";
 
 const token = () => localStorage.getItem("token") || localStorage.getItem("access_token") || "";
 const STAGE = { act: ["Act", "#F87171"], warning: ["Warning", "#F4A742"], watch: ["Watch", "#E8D44D"], none: ["Quiet", "#64748B"] };
 const money = (v) => (v == null ? "" : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
 
-export function EarlyWarningView({ switchView, focus, preferredEdition, hideEditions }) {
+// Two or more triggers firing at once: offer to simulate them together, since overlaps cost the most.
+function RunTogetherBar({ commodityKeys, switchView }) {
+  const { triggers } = useRiskTriggers(commodityKeys);
+  const PRICE_ONLY = ["freight_rate_shock", "lithium_price_spike"];
+  const fired = [...new Set((triggers || []).filter((t) => t.status === "triggered" && SCENARIO_CONFIG[t.scenario] && !PRICE_ONLY.includes(t.scenario)).map((t) => t.scenario))];
+  if (fired.length < 2) return null;
+  const go = () => {
+    try { localStorage.setItem("forc_layer_preselect", JSON.stringify(fired.slice(0, 4).map((k) => `trigger:${k}`))); } catch { /* storage unavailable */ }
+    switchView("simulation");
+  };
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, margin: "0 0 16px", padding: "12px 14px", borderRadius: 10, border: "1px solid rgba(244,167,66,0.45)", background: "rgba(244,167,66,0.07)" }}>
+      <div>
+        <div style={{ fontSize: 14, fontWeight: 600, color: "#E2E8F0" }}>{fired.length} triggers are firing at once</div>
+        <div style={{ fontSize: 12, color: "#94A3B8", marginTop: 2 }}>{fired.slice(0, 4).map((k) => SCENARIO_CONFIG[k].label).join(", ")}. Overlapping disruptions can cost more together than apart.</div>
+      </div>
+      <button type="button" onClick={go} style={{ padding: "8px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700, background: "#9FD63A", color: "#020617", border: "none", cursor: "pointer" }}>Simulate them together</button>
+    </div>
+  );
+}
+
+export function EarlyWarningView({ switchView, focus, preferredEdition, hideEditions, commodityKeys }) {
   return (
     <div>
       <div style={{ marginBottom: 16 }}>
@@ -25,6 +47,7 @@ export function EarlyWarningView({ switchView, focus, preferredEdition, hideEdit
           Shortages forming upstream, the date they reach component lead times, the parts of yours in their path, and what each response costs.
         </div>
       </div>
+      <RunTogetherBar commodityKeys={commodityKeys} switchView={switchView} />
       <WatchLogCard compact />
       <IncidentsPanel onLaunchScenario={({ scenario, params }) => launchScenarioToSimulation({ scenario, params, source: "incident_log" }, switchView)} />
       <ChokepointPanel key={`${focus?.chain || "default"}|${preferredEdition || ""}`} switchView={switchView} initialChain={focus?.chain} initialView={focus?.chain ? "signals" : undefined}

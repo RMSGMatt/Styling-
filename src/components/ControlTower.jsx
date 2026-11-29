@@ -1216,6 +1216,12 @@ function LatestRunVerdict({ simulationHistory, switchView }) {
     return m ? `run of ${new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : "";
   })();
   const name = namedRun || dateName;
+  const layered = (() => {
+    try {
+      const l = JSON.parse(localStorage.getItem("forc_last_layered") || "null");
+      return l && namedRun && String(namedRun).startsWith(l.name) ? l : null;
+    } catch { return null; }
+  })();
   const rows = state === "ready" ? sc.groups.flatMap((g) => g.rows).filter((r) => r.headline).slice(0, 4) : [];
   const d0 = sc?.disruption_start;
   const d1 = sc?.first_shortage_date;
@@ -1226,6 +1232,12 @@ function LatestRunVerdict({ simulationHistory, switchView }) {
     <section className={shell} style={shellStyle} data-testid="latest-run-verdict">
       <p className="text-[10px] uppercase tracking-widest mb-1.5" style={{ color: "#9FD63A" }}>Scenario simulator · latest {name ? (namedRun ? `run: ${name}` : name) : "run"}</p>
       <p className="text-base font-semibold" style={{ color: "#E2E8F0" }}>{headline}</p>
+      {layered && (
+        <div className="mt-2 text-sm" style={{ color: "#CBD5E1" }}>
+          <span className="text-[10px] uppercase tracking-widest mr-2" style={{ color: "#F4A742" }}>Layered disruptions</span>{layered.text}
+          {layered.best && <p className="mt-1"><span style={{ color: "#9FD63A" }}>Best way through:</span> {layered.best}</p>}
+        </div>
+      )}
       <div className="mt-3 flex flex-wrap gap-2">
         <button onClick={() => switchView("simulation")} className="px-4 py-2 rounded-lg text-sm font-bold" style={{ background: "#9CF700", color: "#020617" }}>Open the verdict and decision clock</button>
         <button onClick={runSample} className="px-4 py-2 rounded-lg text-sm font-semibold border" style={{ borderColor: "rgba(159,214,58,0.35)", color: "#9FD63A" }}>Run the sample again</button>
@@ -1766,7 +1778,7 @@ export default function ControlTower({
             <ul className="space-y-2 text-sm">
               <li>
                 <a onClick={() => switchView("simulation")} className="hover:underline block cursor-pointer">
-                  🚀 Launch Simulation
+                  🚀 Simulate
                 </a>
               </li>
 
@@ -1890,7 +1902,7 @@ export default function ControlTower({
           {/* ── Early Warning ── */}
           {activeView === "early" && (
             <section className="mt-2">
-              <EarlyWarningView switchView={switchView} focus={earlyFocus}
+              <EarlyWarningView switchView={switchView} focus={earlyFocus} commodityKeys={snapshot ? netCommodities.map((c) => c.key) : null}
                 {...(snapshot && netCommodities.length > 0 && !netCommodities.some((c) => c.key === "semiconductors_mlcc") ? { preferredEdition: "medtech", hideEditions: ["industrial"] } : {})} />
             </section>
           )}
