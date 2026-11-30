@@ -193,6 +193,9 @@ export default function SafetyStockView() {
       pctChange,
     };
   });
+  // Problems first, then stock being built to an accepted target, then healthy rows; each group keeps its order.
+  const RANK = { escalate: 0, act: 1, watch: 2, build: 3, ok: 4 };
+  tableRows.sort((a, b) => (RANK[a.severity] ?? 5) - (RANK[b.severity] ?? 5));
 
   return (
     <div>
