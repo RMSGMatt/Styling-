@@ -31,6 +31,7 @@ import BriefView from "./ControlTowerEhancements/briefs/BriefView";
 import WatchLogCard from "./ControlTowerEhancements/watch/WatchLogCard";
 import BriefsCard from "./ControlTowerEhancements/briefs/BriefsCard";
 import DecisionInbox, { AlertBand, useDecisionItems } from "./ControlTowerEhancements/DecisionInbox";
+import NetworkFlow from "./ControlTowerEhancements/network/NetworkFlow";
 import { EarlyWarningView } from "./ControlTowerEhancements/RiskIntelligence/EarlyWarning";
 import SafetyStockView from "./ControlTowerEhancements/SafetyStock/SafetyStockView";
 import { useSafetyStockAlerts } from "./ControlTowerEhancements/SafetyStock/useSafetyStockAlerts";
@@ -2003,6 +2004,9 @@ export default function ControlTower({
                          onOpenCommodity={(commodity) => { setRiskIntelFocus({ commodity }); setActiveView("risk"); }}
                          onReview={() => document.getElementById("decision-inbox")?.scrollIntoView({ behavior: "smooth", block: "center" })}
                          onOpenSafetyStock={() => setActiveView("safetystock")} />
+
+              {/* 0. What the network is: suppliers, plants, customers and the lanes between them */}
+              {snapshot && <NetworkFlow snapshot={snapshot} sites={exposure?.sites} apiBase={API_BASE_CT} />}
 
               {/* 1. How are we doing */}
               {snapshot && (() => {
