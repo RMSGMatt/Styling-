@@ -28,7 +28,8 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined, onLoadNe
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
   const [skipped, setSkipped] = useState([]);
-  const [result, setResult] = useState(null);
+  // The last result survives leaving the tab: restored from storage until a new run replaces it.
+  const [result, setResult] = useState(() => { try { return JSON.parse(localStorage.getItem("forc_layer_last") || "null")?.result || null; } catch { return null; } });
   const live = useRef(true);
   useEffect(() => () => { live.current = false; }, []);
   // No network on this page yet: bring in the one loaded in the Control Tower, without running it.
@@ -75,7 +76,16 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined, onLoadNe
     if (!items.length) return;
     let pre = null;
     try { pre = JSON.parse(localStorage.getItem("forc_layer_preselect") || "null"); localStorage.removeItem("forc_layer_preselect"); } catch { pre = null; }
-    if (!Array.isArray(pre) || !pre.length) return;
+    if (!Array.isArray(pre) || !pre.length) {
+      // No preselect: tick what the last run used, so the restored result matches the list.
+      try {
+        const last = JSON.parse(localStorage.getItem("forc_layer_last") || "null");
+        if (last?.picked) { setPicked(Object.fromEntries(Object.entries(last.picked).filter(([id, on]) => on && items.some((i) => i.id === id)))); setStart(last.start || {}); }
+      } catch { /* storage unavailable */ }
+      return;
+    }
+    try { localStorage.removeItem("forc_layer_last"); } catch { /* storage unavailable */ }
+    setResult(null);
     const ids = pre.filter((id) => items.some((i) => i.id === id)).slice(0, MAX);
     setPicked(Object.fromEntries(ids.map((id) => [id, true])));
     setStart(Object.fromEntries(ids.map((id, n) => [id, n === 0 ? 0 : 30])));
@@ -141,6 +151,7 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined, onLoadNe
       setBusy(false); setProgress("");
       if (j.status !== "done") { setError(j.message || "The runs failed. Try again."); return; }
       setResult(j);
+      try { localStorage.setItem("forc_layer_last", JSON.stringify({ result: j, picked, start, at: Date.now() })); } catch { /* storage unavailable or full */ }
       const name = `Layered disruptions: ${layers.map((l) => l.label).join(" + ")}`;
       onRunCombined?.({
         name, demandAdjustments: [], inventoryPolicies: [],

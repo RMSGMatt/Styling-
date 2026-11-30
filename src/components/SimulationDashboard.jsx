@@ -1877,8 +1877,11 @@ export default function SimulationDashboard({
   }, [hasNarrativeRun, simulationStatus, simulationHistory, onReloadRun]);
   const isHealthy = hasNarrativeRun && verdictPct >= 97;
 
+  // A combined run started from Layered disruptions keeps the user on that tab, with its results in view.
+  const stayOnLayeredRef = useRef(false);
   useEffect(() => {
     if (simulationStatus === "done") {
+      if (stayOnLayeredRef.current) { stayOnLayeredRef.current = false; return; }
       setActiveTab("verdict");
       setTimeout(() => {
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -2676,6 +2679,7 @@ export default function SimulationDashboard({
             const st = scen.stack || {};
             localStorage.setItem("forc_last_layered", JSON.stringify({ name: scen.name, text: st.verdict?.text || "", best: st.response?.text || "", at: Date.now() }));
           } catch { /* storage unavailable */ }
+          stayOnLayeredRef.current = true;
           handleRunSimulationWithScenario(scen, scen.name);
         }}
       />
