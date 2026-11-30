@@ -68,7 +68,17 @@ function getReviewDatesForCommodity(commodityKey) {
   return dates;
 }
 
+// Weekly view (2026-11-29): most inputs are monthly or slower, so daily points read as a flat line. A week keeps the
+// last score of that week; Monday starts the week.
+const weekOf = (iso) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+};
+const shortDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
 export default function RiskScoreHistoryChart() {
+  const [period, setPeriod] = useState("week");
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -87,7 +97,7 @@ export default function RiskScoreHistoryChart() {
         const data = await res.json();
         setHistory(data.history || []);
         setError(null);
-      } catch (e) {
+      } catch {
         setError("Failed to load risk score history.");
       } finally {
         setLoading(false);
@@ -107,7 +117,14 @@ export default function RiskScoreHistoryChart() {
 
   // Shared x-axis: every unique date across ALL commodities' history,
   // sorted chronologically.
-  const allDates = [...new Set(history.map((h) => h.date))].sort();
+  // Weekly: re-key each row to its week and keep the latest row per commodity and week.
+  const rows = period === "week"
+    ? Object.values([...history].sort((a, b) => a.date.localeCompare(b.date)).reduce((acc, h) => {
+        acc[`${h.commodity_key}|${weekOf(h.date)}`] = { ...h, date: weekOf(h.date) };
+        return acc;
+      }, {}))
+    : history;
+  const allDates = [...new Set(rows.map((h) => h.date))].sort();
 
   // One Chart.js dataset per currently-visible commodity, each aligned
   // to the shared date axis. A date with no snapshot for a given
@@ -116,9 +133,11 @@ export default function RiskScoreHistoryChart() {
   // to zero, since a missing day of data isn't the same as a real
   // score of zero.
   const datasets = COMMODITY_REGISTRY.filter((c) => visibleCommodities.has(c.key)).map((c) => {
-    const commodityHistory = history.filter((h) => h.commodity_key === c.key);
+    const commodityHistory = rows.filter((h) => h.commodity_key === c.key);
     const scoreByDate = Object.fromEntries(commodityHistory.map((h) => [h.date, h.risk_score]));
-    const reviewDates = getReviewDatesForCommodity(c.key);
+    const reviewDates = period === "week"
+      ? new Set([...getReviewDatesForCommodity(c.key)].map(weekOf))
+      : getReviewDatesForCommodity(c.key);
     const color = COMMODITY_COLORS[c.key] || "#94A3B8";
     return {
       label: c.label,
@@ -138,14 +157,18 @@ export default function RiskScoreHistoryChart() {
     };
   });
 
-  const chartData = { labels: allDates, datasets };
+  const chartData = { labels: period === "week" ? allDates.map((d) => `Wk of ${shortDate(d)}`) : allDates, datasets };
+  // Scale to the data (10-point steps) so a 3-point move is visible; 0 to 100 squashed every line flat.
+  const shown = datasets.flatMap((d) => d.data).filter((v) => v != null);
+  const yMin = shown.length ? Math.max(0, Math.floor((Math.min(...shown) - 5) / 10) * 10) : 0;
+  const yMax = shown.length ? Math.min(100, Math.ceil((Math.max(...shown) + 5) / 10) * 10) : 100;
 
   const chartOptions = {
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
       legend: { position: "top" },
-      title: { display: true, text: "Risk Score Over Time" },
+      title: { display: true, text: period === "week" ? "Risk Score Over Time (weekly)" : "Risk Score Over Time (daily)" },
       tooltip: {
         callbacks: {
           afterLabel: (context) => {
@@ -157,12 +180,21 @@ export default function RiskScoreHistoryChart() {
       },
     },
     scales: {
-      y: { min: 0, max: 100, title: { display: true, text: "Risk Score" } },
+      y: { min: yMin, max: yMax, title: { display: true, text: "Risk Score" } },
     },
   };
 
   return (
     <div style={{ marginTop: "24px" }}>
+      <div style={{ display: "flex", gap: "6px", marginBottom: "10px" }}>
+        {[["week", "Weekly"], ["day", "Daily"]].map(([k, label]) => (
+          <button key={k} type="button" onClick={() => setPeriod(k)}
+            style={{ padding: "3px 10px", borderRadius: "6px", border: "1px solid #334155", fontSize: "12px", fontWeight: 600, cursor: "pointer",
+                     background: period === k ? "#9FD63A" : "transparent", color: period === k ? "#0B0F14" : "#94A3B8" }}>
+            {label}
+          </button>
+        ))}
+      </div>
       <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "12px" }}>
         {COMMODITY_REGISTRY.map((c) => {
           const color = COMMODITY_COLORS[c.key] || "#94A3B8";
@@ -202,7 +234,7 @@ export default function RiskScoreHistoryChart() {
             <Line data={chartData} options={chartOptions} />
           </div>
           <div style={{ fontSize: 12, color: "#94A3B8", marginTop: 6 }}>
-            Larger, ringed points mark a date a commodity's signals were accuracy-reviewed —
+            Larger, ringed points mark a date a commodity's signals were accuracy-reviewed,
             distinguishing "confirmed stable" from a day that just wasn't measured.
           </div>
         </>
