@@ -32,6 +32,14 @@ export default function NetworkFlow({ snapshot, sites, apiBase }) {
   const [focus, setFocus] = useState(null);       // a node name
   const [hoverLane, setHoverLane] = useState(null);
   const [buffers, setBuffers] = useState({});    // plant -> [{sku, days}]
+  const [open, setOpen] = useState(false);       // the view opens in a pop-up from a one-line bar
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const k = (e) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [open]);
 
   useEffect(() => {
     let live = true;
@@ -97,16 +105,33 @@ export default function NetworkFlow({ snapshot, sites, apiBase }) {
   const n = (k) => (byCol[k] || []).length;
   const hl = hoverLane != null ? lanes[hoverLane] : null;
 
+  const summary = (
+    <>
+      {n("sup")} supplier{n("sup") === 1 ? "" : "s"}{countries.size ? ` in ${countries.size} countr${countries.size === 1 ? "y" : "ies"}` : ""}
+      {n("dist") ? ` → ${n("dist")} distributor${n("dist") === 1 ? "" : "s"}` : ""}
+      {` → ${n("plant")} plant${n("plant") === 1 ? "" : "s"} → ${n("cust")} customer${n("cust") === 1 ? "" : "s"}`}
+      {parts.size ? ` · ${parts.size} parts and products` : ""}
+    </>
+  );
+  const bar = (
+    <button type="button" onClick={() => setOpen(true)} data-testid="network-flow-bar" className="mb-5 w-full rounded-xl text-left"
+      style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", background: "#0B1419", border: "1px solid #1f3a2e", padding: "10px 14px", cursor: "pointer" }}>
+      <span style={{ fontSize: 14, fontWeight: 700, color: "#9FD63A" }}>Your network</span>
+      <span style={{ fontSize: 13, color: "#CBD5E1" }}>{summary}</span>
+      <span style={{ marginLeft: "auto", fontSize: 12.5, fontWeight: 700, color: "#0B0F13", background: "#9FD63A", borderRadius: 8, padding: "5px 12px" }}>View network</span>
+    </button>
+  );
+  if (!open) return bar;
+
   return (
-    <section className="mb-6 rounded-xl" style={{ background: "#0B1419", border: "1px solid #1f3a2e", padding: 14 }} data-testid="network-flow">
+    <>
+    {bar}
+    <div onClick={() => setOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 70, background: "rgba(2,6,23,0.8)", display: "flex", justifyContent: "center", alignItems: "flex-start", padding: "40px 16px", overflowY: "auto" }}>
+    <section onClick={(e) => e.stopPropagation()} className="rounded-xl" style={{ width: "min(1240px, 100%)", background: "#0B1419", border: "1px solid #1f3a2e", padding: 16 }} data-testid="network-flow">
       <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
         <h3 style={{ fontSize: 17, fontWeight: 700, color: "#9FD63A", margin: 0 }}>Your network</h3>
-        <span style={{ fontSize: 13, color: "#E2E8F0" }}>
-          {n("sup")} supplier{n("sup") === 1 ? "" : "s"}{countries.size ? ` in ${countries.size} countr${countries.size === 1 ? "y" : "ies"}` : ""}
-          {n("dist") ? ` → ${n("dist")} distributor${n("dist") === 1 ? "" : "s"}` : ""}
-          {` → ${n("plant")} plant${n("plant") === 1 ? "" : "s"} → ${n("cust")} customer${n("cust") === 1 ? "" : "s"}`}
-          {parts.size ? ` · ${parts.size} parts and products` : ""}
-        </span>
+        <span style={{ fontSize: 13, color: "#E2E8F0" }}>{summary}</span>
+        <button type="button" onClick={() => setOpen(false)} aria-label="Close" style={{ order: 9, background: "transparent", border: 0, color: MUTED, fontSize: 20, cursor: "pointer", lineHeight: 1 }}>×</button>
         <span style={{ marginLeft: "auto", fontSize: 11.5, color: MUTED }}>
           <span style={{ color: COLORS.bad }}>●</span> problem <span style={{ color: COLORS.watch, marginLeft: 8 }}>●</span> watch <span style={{ color: COLORS.good, marginLeft: 8 }}>●</span> healthy · click a site to trace it
         </span>
@@ -135,8 +160,9 @@ export default function NetworkFlow({ snapshot, sites, apiBase }) {
             const c = COLORS[x.status] || COLORS.none;
             const dim = focus && focus !== x.name && !lanes.some((l) => (l.from === focus && l.to === x.name) || (l.to === focus && l.from === x.name));
             const buf = buffers[x.name];
-            // Plants say what is wrong (or the buffer they hold); suppliers and customers say where they are.
-            const why = x.col === "plant" && x.status !== "good" && x.reason ? x.reason.split(";")[0].replace("lowest part has", "lowest cover").replace(" days of cover", " days") : "";
+            // Plants and suppliers say what is wrong (plants: or the buffer they hold); otherwise where they are.
+            const short = x.status && x.status !== "good" && x.reason ? x.reason.split(";")[0].replace("lowest part has", "lowest cover").replace(" days of cover", " days").replace("PO(s)", "POs") : "";
+            const why = x.col === "plant" ? short : x.col === "sup" && short ? `${x.country ? `${x.country} · ` : ""}${short}` : "";
             const sub = buf && x.col !== "sup" ? `+${Math.max(...buf.map((b) => b.days || 0))}d buffer on ${buf.length} part${buf.length === 1 ? "" : "s"}` : (why || x.country);
             return (
               <g key={x.name} transform={`translate(${x.x},${x.y})`} style={{ cursor: "pointer", opacity: dim ? 0.3 : 1 }}
@@ -167,5 +193,7 @@ export default function NetworkFlow({ snapshot, sites, apiBase }) {
         )}
       </div>
     </section>
+    </div>
+    </>
   );
 }
