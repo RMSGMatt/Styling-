@@ -1621,7 +1621,7 @@ export default function ControlTower({
           switchView("simulation");
         },
   } : null;
-  const decisionItems = useDecisionItems(API_BASE_CT, snapshot ? netCommodities : [], recommended);
+  const decisionItems = useDecisionItems(API_BASE_CT, snapshot ? netCommodities : [], recommended, activeView);
   const snapByKey = Object.fromEntries((snapshot?.kpis || []).map((k) => [k.key, k]));
 
   const chartOptions = [

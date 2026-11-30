@@ -39,7 +39,7 @@ function Row({ tag, tagColor, title, sub, action, onClick }) {
 }
 
 /** Everything waiting on the user, fetched once and shared by the alert band and the decision list. */
-export function useDecisionItems(apiBase, commodities = [], recommended = null) {
+export function useDecisionItems(apiBase, commodities = [], recommended = null, refreshKey = null) {
   const { briefs, loaded } = useBriefs();
   const [chains, setChains] = useState(null);
   useEffect(() => {
@@ -55,7 +55,7 @@ export function useDecisionItems(apiBase, commodities = [], recommended = null) 
     fetch(`${apiBase}/api/stock-targets`, { headers: { Authorization: `Bearer ${token()}` } })
       .then((r) => (r.ok ? r.json() : null)).then((b) => { if (live) setBuffers(b?.summary || null); }).catch(() => {});
     return () => { live = false; };
-  }, [apiBase]);
+  }, [apiBase, refreshKey]);   // refetched when the user comes back to the dashboard, e.g. after accepting in Safety Stock
   const useCommodities = commodities.length > 0 && !commodities.some((c) => ELECTRONICS.has(c.key));
   const waiting = currentBriefs(loaded ? briefs : []).filter(needsDecision);
   const hotChains = useCommodities ? [] : (chains || []).filter((c) => c.stage_rank >= 2).sort((a, b) => b.stage_rank - a.stage_rank);
