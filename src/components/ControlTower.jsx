@@ -1985,7 +1985,8 @@ export default function ControlTower({
                       LIVE INTEL
                     </div>
                     <div className="overflow-hidden flex-1 relative">
-                      <div className="flex gap-12 py-2 px-4 whitespace-nowrap" style={{ animation: "ticker-scroll 90s linear infinite", display: "inline-flex" }}>
+                      {/* Constant reading speed (about 35 px a second) however many headlines there are; hover pauses it so a headline can be read or clicked. */}
+                      <div className="forc-ticker flex gap-12 py-2 px-4 whitespace-nowrap" style={{ animation: `ticker-scroll ${Math.max(60, Math.round(newsHeadlines.reduce((n, h) => n + String(h.source || "").length + String(h.title || "").length, 0) * 0.17 + newsHeadlines.length * 1.4))}s linear infinite`, display: "inline-flex" }}>
                         {[...newsHeadlines, ...newsHeadlines].map((h, idx) => (
                           <a key={idx} href={h.link} target="_blank" rel="noreferrer" className="text-[11px] hover:underline flex-shrink-0" style={{ color: "#e2e8e0" }}>
                             <span style={{ color: "#2EC4A6", marginRight: 6 }}>{h.source}</span>
@@ -1995,7 +1996,7 @@ export default function ControlTower({
                       </div>
                     </div>
                   </div>
-                  <style>{`@keyframes ticker-scroll { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }`}</style>
+                  <style>{`@keyframes ticker-scroll { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } } .forc-ticker:hover { animation-play-state: paused !important; } @media (prefers-reduced-motion: reduce) { .forc-ticker { animation: none !important; } }`}</style>
                 </div>
               )}
 
