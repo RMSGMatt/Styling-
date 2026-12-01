@@ -78,7 +78,7 @@ export function AlertBand({ items, recommended, onOpenChain, onOpenCommodity, on
     </button>
   );
   return (
-    <section className="mb-5 rounded-xl" data-testid="alert-band"
+    <section id="tour-band" className="mb-5 rounded-xl" data-testid="alert-band"
              style={{ background: total ? `${color}14` : "#111B21", border: `1px solid ${color}${total ? "99" : "55"}`, padding: "10px 14px" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <span style={{ width: 10, height: 10, borderRadius: 10, background: color, boxShadow: total ? `0 0 10px ${color}` : "none", flexShrink: 0 }} />

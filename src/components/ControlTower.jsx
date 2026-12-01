@@ -613,46 +613,41 @@ function UnifiedAttentionPanel({ kpis, alertsOverride, hasKpiData, ctNarrative, 
   );
 }
 
+// Tour of the Control Tower (rewritten 2026-11-30 to follow the demo: what needs a decision, the network, its health,
+// the read on it, the feed, the decisions, Ask, the map, then where to go deeper). Steps whose element is not on the
+// page (no network loaded, no agents plan) are skipped.
 const TOUR_STEPS_CONTROL_TOWER = [
-  {
-    id: "map",
-    title: "Your Network, Live",
-    body: "Every facility in your supply chain plotted in real time. Click any pin to see its risk status, capacity, and recommended action.",
-    target: "tour-map",
-    position: "bottom",
-  },
-  {
-    id: "ticker",
-    title: "Live Intel Feed",
-    body: "Real-time supply chain news filtered for relevance — tariffs, port disruptions, freight conditions. No manual monitoring needed.",
-    target: "tour-ticker",
-    position: "top",
-  },
-  {
-    id: "alerts",
-    title: "Automatic Exception Alerts",
-    body: "FOR-C watches your KPIs and surfaces exceptions automatically. No threshold configuration required — just act on what matters.",
-    target: "tour-alerts",
-    position: "top",
-  },
-  {
-    id: "narrative",
-    title: "AI Decision Intelligence",
-    body: "Not a summary — a decision prompt. FOR-C tells you what needs a human call right now and what's at stake if you wait.",
-    target: "tour-narrative",
-    position: "bottom",
-  },
+  { id: "band", target: "tour-band", position: "bottom", title: "What needs a decision today",
+    body: "Everything waiting on you in one line: supply chains at Act, decision briefs, KPIs in the red. A teal chip is a risk you have already covered with a buffer." },
+  { id: "network", target: "tour-network", position: "bottom", title: "Your network",
+    body: "Suppliers, plants and customers, coloured by your own data. Open it to trace a supplier to the parts and plants it feeds." },
+  { id: "health", target: "tour-health", position: "top", title: "Network health",
+    body: "Fill rate, on time in full, backorders and supplier performance from your exports, compared with the period before. Switch between 7, 30 and 90 days." },
+  { id: "narrative", target: "tour-narrative", position: "top", title: "What it means",
+    body: "A short read of the numbers: what moved, which supplier or site is behind it, and the call to make now." },
+  { id: "ticker", target: "tour-ticker", position: "bottom", title: "Live intel",
+    body: "Supply chain, freight and trade news as it breaks. Hover to pause and click a headline to read it." },
+  { id: "inbox", target: "decision-inbox", position: "top", title: "Needs your decision",
+    body: "Decision briefs priced with your cost settings, early warnings by commodity and KPI flags. Open one to see the options and the last date each still works." },
+  { id: "ask", target: "tour-ask", position: "top", title: "Ask your network",
+    body: "Ask in plain English, such as how long a plant can run without a part. FOR-C runs the simulator and answers with dates, units and revenue at risk." },
+  { id: "map", target: "tour-map", position: "top", title: "Where the risk is",
+    body: "Your sites on a live map with hazards near them, lanes coloured by trouble, and country risk beside it." },
+  { id: "deeper", target: "tour-nav-deeper", position: "bottom", title: "Go deeper",
+    body: "Early Warning shows shortages forming upstream. Simulate tests a disruption, prices your options and layers disruptions together. Safety Stock holds the buffers you accept." },
 ];
 
-function OnboardingTour({ steps, onFinish, onSkip }) {
+function OnboardingTour({ steps: allSteps, onFinish, onSkip }) {
+  // Checked on every render, so steps appear once their section has loaded (the network and Ask load after the page).
+  const steps = allSteps.filter((s) => !s.target || document.getElementById(s.target));
   const [step, setStep] = useState(0);
   const [pos, setPos] = useState({ top: 0, left: 0 });
-  const current = steps[step];
+  const current = steps[Math.min(step, steps.length - 1)] || allSteps[0];
 
   useEffect(() => {
-    if (!current?.target) return;
+    if (!current?.target) return undefined;
     const el = document.getElementById(current.target);
-    if (!el) return;
+    if (!el) return undefined;
     el.scrollIntoView({ behavior: "smooth", block: "center" });
     const rect = el.getBoundingClientRect();
     const tooltipHeight = 160;
@@ -1269,11 +1264,11 @@ export default function ControlTower({
   const repoRevenue = useRepoRevenue(simulationHistory);
   const [selectedFacility, setSelectedFacility] = useState(null);
   const [tourActive, setTourActive] = useState(() => {
-    return localStorage.getItem("forc_tour_done") !== "true";
+    return localStorage.getItem("forc_tour_v2_done") !== "true";
   });
 
   function finishTour() {
-    localStorage.setItem("forc_tour_done", "true");
+    localStorage.setItem("forc_tour_v2_done", "true");
     setTourActive(false);
   }
 
@@ -1798,7 +1793,7 @@ export default function ControlTower({
           </div>
 
           {/* ── Simulate ── */}
-          <div>
+          <div id="tour-nav-deeper">
             <h2 className="text-xs uppercase tracking-wider text-gray-400 mb-2">Simulate</h2>
             <ul className="space-y-2 text-sm">
               <li>
@@ -2020,7 +2015,7 @@ export default function ControlTower({
                     deltaText={snapDelta(k, snapshot.window_days)} />
                 );
                 return (
-                    <section className="mb-5">
+                    <section className="mb-5" id="tour-health">
                       <div className="flex items-end justify-between mb-3 gap-3">
                         <div>
                           <h2 className="text-xl font-semibold" style={{ color: "#9FD63A" }}>Network health<SourceChip snapshot={snapshot} /></h2>
@@ -2103,7 +2098,7 @@ export default function ControlTower({
                                        if (e && onReloadRun) onReloadRun(e); else if (onRefreshHistory) onRefreshHistory();
                                      }} />
                     </div>
-                    <div className="flex flex-col gap-4">
+                    <div className="flex flex-col gap-4" id="tour-ask">
                       <AskNetworkCard compact apiBase={API_BASE_CT} examples={askExamples} simulationHistory={simulationHistory}
                                       onReloadRun={onReloadRun} onRefreshHistory={onRefreshHistory} />
                       <WatchLogCard compact slim />

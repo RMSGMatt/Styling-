@@ -114,7 +114,7 @@ export default function NetworkFlow({ snapshot, sites, apiBase }) {
     </>
   );
   const bar = (
-    <button type="button" onClick={() => setOpen(true)} data-testid="network-flow-bar" className="mb-5 w-full rounded-xl text-left"
+    <button type="button" id="tour-network" onClick={() => setOpen(true)} data-testid="network-flow-bar" className="mb-5 w-full rounded-xl text-left"
       style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", background: "#0B1419", border: "1px solid #1f3a2e", padding: "10px 14px", cursor: "pointer" }}>
       <span style={{ fontSize: 14, fontWeight: 700, color: "#9FD63A" }}>Your network</span>
       <span style={{ fontSize: 13, color: "#CBD5E1" }}>{summary}</span>
