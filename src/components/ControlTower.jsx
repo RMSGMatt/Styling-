@@ -649,20 +649,29 @@ function OnboardingTour({ steps: allSteps, onFinish, onSkip }) {
     const el = document.getElementById(current.target);
     if (!el) return undefined;
     el.scrollIntoView({ behavior: "smooth", block: "center" });
-    const rect = el.getBoundingClientRect();
-    const tooltipHeight = 160;
-    const rawTop = current.position === "bottom"
-      ? rect.bottom + window.scrollY + 12
-      : rect.top + window.scrollY - tooltipHeight - 12;
-    const maxTop = window.scrollY + window.innerHeight - tooltipHeight - 16;
-    const top = Math.min(rawTop, maxTop);
-    const left = Math.min(rect.left + window.scrollX, window.innerWidth - 340);
-    setPos({ top, left: Math.max(left, 16) });
-
+    // The card is position: fixed, so it is placed in viewport coordinates (no scroll offset), measured after the
+    // smooth scroll has settled, and kept on screen. Re-placed on scroll and resize.
+    const place = () => {
+      const rect = el.getBoundingClientRect();
+      const H = 190, W = 320, M = 12;
+      let top = current.position === "bottom" ? rect.bottom + M : rect.top - H - M;
+      if (top < M) top = Math.min(rect.bottom + M, window.innerHeight - H - M);
+      if (top + H > window.innerHeight - M) top = Math.max(M, rect.top - H - M);
+      top = Math.max(M, Math.min(top, window.innerHeight - H - M));
+      const left = Math.max(16, Math.min(rect.left, window.innerWidth - W - 16));
+      setPos({ top, left });
+    };
+    place();
+    const t = setTimeout(place, 450);
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
     el.style.outline = "2px solid #9FD63A";
     el.style.outlineOffset = "4px";
     el.style.borderRadius = "8px";
     return () => {
+      clearTimeout(t);
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
       el.style.outline = "";
       el.style.outlineOffset = "";
     };
