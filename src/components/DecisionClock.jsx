@@ -58,7 +58,7 @@ export default function DecisionClock({ firstShortageDate, disruptionStart, sku,
   const replay = rows[0]?.replay;
   const update = (id, days) => setLevers(levers.map((l) => (l.id === id ? { ...l, days } : l)));
   return (
-    <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-4" data-testid="decision-clock">
+    <div id="decision-clock" className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-4" data-testid="decision-clock">
       <p className="text-[11px] uppercase tracking-[0.18em] text-amber-300/90">Decision clock</p>
       <p className="text-sm text-slate-200 mt-2 leading-6">
         Customers first run short on <span className="font-semibold text-slate-50">{fmtLong(firstShortageDate)}</span>

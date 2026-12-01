@@ -142,6 +142,7 @@ import {
   runSimulationWithScenario
 } from "../apiClient/scenarios.js";
 import SupplierNetworkGraph from "./SupplierNetworkGraph";
+import PageTour, { usePageTour, TourLink, TOUR_SIMULATE } from "./ControlTowerEhancements/tour/PageTour";
 
 
 // True while the files in the Simulation inputs came from a sample or the network, not a user upload.
@@ -338,6 +339,7 @@ function TabNav({ activeTab, setActiveTab, hasRun, showAdvanced, setShowAdvanced
         return (
           <button
             key={tab.id}
+            id={`tour-tab-${tab.id}`}
             onClick={() => !isDisabled && setActiveTab(tab.id)}
             className="px-4 py-2.5 text-xs font-semibold transition-all relative"
             style={{
@@ -1679,6 +1681,7 @@ export default function SimulationDashboard({
 }) {
   const API_BASE = import.meta.env.VITE_API_BASE || "https://supply-chain-simulator-v2.onrender.com";
   const [presentationMode, setPresentationMode] = useState(false);
+  const [simTouring, startSimTour, endSimTour] = usePageTour("simulate");
   const [activeTab, setActiveTab] = useState(() => {
     try {
       const asked = localStorage.getItem("forc_open_tab");
@@ -3208,7 +3211,8 @@ export default function SimulationDashboard({
                 ⬅ Back to Control Tower
               </button>
             )}
-            <button type="button" onClick={() => setPresentationMode(p => !p)} className="px-3 py-1.5 rounded-full text-xs border transition font-semibold" style={{ borderColor: "#9CF700", color: "#9CF700", backgroundColor: "rgba(2, 6, 23, 0.6)" }}>
+            {!presentationMode && <TourLink onClick={startSimTour} />}
+            <button type="button" id="tour-presentation" onClick={() => setPresentationMode(p => !p)} className="px-3 py-1.5 rounded-full text-xs border transition font-semibold" style={{ borderColor: "#9CF700", color: "#9CF700", backgroundColor: "rgba(2, 6, 23, 0.6)" }}>
               {presentationMode ? "⬜ Exit Presentation" : "🖥 Presentation Mode"}
             </button>
             {!presentationMode && (
@@ -3218,6 +3222,7 @@ export default function SimulationDashboard({
         </div>
       </header>
 
+      {simTouring && <PageTour steps={TOUR_SIMULATE} onFinish={endSimTour} onSkip={endSimTour} background="#141A21" />}
       <main ref={mainRef} className={`flex-1 max-w-7xl mx-auto px-4 py-4 space-y-6 ${presentationMode ? "text-lg" : "text-sm"}`}>
 
         <section className={`grid grid-cols-1 gap-4 ${presentationMode ? "" : "lg:grid-cols-5"}`}>

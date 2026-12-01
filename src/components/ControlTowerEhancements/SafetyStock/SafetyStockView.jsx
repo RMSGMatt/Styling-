@@ -13,6 +13,7 @@ import Papa from "papaparse";
 import { getApiBase } from "../../../config/apiBase";
 import { buildSafetyStockPayload } from "../../SimulationDashboard";
 import ProposedTargets from "./ProposedTargets";
+import PageTour, { usePageTour, TourLink, TOUR_SAFETY_STOCK } from "../tour/PageTour";
 import {
   loadLatestSnapshot,
   fetchNetworkSafetyStock,
@@ -35,6 +36,7 @@ const SEVERITY_STYLE = {
 };
 
 export default function SafetyStockView() {
+  const [ssTouring, startSsTour, endSsTour] = usePageTour("safety_stock");
   const [manualSnapshot, setSnapshot] = useState(() => loadLatestSnapshot());
   const [manualPrevious, setPrevious] = useState(() => loadPreviousSnapshot());
   const [net, setNet] = useState(null);
@@ -203,6 +205,7 @@ export default function SafetyStockView() {
         <div>
           <h2 className="text-xl font-semibold flex items-center gap-2" style={{ color: "#2EC4A6" }}>
             🛡️ Safety Stock Monitor
+            <TourLink onClick={startSsTour} style={{ fontWeight: 400, marginLeft: 6 }} />
             <span
               className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
               style={{ background: "transparent", color: "#eab308", border: "1px solid rgba(234,179,8,0.5)" }}
@@ -278,7 +281,7 @@ export default function SafetyStockView() {
           No snapshot loaded yet. Load a network with inventory and average daily usage in Control Tower, or upload a CSV, to see current safety stock status.
         </div>
       ) : (
-        <div className="rounded-2xl border overflow-hidden" style={{ borderColor: "rgba(159,214,58,0.2)" }}>
+        <div id="tour-ss-table" className="rounded-2xl border overflow-hidden" style={{ borderColor: "rgba(159,214,58,0.2)" }}>
           <table className="w-full text-sm">
             <thead>
               <tr style={{ background: "rgba(9,25,19,0.6)" }}>
@@ -364,6 +367,7 @@ export default function SafetyStockView() {
         Thresholds: WATCH at &gt;{WATCH_DROP_PCT}% DOH drop, ACT at &gt;{ACT_DROP_PCT}% drop or below floor, ESCALATE at both.
         Single-snapshot comparison in v1 — no multi-snapshot confirmation yet, so a single unusual delta (e.g. a large receipt or consumption day) can trigger an alert on its own.
       </p>
+      {ssTouring && <PageTour steps={TOUR_SAFETY_STOCK} onFinish={endSsTour} onSkip={endSsTour} />}
     </div>
   );
 }

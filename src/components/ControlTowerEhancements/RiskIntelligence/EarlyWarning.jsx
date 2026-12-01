@@ -12,6 +12,7 @@ import BriefButton from "../briefs/BriefButton";
 import BriefView from "../briefs/BriefView";
 import { BRIEF_COST_ONLY } from "../briefs/briefStore";
 import { useRiskTriggers } from "./useRiskTriggers";
+import PageTour, { usePageTour, TourLink, TOUR_EARLY_WARNING } from "../tour/PageTour";
 
 const token = () => localStorage.getItem("token") || localStorage.getItem("access_token") || "";
 const STAGE = { act: ["Act", "#F87171"], warning: ["Warning", "#F4A742"], watch: ["Watch", "#E8D44D"], none: ["Quiet", "#64748B"] };
@@ -39,20 +40,25 @@ function RunTogetherBar({ commodityKeys, switchView }) {
 }
 
 export function EarlyWarningView({ switchView, focus, preferredEdition, hideEditions, commodityKeys }) {
+  const [touring, startTour, endTour] = usePageTour("early_warning");
   return (
     <div>
       <div style={{ marginBottom: 16 }}>
-        <h2 style={{ fontSize: 22, fontWeight: 500, color: "#2EC4A6", margin: 0 }}>Early Warning</h2>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
+          <h2 style={{ fontSize: 22, fontWeight: 500, color: "#2EC4A6", margin: 0 }}>Early Warning</h2>
+          <TourLink onClick={startTour} />
+        </div>
         <div style={{ fontSize: 13, color: "#94A3B8", marginTop: 4 }}>
           Shortages forming upstream, the date they reach component lead times, the parts of yours in their path, and what each response costs.
         </div>
       </div>
-      <RunTogetherBar commodityKeys={commodityKeys} switchView={switchView} />
-      <WatchLogCard compact />
-      <IncidentsPanel onLaunchScenario={({ scenario, params }) => launchScenarioToSimulation({ scenario, params, source: "incident_log" }, switchView)} />
-      <ChokepointPanel key={`${focus?.chain || "default"}|${preferredEdition || ""}`} switchView={switchView} initialChain={focus?.chain} initialView={focus?.chain ? "signals" : undefined}
+      <div id="tour-ew-together"><RunTogetherBar commodityKeys={commodityKeys} switchView={switchView} /></div>
+      <div id="tour-ew-watch"><WatchLogCard compact /></div>
+      <div id="tour-ew-incidents"><IncidentsPanel onLaunchScenario={({ scenario, params }) => launchScenarioToSimulation({ scenario, params, source: "incident_log" }, switchView)} /></div>
+      <div id="tour-ew-chains"><ChokepointPanel key={`${focus?.chain || "default"}|${preferredEdition || ""}`} switchView={switchView} initialChain={focus?.chain} initialView={focus?.chain ? "signals" : undefined}
                        preferredEdition={preferredEdition} hideEditions={hideEditions}
-                       onLaunchScenario={({ scenario, params }) => launchScenarioToSimulation({ scenario, params, source: "early_warning" }, switchView)} />
+                       onLaunchScenario={({ scenario, params }) => launchScenarioToSimulation({ scenario, params, source: "early_warning" }, switchView)} /></div>
+      {touring && <PageTour steps={TOUR_EARLY_WARNING} onFinish={endTour} onSkip={endTour} />}
     </div>
   );
 }

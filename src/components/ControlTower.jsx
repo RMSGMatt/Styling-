@@ -32,6 +32,7 @@ import WatchLogCard from "./ControlTowerEhancements/watch/WatchLogCard";
 import BriefsCard from "./ControlTowerEhancements/briefs/BriefsCard";
 import DecisionInbox, { AlertBand, useDecisionItems } from "./ControlTowerEhancements/DecisionInbox";
 import NetworkFlow from "./ControlTowerEhancements/network/NetworkFlow";
+import PageTour from "./ControlTowerEhancements/tour/PageTour";
 import { EarlyWarningView } from "./ControlTowerEhancements/RiskIntelligence/EarlyWarning";
 import SafetyStockView from "./ControlTowerEhancements/SafetyStock/SafetyStockView";
 import { useSafetyStockAlerts } from "./ControlTowerEhancements/SafetyStock/useSafetyStockAlerts";
@@ -634,96 +635,8 @@ const TOUR_STEPS_CONTROL_TOWER = [
   { id: "map", target: "tour-map", position: "top", title: "Where the risk is",
     body: "Your sites on a live map with hazards near them, lanes coloured by trouble, and country risk beside it." },
   { id: "deeper", target: "tour-nav-deeper", position: "bottom", title: "Go deeper",
-    body: "Early Warning shows shortages forming upstream. Simulate tests a disruption, prices your options and layers disruptions together. Safety Stock holds the buffers you accept." },
+    body: "Early Warning shows shortages forming upstream. Simulate tests a disruption, prices your options and layers disruptions together. Safety Stock holds the buffers you accept. Each screen has its own short tour." },
 ];
-
-function OnboardingTour({ steps: allSteps, onFinish, onSkip }) {
-  // Checked on every render, so steps appear once their section has loaded (the network and Ask load after the page).
-  const steps = allSteps.filter((s) => !s.target || document.getElementById(s.target));
-  const [step, setStep] = useState(0);
-  const [pos, setPos] = useState({ top: 0, left: 0 });
-  const current = steps[Math.min(step, steps.length - 1)] || allSteps[0];
-
-  useEffect(() => {
-    if (!current?.target) return undefined;
-    const el = document.getElementById(current.target);
-    if (!el) return undefined;
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
-    // The card is position: fixed, so it is placed in viewport coordinates (no scroll offset), measured after the
-    // smooth scroll has settled, and kept on screen. Re-placed on scroll and resize.
-    const place = () => {
-      const rect = el.getBoundingClientRect();
-      const H = 190, W = 320, M = 12;
-      let top = current.position === "bottom" ? rect.bottom + M : rect.top - H - M;
-      if (top < M) top = Math.min(rect.bottom + M, window.innerHeight - H - M);
-      if (top + H > window.innerHeight - M) top = Math.max(M, rect.top - H - M);
-      top = Math.max(M, Math.min(top, window.innerHeight - H - M));
-      const left = Math.max(16, Math.min(rect.left, window.innerWidth - W - 16));
-      setPos({ top, left });
-    };
-    place();
-    const t = setTimeout(place, 450);
-    window.addEventListener("scroll", place, true);
-    window.addEventListener("resize", place);
-    el.style.outline = "2px solid #9FD63A";
-    el.style.outlineOffset = "4px";
-    el.style.borderRadius = "8px";
-    return () => {
-      clearTimeout(t);
-      window.removeEventListener("scroll", place, true);
-      window.removeEventListener("resize", place);
-      el.style.outline = "";
-      el.style.outlineOffset = "";
-    };
-  }, [step, current]);
-
-  return (
-    <div
-      className="fixed z-[100] w-80 rounded-2xl shadow-2xl p-5"
-      style={{
-        top: pos.top,
-        left: pos.left,
-        background: "#0a2e22",
-        border: "1px solid rgba(159,214,58,0.4)",
-      }}
-    >
-      <div className="flex items-center justify-between mb-2">
-        <p className="text-[10px] uppercase tracking-widest" style={{ color: "#9FD63A" }}>
-          FOR-C Tour · Step {step + 1} of {steps.length}
-        </p>
-        <button onClick={onSkip} className="text-gray-500 hover:text-white text-xs">Skip</button>
-      </div>
-      <h3 className="text-white font-bold text-sm mb-1">{current.title}</h3>
-      <p className="text-gray-300 text-xs leading-relaxed mb-4">{current.body}</p>
-      <div className="flex items-center justify-between">
-        <button
-          onClick={() => setStep((s) => Math.max(0, s - 1))}
-          disabled={step === 0}
-          className="text-xs px-3 py-1.5 rounded-lg border border-gray-600 text-gray-400 disabled:opacity-30"
-        >
-          ← Back
-        </button>
-        {step < steps.length - 1 ? (
-          <button
-            onClick={() => setStep((s) => s + 1)}
-            className="text-xs px-4 py-1.5 rounded-lg font-bold"
-            style={{ background: "#9FD63A", color: "#020617" }}
-          >
-            Next →
-          </button>
-        ) : (
-          <button
-            onClick={onFinish}
-            className="text-xs px-4 py-1.5 rounded-lg font-bold"
-            style={{ background: "#9FD63A", color: "#020617" }}
-          >
-            Done ✓
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
 
 const SampleChip = () => (
   <span className="ml-2 align-middle rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-wide whitespace-nowrap inline-block" style={{ borderColor: "rgba(245,158,11,0.5)", color: "#FCD34D", background: "rgba(245,158,11,0.1)" }}>SAMPLE DATA</span>
@@ -2380,7 +2293,7 @@ export default function ControlTower({
       </main>
 
       {tourActive && activeView === "dashboard" && (
-        <OnboardingTour
+        <PageTour
           steps={TOUR_STEPS_CONTROL_TOWER}
           onFinish={finishTour}
           onSkip={finishTour}

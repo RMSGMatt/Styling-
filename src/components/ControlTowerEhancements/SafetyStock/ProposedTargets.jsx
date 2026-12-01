@@ -44,9 +44,9 @@ export default function ProposedTargets({ onChanged }) {
   if (!proposals.length && !accepted.length) return null;
 
   return (
-    <div className="rounded-2xl border p-4 mb-5" style={{ borderColor: "rgba(159,214,58,0.35)", background: "rgba(9,25,19,0.45)" }}>
+    <div id="tour-ss-proposals" className="rounded-2xl border p-4 mb-5" style={{ borderColor: "rgba(159,214,58,0.35)", background: "rgba(9,25,19,0.45)" }}>
       {sm && (
-        <div className="rounded-xl px-3 py-2.5 mb-3" style={{ background: "rgba(2,6,23,0.5)", border: "1px solid rgba(71,85,105,0.5)" }}>
+        <div id="tour-ss-summary" className="rounded-xl px-3 py-2.5 mb-3" style={{ background: "rgba(2,6,23,0.5)", border: "1px solid rgba(71,85,105,0.5)" }}>
           <p className="text-[10px] uppercase tracking-widest" style={{ color: "#64748B" }}>Risk buffers in effect</p>
           <p className="text-sm mt-0.5" style={{ color: "#E2E8F0" }}>
             {sm.stock_value != null ? <><span className="font-semibold">{money(sm.stock_value)}</span> of extra stock, <span className="font-semibold">{money(sm.monthly_carry)}</span> a month to carry</> : <>{sm.targets} raised target{sm.targets === 1 ? "" : "s"} without cost data (accepted before pricing, or no unit costs in your inventory file)</>}
