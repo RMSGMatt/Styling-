@@ -897,17 +897,24 @@ export default function App() {
         const facilityMatch =
           !selectedFacility || upper(facilityVal) === upper(selectedFacility);
 
+        // Material flow = every shipment (supplier to plant, plant to customer site, site to customer); production
+        // has its own chart. With a facility picked, show what leaves it.
         if (outputType === "flow") {
           const ft = lower(row.flow_type || row.type || "");
-          const isCustomerShip =
-            ft === "customer_ship" || ft === "customer ship" || ft === "customership";
-          return skuMatch && facilityMatch && isCustomerShip;
+          if (ft.startsWith("prod")) return false;
+          const fromMatch = !selectedFacility || upper(row.from || row.from_facility || facilityVal) === upper(selectedFacility);
+          return skuMatch && fromMatch;
         }
 
         return skuMatch && facilityMatch;
       });
 
-      const dateSet = [...new Set(filtered.map((r) => r[dateKey]))].filter(Boolean).sort();
+      // Event-type series (shipments, production, shortages) are zero on days with no row, and use the whole run's
+      // dates: before, a shortage that started in January drew from January only, and one-day events vanished
+      // between gaps.
+      const eventType = outputType !== "inventory";
+      const allDates = [...new Set(results.map((r) => r[dateKey]))].filter(Boolean).sort();
+      const dateSet = eventType ? allDates : [...new Set(filtered.map((r) => r[dateKey]))].filter(Boolean).sort();
 
       const skuGroups = {};
       filtered.forEach((row) => {
@@ -921,7 +928,7 @@ export default function App() {
 
       const datasets = Object.entries(skuGroups).map(([skuName, dateMap]) => ({
         label: skuName,
-        data: dateSet.map((d) => (dateMap[d] ?? null)),
+        data: dateSet.map((d) => (dateMap[d] ?? (eventType ? 0 : null))),
         fill: false,
         borderWidth: 2,
         tension: 0.25,

@@ -298,11 +298,11 @@ function buildOverlaySeriesFromCsvText(csvText, { outputType, selectedSkus, sele
     const date = getDate(r);
     if (!sku || !date) continue;
     if (skuSet && !skuSet.has(String(sku).trim())) continue;
-    if (facilityFilter && String(fac || "").trim() !== facilityFilter) continue;
+    if (facilityFilter && String((outputType === "flow" ? (r.from ?? fac) : fac) || "").trim() !== facilityFilter) continue;
     if (outputType === "flow") {
+      // Same rule as the main chart: every shipment, not production; a picked facility means what leaves it.
       const ft = String(r.flow_type || r.FlowType || r.type || "").trim().toLowerCase();
-      const isCustomerShip = ft === "customer_ship" || ft === "customer ship" || ft === "customership";
-      if (!isCustomerShip) continue;
+      if (ft.startsWith("prod")) continue;
     }
     const y = getY(r);
     const key = String(sku).trim();
@@ -2116,7 +2116,8 @@ export default function SimulationDashboard({
         if (baselineUrl === compareUrl) { setOverlayChartData(null); setOverlayError("Baseline + Compare point to the same output file URL. Pick two different runs."); setOverlayLoading(false); return; }
         const SKU_COLORS = ["#9CF700", "#60A5FA", "#F59E0B", "#F472B6", "#A78BFA", "#34D399", "#FB7185", "#22D3EE"];
         function colorForSku(sku) { const s = String(sku || "").trim(); let hash = 0; for (let i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) >>> 0; return SKU_COLORS[hash % SKU_COLORS.length]; }
-        const chainSkus = ["WIDGET_A", "CHIP", "WAFER"];
+        // The parts picked in the Product filter (was a fixed list of test SKUs that matched no real network).
+        const chainSkus = Array.isArray(selectedSku) && selectedSku.length ? selectedSku : selectedSku && selectedSku !== "ALL" ? [selectedSku] : null;
         const base = buildOverlaySeriesFromCsvText(baselineText, { outputType: selectedOutputType, selectedSkus: chainSkus, selectedFacility, runLabelPrefix: formatRunLabel(baselineSim, baselineIdx) });
         const comp = buildOverlaySeriesFromCsvText(compareText, { outputType: selectedOutputType, selectedSkus: chainSkus, selectedFacility, runLabelPrefix: formatRunLabel(compareSim, compareIdx) });
         const allLabels = Array.from(new Set([...(base.labels || []), ...(comp.labels || [])])).sort();
@@ -2635,10 +2636,24 @@ export default function SimulationDashboard({
             <div className="flex flex-col items-center justify-center py-10 gap-2">
               <span className="text-3xl">📊</span>
               <p className="text-slate-400 text-sm font-semibold">No data to display</p>
-              <p className="text-slate-500 text-xs">Select a product and facility, then run a simulation to populate this chart.</p>
+              <p className="text-slate-500 text-xs">
+                {selectedFacility && selectedOutputType === "occurrence"
+                  ? `No shortages at ${selectedFacility}. Customer shortages are recorded at the customer sites: pick one, or clear the facility.`
+                  : selectedFacility
+                  ? `Nothing for this metric at ${selectedFacility} with these products. Clear the facility or pick other products.`
+                  : "Select a product and facility, then run a simulation to populate this chart."}
+              </p>
             </div>
           )}
         </div>
+        <p className="text-[11px] text-slate-500 mt-2">
+          {{
+            inventory: "Units on hand at the end of each day, by part.",
+            production: "Units produced each day, by product.",
+            flow: "Units shipped each day, by part: supplier to plant, plant to customer site, and on to customers. With a facility picked, what leaves that facility.",
+            occurrence: "Customer demand not met on the day, in units, by product. Zero until the first shortage.",
+          }[selectedOutputType] || ""}
+        </p>
       </div>
 
       <div className="rounded-2xl p-5 shadow-xl border" style={{ background: "linear-gradient(160deg, rgba(18,23,30,0.98), rgba(12,15,20,0.98))", borderColor: "#1E2733" }}>
