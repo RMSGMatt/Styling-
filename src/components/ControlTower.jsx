@@ -2051,7 +2051,7 @@ export default function ControlTower({
                 <div ref={riskColRef} className="flex flex-col gap-4 min-w-0">
                   {snapshot ? (
                     <>
-                      <NetworkRiskCard risk={netRisk} state={netRiskState} onSelectSite={handleFacilitySelect} onOpenRisk={() => switchView("risk")} />
+                      <NetworkRiskCard risk={netRisk} state={netRiskState} onSelectSite={handleFacilitySelect} onOpenRisk={() => { setRiskIntelFocus(null); setActiveView("risk"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
                       <ExposureBlock exposure={exposure} state={exposureState} example={exposureExample} setExample={setExposureExample}
                         onAddLocations={() => setShowSnapshotCard(true)} onSimulate={simulateExposure} />
                     </>
@@ -2082,7 +2082,7 @@ export default function ControlTower({
                         {snapshot.worst.suppliers?.length > 0 && <div className="mt-1">Suppliers with overdue orders: {snapshot.worst.suppliers.map((c) => `${c.name} (${c.orders})`).join(", ")}</div>}
                       </div>
                     )}
-                    <PartsAtRiskCard onSiteParts={setSiteParts} onCommodities={setNetCommodities} apiBase={API_BASE_CT} refreshKey={`${snapshot?.uploaded_at}|${snapshot?.source}`} onSelectSite={handleFacilitySelect} onOpenRisk={() => switchView("risk")} />
+                    <PartsAtRiskCard onSiteParts={setSiteParts} onCommodities={setNetCommodities} apiBase={API_BASE_CT} refreshKey={`${snapshot?.uploaded_at}|${snapshot?.source}`} onSelectSite={handleFacilitySelect} onOpenRisk={() => { setRiskIntelFocus(null); setActiveView("risk"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
                   </>
                 );
               })()}
@@ -2310,7 +2310,7 @@ export default function ControlTower({
           exposure={exposure}
           risk={netRisk?.status === "ok" ? netRisk : null}
           siteParts={siteParts[selectedFacility] || []}
-          onOpenRisk={() => switchView("risk")}
+          onOpenRisk={() => { setRiskIntelFocus(null); setActiveView("risk"); window.scrollTo({ top: 0, behavior: "smooth" }); }}
           onSimulate={simulateExposure}
           onClose={() => setSelectedFacility(null)}
         />
