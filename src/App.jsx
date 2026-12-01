@@ -837,19 +837,27 @@ export default function App() {
   const loadFilteredChart = async (urls, outputType, skuFilterRaw) => {
     try {
 
-      const skuFilter = Array.isArray(skuFilterRaw)
+      const skuFilterPicked = Array.isArray(skuFilterRaw)
         ? skuFilterRaw.filter(Boolean).map((s) => lower(s))
         : skuFilterRaw
         ? [lower(skuFilterRaw)]
         : [];
+      // The product list comes from the inventory file, which leaves out products held only at customer sites
+      // (TRANSMISSION_ECU in the sample). With every listed product still selected, treat it as "all products" so
+      // shortages and shipments of those products are not filtered away.
+      const listed = (Array.isArray(skuOptions) ? skuOptions : []).map((o) => lower(o?.value ?? o));
+      const skuFilter = listed.length && listed.every((k) => skuFilterPicked.includes(k)) ? [] : skuFilterPicked;
 
       const url =
         urls?.[`${outputType}_output_file_url`] ||
         urls?.[`${outputType}.csv`] ||
         Object.values(urls || {})[0];
 
+      // An empty or missing file clears the chart. Returning early left the previous metric's chart on screen, so a
+      // run with no shortages kept showing Material Flow under "Disruption Occurrences".
       if (!url) {
         console.warn("⚠️ [Chart] No CSV URL for type:", outputType);
+        setChartData({ labels: [], datasets: [] });
         return;
       }
 
@@ -857,6 +865,8 @@ export default function App() {
 
       if (!results.length) {
         console.warn("⚠️ [Chart] CSV empty:", url);
+        setChartData({ labels: [], datasets: [] });
+        setSummaryStats({ total: 0, avg: "0.00", uniqueDates: 0, uniqueFacilities: 0 });
         return;
       }
 

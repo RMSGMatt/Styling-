@@ -2091,7 +2091,7 @@ export default function SimulationDashboard({
   const derivedChartData = useMemo(() => {
     if (!chartData || !Array.isArray(chartData.datasets)) return { labels: [], datasets: [] };
     const labels = chartData.labels || [];
-    const palette = ["#9CF700", "#3b82f6", "#FFB200", "#a855f7", "#14b8a6"];
+    const palette = ["#9CF700", "#3b82f6", "#FFB200", "#a855f7", "#14b8a6", "#F472B6", "#F87171", "#22D3EE", "#E2E8F0", "#FB923C", "#84CC16", "#818CF8"];   // 12 distinct, so parts do not share a colour
     const datasets = chartData.datasets.map((ds, idx) => ({ ...ds, borderWidth: 2, pointRadius: 0, tension: 0.25, borderColor: ds.borderColor || palette[idx % palette.length], backgroundColor: "transparent" }));
     return { labels, datasets };
   }, [chartData]);
@@ -2637,7 +2637,9 @@ export default function SimulationDashboard({
               <span className="text-3xl">📊</span>
               <p className="text-slate-400 text-sm font-semibold">No data to display</p>
               <p className="text-slate-500 text-xs">
-                {selectedFacility && selectedOutputType === "occurrence"
+                {!selectedFacility && selectedOutputType === "occurrence"
+                  ? "No customer shortages in this run: every order was met in full and on time."
+                  : selectedFacility && selectedOutputType === "occurrence"
                   ? `No shortages at ${selectedFacility}. Customer shortages are recorded at the customer sites: pick one, or clear the facility.`
                   : selectedFacility
                   ? `Nothing for this metric at ${selectedFacility} with these products. Clear the facility or pick other products.`
