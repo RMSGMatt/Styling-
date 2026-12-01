@@ -2182,7 +2182,7 @@ export default function ControlTower({
                       return (
                         <div key={run.id || run.created_at || idx} className="rounded-xl border p-4 transition hover:-translate-y-0.5" style={{ background: "linear-gradient(145deg, rgba(13,31,24,0.85), rgba(6,37,26,0.75))", borderColor: "rgba(148,163,184,0.15)" }}>
                           <div className="flex items-center justify-between gap-3">
-                            <div className="flex items-center gap-3 min-w-0">
+                            <div className="flex items-center gap-3 min-w-0 flex-1">
                               {nrs && (
                                 <div className="shrink-0 w-10 h-10 rounded-xl flex flex-col items-center justify-center border-2"
                                   style={{ borderColor: nrsColor, background: `${nrsColor}18` }}>
@@ -2195,8 +2195,10 @@ export default function ControlTower({
                                 <div className="text-xs" style={{ color: "#64748B" }}>{(() => { const raw = run.created_at || run.timestamp || ""; if (!/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}$/.test(raw)) return raw; const d = new Date(raw.replace(" ", "T") + "Z"); if (isNaN(d)) return raw; const q = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${q(d.getMonth() + 1)}-${q(d.getDate())} ${q(d.getHours())}:${q(d.getMinutes())}:${q(d.getSeconds())}`; })()} {runId && `· ${runId}`}</div>
                               </div>
                             </div>
-                            {runIdOf(run) && (
-                              <label className="shrink-0 flex items-center gap-1 text-xs cursor-pointer" style={{ color: "#94A3B8" }} title="Select to compare">
+                            {/* Compare and Open sit together on the right at a fixed width, so they line up on every row. */}
+                            <div className="shrink-0 flex items-center gap-4">
+                            {runIdOf(run) ? (
+                              <label className="w-20 flex items-center gap-1 text-xs cursor-pointer" style={{ color: "#94A3B8" }} title="Select to compare">
                                 <input
                                   type="checkbox"
                                   checked={compareIds.includes(runIdOf(run))}
@@ -2208,7 +2210,7 @@ export default function ControlTower({
                                 />
                                 Compare
                               </label>
-                            )}
+                            ) : <span className="w-20" />}
                             <button
                               onClick={() => (typeof onReloadRun === "function" ? onReloadRun(run) : switchView?.("simulation"))}
                               className="shrink-0 rounded-xl border px-3 py-1.5 text-sm font-semibold transition"
@@ -2216,6 +2218,7 @@ export default function ControlTower({
                             >
                               Open →
                             </button>
+                            </div>
                           </div>
 
                           {svc > 0 && (
