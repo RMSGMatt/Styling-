@@ -237,7 +237,7 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined, onLoadNe
                 title="How big this disruption is" className="w-40 px-2 py-1 rounded-md bg-slate-900 border border-slate-700 text-slate-200 text-[11px]">
                 {it.kind === "replay"
                   ? (it.variants || []).map((v) => <option key={v.key} value={v.key}>{v.label}</option>)
-                  : <option value="default">As set{it.sub ? `: ${it.sub.replace(" of supply lost for", " for")}` : ""}</option>}
+                  : <option value="default">As set</option>}
                 {canCustom(it) && <option value="custom">Custom...</option>}
               </select>
             )}
