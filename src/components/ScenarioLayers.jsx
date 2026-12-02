@@ -19,10 +19,31 @@ const nice = (s) => String(s || "").replace(/_/g, " ");
 // "2027-07-14" -> "Jul 14, 2027"
 const dayLabel = (d) => { const t = new Date(`${String(d).slice(0, 10)}T00:00:00`); return isNaN(t) ? String(d) : t.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
 
+// The default size of a row, and what a custom size starts from.
+function baseSize(it) {
+  if (it.kind === "replay") {
+    const v = (it.variants || []).find((x) => x.key === "reported") || (it.variants || [])[0] || {};
+    return { mode: "reported", pct: v.production ?? 50, weeks: Math.max(1, Math.round((v.days ?? 28) / 7)) };
+  }
+  const p = it.params || {};
+  return { mode: "default", pct: p.supply_reduction_pct != null ? Math.round(p.supply_reduction_pct * 100) : 50, weeks: p.duration_weeks ?? 4 };
+}
+const canCustom = (it) => it.kind === "replay" || (it.kind === "trigger" && it.params?.supply_reduction_pct != null);
+// Added to the layer's label when the size is not the default, so results and the Safety Stock proposal say which case ran.
+function sizeSuffix(it, sz) {
+  if (!sz || sz.mode === "reported" || sz.mode === "default") return "";
+  if (sz.mode === "custom") return `, ${sz.pct}% for ${sz.weeks} week${Number(sz.weeks) === 1 ? "" : "s"}`;
+  const v = (it.variants || []).find((x) => x.key === sz.mode);
+  return v ? `, ${String(v.label).toLowerCase()}` : "";
+}
+
 export default function ScenarioLayers({ files, apiBase, onRunCombined, onLoadNetwork }) {
   const [items, setItems] = useState([]);
   const [picked, setPicked] = useState({});
   const [start, setStart] = useState({});
+  // How big each disruption is (2026-12-01): a real event's reported or severe case, an early warning as set, or a
+  // custom % of supply lost for a number of weeks. { id: { mode, pct, weeks } }
+  const [size, setSize] = useState({});
   const [showAll, setShowAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
@@ -59,11 +80,12 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined, onLoadNe
         const r = await fetch(`${apiBase}/api/scenarios/replays`, { headers: { Authorization: `Bearer ${token()}` } });
         const b = r.ok ? await r.json() : null;
         (b?.status === "ok" ? b.replays || [] : []).filter((x) => x.applies).forEach((x) =>
-          list.push({ id: `replay:${x.key}`, kind: "replay", key: x.key, label: x.title, sub: x.hits.length === 1 ? "Hits one of your sites" : `Hits ${x.hits.length} of your sites`, tag: "Real event" }));
+          list.push({ id: `replay:${x.key}`, kind: "replay", key: x.key, label: x.title, sub: x.hits.length === 1 ? "Hits one of your sites" : `Hits ${x.hits.length} of your sites`, tag: "Real event",
+                      variants: x.variants || [] }));
       } catch { /* replays need a loaded network; the list works without them */ }
       Object.entries(SCENARIO_CONFIG).filter(([k]) => !PRICE_ONLY.has(k)).forEach(([k, c]) => {
         const p = c.defaultParams || {};
-        list.push({ id: `trigger:${k}`, kind: "trigger", key: k, label: c.label, tag: "Early warning",
+        list.push({ id: `trigger:${k}`, kind: "trigger", key: k, label: c.label, tag: "Early warning", params: p,
           sub: p.supply_reduction_pct != null ? `${Math.round(p.supply_reduction_pct * 100)}% of supply lost for ${p.duration_weeks} weeks` : "" });
       });
       if (on) setItems(list);
@@ -80,7 +102,7 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined, onLoadNe
       // No preselect: tick what the last run used, so the restored result matches the list.
       try {
         const last = JSON.parse(localStorage.getItem("forc_layer_last") || "null");
-        if (last?.picked) { setPicked(Object.fromEntries(Object.entries(last.picked).filter(([id, on]) => on && items.some((i) => i.id === id)))); setStart(last.start || {}); }
+        if (last?.picked) { setPicked(Object.fromEntries(Object.entries(last.picked).filter(([id, on]) => on && items.some((i) => i.id === id)))); setStart(last.start || {}); setSize(last.size || {}); }
       } catch { /* storage unavailable */ }
       return;
     }
@@ -104,6 +126,9 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined, onLoadNe
   async function run() {
     if (chosen.length < 2) { setError("Pick at least two disruptions."); return; }
     if (chosen.length > MAX) { setError(`Pick up to ${MAX}.`); return; }
+    const badSize = chosen.find((it) => size[it.id]?.mode === "custom" &&
+      !(Number(size[it.id].pct) >= 1 && Number(size[it.id].pct) <= 100 && Number(size[it.id].weeks) >= 1 && Number(size[it.id].weeks) <= 52));
+    if (badSize) { setError(`${badSize.label}: supply lost must be 1 to 100% and the length 1 to 52 weeks.`); return; }
     setBusy(true); setError(""); setSkipped([]); setResult(null); setProgress("Placing the disruptions on your network");
     const dem = parse(await readText(files?.demand));
     const base = dem.map((r) => String(r.Date || r.date || "").slice(0, 10)).filter(Boolean).sort()[0] || new Date().toISOString().slice(0, 10);
@@ -113,13 +138,19 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined, onLoadNe
       if (it.kind === "file") {
         layers.push({ key: "file", label: it.label, rows: it.rows, lanes: [], window: {} });
       } else if (it.kind === "trigger") {
-        const r = await buildLayer({ key: it.key, startDate: when, files, apiBase });
-        if (r.ok) layers.push(r.layer); else miss.push(`${it.label}: ${r.message}`);
+        const sz = size[it.id];
+        const params = sz?.mode === "custom" ? { ...(it.params || {}), supply_reduction_pct: Number(sz.pct) / 100, duration_weeks: Number(sz.weeks) } : undefined;
+        const r = await buildLayer({ key: it.key, params, startDate: when, files, apiBase });
+        if (r.ok) layers.push({ ...r.layer, label: `${r.layer.label}${sizeSuffix(it, sz)}` }); else miss.push(`${it.label}: ${r.message}`);
       } else {
         try {
-          const resp = await fetch(`${apiBase}/api/scenarios/replays/${it.key}`, { method: "POST", headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" }, body: JSON.stringify({ variant: "reported", start_date: when }) });
+          const sz = size[it.id];
+          const body = sz?.mode === "custom"
+            ? { variant: "custom", custom: { production: Number(sz.pct), days: Number(sz.weeks) * 7 }, start_date: when }
+            : { variant: sz?.mode || "reported", start_date: when };
+          const resp = await fetch(`${apiBase}/api/scenarios/replays/${it.key}`, { method: "POST", headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
           const b = await resp.json();
-          if (resp.ok && b.status === "ok" && b.disruptions?.length) layers.push(layerFromReplay({ ...b, key: it.key, title: it.label }));
+          if (resp.ok && b.status === "ok" && b.disruptions?.length) layers.push(layerFromReplay({ ...b, key: it.key, title: `${it.label}${sizeSuffix(it, sz)}` }));
           else miss.push(`${it.label}: ${b?.note || (b?.errors || [])[0] || "does not reach your network"}`);
         } catch { miss.push(`${it.label}: could not reach the replay service`); }
       }
@@ -151,7 +182,7 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined, onLoadNe
       setBusy(false); setProgress("");
       if (j.status !== "done") { setError(j.message || "The runs failed. Try again."); return; }
       setResult(j);
-      try { localStorage.setItem("forc_layer_last", JSON.stringify({ result: j, picked, start, at: Date.now() })); } catch { /* storage unavailable or full */ }
+      try { localStorage.setItem("forc_layer_last", JSON.stringify({ result: j, picked, start, size, at: Date.now() })); } catch { /* storage unavailable or full */ }
       const name = `Layered disruptions: ${layers.map((l) => l.label).join(" + ")}`;
       onRunCombined?.({
         name, demandAdjustments: [], inventoryPolicies: [],
@@ -171,7 +202,7 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined, onLoadNe
   return (
     <div className="bg-slate-800/40 border border-slate-700 rounded-lg p-4 mb-6">
       <p className="text-sm font-semibold text-white">Layered disruptions</p>
-      <p className="text-xs text-slate-400 mt-1 mb-3">Tick two or more and choose when each starts. FOR-C runs each one alone and all of them together, then shows what the overlap costs.</p>
+      <p className="text-xs text-slate-400 mt-1 mb-3">Tick two or more, choose how big each is and when it starts. FOR-C runs each one alone and all of them together, then shows what the overlap costs.</p>
       {!files?.demand && (
         <p className="text-xs text-amber-300 mb-3">
           {netState === "loading" ? "Loading your network from the Control Tower..."
@@ -187,7 +218,29 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined, onLoadNe
               <span className={picked[it.id] ? "text-slate-100 font-semibold" : "text-slate-200"}>{String(it.label).replace(/\s+\u2014\s+/g, ": ")}</span>
               <span className="ml-2 px-1.5 py-0.5 rounded text-[10px] text-slate-200" style={{ background: tag(it.tag) }}>{it.tag}</span>
               {it.sub && <span className="block text-slate-400 text-[11px]">{it.sub}</span>}
+              {picked[it.id] && size[it.id]?.mode === "custom" && (
+                <span className="flex items-center gap-1.5 mt-1 text-[11px] text-slate-300" onClick={(e) => e.stopPropagation()}>
+                  <input type="number" min="1" max="100" value={size[it.id].pct} disabled={busy}
+                    onChange={(e) => setSize((s) => ({ ...s, [it.id]: { ...s[it.id], pct: e.target.value } }))}
+                    className="w-14 px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-100" />
+                  % of supply lost for
+                  <input type="number" min="1" max="52" value={size[it.id].weeks} disabled={busy}
+                    onChange={(e) => setSize((s) => ({ ...s, [it.id]: { ...s[it.id], weeks: e.target.value } }))}
+                    className="w-12 px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-100" />
+                  weeks
+                </span>
+              )}
             </span>
+            {it.kind !== "file" && (
+              <select value={size[it.id]?.mode || baseSize(it).mode} disabled={busy} onClick={(e) => e.stopPropagation()}
+                onChange={(e) => { const mode = e.target.value; setSize((s) => ({ ...s, [it.id]: { ...(s[it.id] || baseSize(it)), mode } })); if (!picked[it.id]) toggle(it.id); }}
+                title="How big this disruption is" className="w-40 px-2 py-1 rounded-md bg-slate-900 border border-slate-700 text-slate-200 text-[11px]">
+                {it.kind === "replay"
+                  ? (it.variants || []).map((v) => <option key={v.key} value={v.key}>{v.label}</option>)
+                  : <option value="default">As set{it.sub ? `: ${it.sub.replace(" of supply lost for", " for")}` : ""}</option>}
+                {canCustom(it) && <option value="custom">Custom...</option>}
+              </select>
+            )}
             {it.kind === "file" ? <span className="text-[11px] text-slate-500 w-32 text-right">Dates from file</span> : (
               <select value={start[it.id] || 0} onChange={(e) => setStart((s) => ({ ...s, [it.id]: Number(e.target.value) }))} disabled={busy}
                 onClick={(e) => e.stopPropagation()} className="w-32 px-2 py-1 rounded-md bg-slate-900 border border-slate-700 text-slate-200 text-[11px]">
