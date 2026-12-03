@@ -437,7 +437,7 @@ export default function ChokepointPanel({ switchView, onLaunchScenario, initialV
       const body = await res.json().catch(() => ({}));
       if (!res.ok || body.status !== "ok") throw new Error((body.errors || [])[0] || "Could not build the report.");
       w.document.open(); w.document.write(renderReportHtml(body, title.trim())); w.document.close();
-    } catch (e) { w.document.body.innerHTML = `<p style='font-family:Arial;padding:24px;color:#B42318'>${String(e.message || e)}</p>`; }
+    } catch (e) { const p = w.document.createElement("p"); p.style.cssText = "font-family:Arial;padding:24px;color:#B42318"; p.textContent = String(e.message || e); w.document.body.replaceChildren(p); }
   };
   const markSeen = async () => { setAlertBusy(true); await loadAlerts("POST"); setAlertBusy(false); };
   // Open an alert: switch to its edition, then select the chokepoint on the risk scores view once the data is in.
