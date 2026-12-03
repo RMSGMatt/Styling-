@@ -8,6 +8,7 @@ import React, { useEffect, useMemo, useState } from "react";
 
 import { getApiBase } from "../../config/apiBase";
 import AgentsAddonPanel from "./AgentsAddonPanel";
+import TwoStepPanel from "../auth/TwoStepPanel";
 
 const API_BASE = getApiBase();
 
@@ -371,6 +372,8 @@ export default function BillingView() {
       </Section>
 
       <AgentsAddonPanel onStatus={setAgents} />
+
+      <TwoStepPanel apiBase={API_BASE} />
 
       {/* Plans */}
       <Section

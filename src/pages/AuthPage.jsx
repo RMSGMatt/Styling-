@@ -16,6 +16,7 @@ import { useNavigate } from "react-router-dom";
 // API base (canonical)
 // -----------------------------
 import { getApiBase } from "../config/apiBase";
+import TwoStepSetup from "../components/auth/TwoStepSetup";
 
 const API_BASE = getApiBase();
 
@@ -74,6 +75,9 @@ export default function AuthPage({ onLogin }) {
   const [signupPassword, setSignupPassword] = useState("");
 
   const [error, setError] = useState("");
+  // Two-step sign-in: { kind: "code" | "setup", ticket } after a correct password, when the account needs it.
+  const [mfaStep, setMfaStep] = useState(null);
+  const [mfaCode, setMfaCode] = useState("");
   const [signupError, setSignupError] = useState("");
 
   const navigate = useNavigate();
@@ -83,6 +87,7 @@ export default function AuthPage({ onLogin }) {
     const base = String(API_BASE || "").trim().replace(/\/+$/, "");
     return {
       login: `${base}/auth/login`,
+      loginMfa: `${base}/auth/login/mfa`,
       // ✅ Correct backend route
       signup: `${base}/auth/register`,
     };
@@ -122,6 +127,12 @@ export default function AuthPage({ onLogin }) {
 
       const res = await postJson(endpoints.login, { email, password });
 
+      if (res.data?.mfa_required || res.data?.mfa_setup_required) {
+        setMfaCode("");
+        setMfaStep({ kind: res.data.mfa_required ? "code" : "setup", ticket: res.data.mfa_token });
+        return;
+      }
+
       // Backend returns: { token, role, plan } (or { access_token })
       const token = res.data?.token || res.data?.access_token;
       const role = res.data?.role;
@@ -137,6 +148,19 @@ export default function AuthPage({ onLogin }) {
       });
     } catch (err) {
       setError(err.message || "Login error");
+    }
+  };
+
+  const handleMfaCode = async () => {
+    setError("");
+    try {
+      const res = await postJson(endpoints.loginMfa, { mfa_token: mfaStep?.ticket, code: mfaCode.trim() });
+      const token = res.data?.token || res.data?.access_token;
+      if (!token) throw new Error(res.data?.message || "Sign-in failed");
+      saveAuthAndProceed({ token, role: res.data?.role, plan: res.data?.plan, emailOrName: loginEmail.trim() });
+    } catch (err) {
+      if (err.status === 401 && /expired/i.test(err.message || "")) setMfaStep(null);
+      setError(err.message || "Sign-in failed");
     }
   };
 
@@ -204,6 +228,51 @@ export default function AuthPage({ onLogin }) {
           />
         </div>
 
+        {mfaStep ? (
+          <div>
+            <h2 className="text-2xl font-bold text-center mb-4">
+              {mfaStep.kind === "code" ? "Enter your code" : "Set up two-step sign-in"}
+            </h2>
+            {mfaStep.kind === "code" ? (
+              <>
+                <div className="text-sm text-gray-600 mb-3">
+                  Enter the 6-digit code from your authenticator app, or one of your recovery codes.
+                </div>
+                <input
+                  autoFocus
+                  autoComplete="one-time-code"
+                  placeholder="123456"
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter" && mfaCode.trim()) handleMfaCode(); }}
+                  className="border w-full p-2 mb-3 rounded text-center tracking-widest text-lg"
+                />
+                {error && <div className="text-red-600 text-sm mb-2">{error}</div>}
+                <button onClick={handleMfaCode} disabled={!mfaCode.trim()}
+                        className="w-full bg-[#1D625B] text-white py-2 rounded hover:bg-[#155248] disabled:opacity-50">
+                  Verify
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="text-sm text-gray-600 mb-3">
+                  Your organization requires two-step sign-in. Set it up once to continue.
+                </div>
+                <TwoStepSetup
+                  apiBase={String(API_BASE || "").trim().replace(/\/+$/, "")}
+                  ticket={mfaStep.ticket}
+                  onDone={(r) => saveAuthAndProceed({ token: r.token || r.access_token, role: r.role, plan: r.plan, emailOrName: loginEmail.trim() })}
+                />
+              </>
+            )}
+            <div className="mt-4 text-sm text-center">
+              <button className="text-blue-600 hover:underline" onClick={() => { setMfaStep(null); setError(""); }}>
+                Back to sign in
+              </button>
+            </div>
+          </div>
+        ) : (
+        <>
         <h2 className="text-2xl font-bold text-center mb-6">
           {mode === "login" ? "Log In to FOR-C" : "Create Your FOR-C Account"}
         </h2>
@@ -292,6 +361,8 @@ export default function AuthPage({ onLogin }) {
             </>
           )}
         </div>
+        </>
+        )}
       </div>
     </div>
   );
