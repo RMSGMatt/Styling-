@@ -1,0 +1,9 @@
+# Weekly pull requests for dependency updates (security fixes arrive as soon as they are published).
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    target-branch: "v3-dev"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
