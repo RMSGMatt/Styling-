@@ -49,7 +49,7 @@ function ActionCard({ a }) {
       </table>
       {later.length > 0 && (
         <button type="button" onClick={() => setMore((m) => !m)} className="mt-2 text-[11px] text-lime-300 hover:underline">
-          {more ? "Hide" : `${later.length} more part${later.length > 1 ? "s" : ""} run short during the catch-up from ${day(later[0].first_stockout)}`}
+          {more ? "Hide" : `${later.length} more part${later.length > 1 ? "s run" : " runs"} short during the catch-up from ${day(later[0].first_stockout)}`}
         </button>
       )}
     </div>
