@@ -1,0 +1,152 @@
+/**
+ * Admin: headlines and Federal Register notices offered for the Live Incidents map. Nothing shows on the map until it is
+ * approved here. Approving can adjust the title, place, dates and type; the entry then shows from its start to its end.
+ */
+import React, { useEffect, useState } from "react";
+import { getApiBase } from "../../../config/apiBase";
+
+const headers = () => ({ Authorization: `Bearer ${localStorage.getItem("token") || ""}`, "Content-Type": "application/json" });
+const KINDS = ["other", "strike", "tariff", "export_control", "sanction", "port_closure", "contract_expiry"];
+const FILTERS = [
+  { id: "pending", label: "Waiting" },
+  { id: "approved", label: "Approved" },
+  { id: "rejected", label: "Rejected" },
+  { id: "all", label: "All" },
+];
+
+async function load(status) {
+  const r = await fetch(`${getApiBase()}/api/admin/incident-candidates?status=${status}`, { headers: headers() });
+  if (!r.ok) throw new Error(r.status === 403 ? "Admins only." : `HTTP ${r.status}`);
+  return r.json();
+}
+
+async function review(id, action, entry, note) {
+  const r = await fetch(`${getApiBase()}/api/admin/incident-candidates/${id}/review`, {
+    method: "POST", headers: headers(), body: JSON.stringify({ action, entry, note }),
+  });
+  const b = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(b.error || `HTTP ${r.status}`);
+  return b.candidate;
+}
+
+function shortDate(s) {
+  if (!s) return "";
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? String(s).slice(0, 16) : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+export default function IncidentQueue() {
+  const [filter, setFilter] = useState("pending");
+  const [rows, setRows] = useState([]);
+  const [sources, setSources] = useState({});
+  const [edits, setEdits] = useState({});
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(null);
+
+  const refresh = (f = filter) =>
+    load(f).then((b) => { setRows(b.candidates || []); setSources(b.sources || {}); setErr(""); }).catch((e) => setErr(e.message));
+  useEffect(() => { refresh(filter); }, [filter]);
+
+  const entryOf = (c) => ({ ...(c.final || c.proposed || {}), ...(edits[c.id] || {}) });
+  const setField = (id, k, v) => setEdits((e) => ({ ...e, [id]: { ...(e[id] || {}), [k]: v } }));
+
+  async function act(c, action) {
+    setBusy(c.id);
+    try {
+      const got = await review(c.id, action, action === "approve" ? entryOf(c) : undefined, (edits[c.id] || {}).note || "");
+      setRows((xs) => (filter === "all" ? xs.map((x) => (x.id === c.id ? got : x)) : xs.filter((x) => x.id !== c.id)));
+      setErr("");
+    } catch (x) {
+      setErr(x.message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const failing = Object.entries(sources).filter(([, v]) => v && v.ok === false);
+
+  return (
+    <div className="bg-white border border-[#E5ECE7] rounded-3xl shadow-sm overflow-hidden">
+      <div className="p-6 border-b border-[#E5ECE7]">
+        <div className="text-xs uppercase tracking-widest text-gray-400">Live incidents</div>
+        <div className="text-lg sm:text-xl font-bold text-[#1D625B] mt-2">Candidates for the map</div>
+        <p className="text-sm text-gray-600 mt-1">
+          Headlines with an action (attack, strike, fire, takes effect) and a place or asset, and Federal Register notices with
+          an effective date. Approved entries show on the Live Incidents map from their start to their end date.
+        </p>
+        {failing.length > 0 && (
+          <div className="text-sm text-amber-700 mt-2">
+            Feeds not responding: {failing.map(([k, v]) => `${k} (${v.error || "error"})`).join("; ")}
+          </div>
+        )}
+        {err && <div className="mt-2 text-sm text-red-600">{err}</div>}
+      </div>
+      <div className="px-6 pt-4 flex flex-wrap gap-2">
+        {FILTERS.map((f) => (
+          <button key={f.id} type="button" onClick={() => setFilter(f.id)}
+            className={"text-sm rounded-xl px-3 py-1.5 border " + (filter === f.id ? "bg-[#1D625B] text-white border-[#1D625B]" : "bg-white text-gray-700 border-[#E5ECE7] hover:bg-[#F9FAF9]")}>
+            {f.label}
+          </button>
+        ))}
+        <button type="button" onClick={() => refresh()} className="ml-auto text-sm rounded-xl px-3 py-1.5 border bg-white text-gray-700 border-[#E5ECE7] hover:bg-[#F9FAF9]">Refresh</button>
+      </div>
+      <div className="p-6 space-y-3">
+        {!rows.length && <div className="text-sm text-gray-500">Nothing here.</div>}
+        {rows.map((c) => {
+          const e = entryOf(c);
+          const m = c.matched || {};
+          const locked = c.status !== "pending";
+          const inp = "text-sm border border-[#E5ECE7] rounded-xl px-2 py-1";
+          return (
+            <div key={c.id} className="border border-[#E5ECE7] rounded-2xl p-4">
+              <div className="flex flex-wrap items-baseline gap-2">
+                <span className="text-xs font-semibold border rounded-lg px-2 py-0.5 bg-gray-50 text-gray-600 border-gray-200">
+                  {c.kind === "notice" ? "Notice" : "Headline"}
+                </span>
+                {c.link ? <a href={c.link} target="_blank" rel="noopener noreferrer" className="font-semibold text-gray-900 hover:underline">{c.title}</a>
+                  : <span className="font-semibold text-gray-900">{c.title}</span>}
+                <span className="ml-auto text-xs text-gray-500">{c.source} · {shortDate(c.pub_date || c.created_at)}</span>
+              </div>
+              <div className="text-xs text-gray-500 mt-1">
+                {m.effective_on ? `Effective ${m.effective_on}` : `Matched: ${(m.actions || []).join(", ")} + ${(m.places || []).join(", ")}`}
+              </div>
+              {m.description ? <div className="text-sm text-gray-600 mt-1 line-clamp-2">{m.description}</div> : null}
+              <div className="grid grid-cols-2 md:grid-cols-6 gap-2 mt-3">
+                <input disabled={locked} className={inp + " md:col-span-2"} value={e.title || ""} onChange={(x) => setField(c.id, "title", x.target.value)} placeholder="Map title" />
+                <input disabled={locked} className={inp} value={e.place || ""} onChange={(x) => setField(c.id, "place", x.target.value)} placeholder="Place" />
+                <input disabled={locked} className={inp} value={e.lat ?? ""} onChange={(x) => setField(c.id, "lat", x.target.value)} placeholder="Latitude" />
+                <input disabled={locked} className={inp} value={e.lon ?? ""} onChange={(x) => setField(c.id, "lon", x.target.value)} placeholder="Longitude" />
+                <select disabled={locked} className={inp} value={e.kind || "other"} onChange={(x) => setField(c.id, "kind", x.target.value)}>
+                  {KINDS.map((k) => <option key={k} value={k}>{k.replace("_", " ")}</option>)}
+                </select>
+                <label className="text-xs text-gray-500">Start
+                  <input disabled={locked} type="date" className={inp + " w-full"} value={(e.start || "").slice(0, 10)} onChange={(x) => setField(c.id, "start", x.target.value)} />
+                </label>
+                <label className="text-xs text-gray-500">End (empty: 7 days; tariffs 14)
+                  <input disabled={locked} type="date" className={inp + " w-full"} value={(e.end || "").slice(0, 10)} onChange={(x) => setField(c.id, "end", x.target.value)} />
+                </label>
+                <select disabled={locked} className={inp} value={e.alertlevel || "Orange"} onChange={(x) => setField(c.id, "alertlevel", x.target.value)}>
+                  {["Orange", "Yellow", "Red"].map((k) => <option key={k} value={k}>{k}</option>)}
+                </select>
+                <input disabled={locked} className={inp + " md:col-span-3"} value={e.alert || ""} onChange={(x) => setField(c.id, "alert", x.target.value)} placeholder="One line for the map (optional)" />
+              </div>
+              <div className="flex flex-wrap items-center gap-2 mt-3">
+                {c.review ? (
+                  <span className="text-xs text-gray-500">
+                    {c.review.action === "approve" ? "Approved" : "Rejected"} by {c.review.by} {shortDate(c.review.at)}{c.review.note ? `: ${c.review.note}` : ""}
+                  </span>
+                ) : null}
+                <input disabled={locked} value={(edits[c.id] || {}).note || ""} onChange={(x) => setField(c.id, "note", x.target.value)}
+                  placeholder="Note (optional)" className="ml-auto text-sm border border-[#E5ECE7] rounded-xl px-3 py-1.5 w-56" />
+                <button type="button" disabled={busy === c.id || locked} onClick={() => act(c, "approve")}
+                  className="text-sm rounded-xl px-3 py-1.5 bg-[#1D625B] text-white disabled:opacity-40">Approve</button>
+                <button type="button" disabled={busy === c.id || locked} onClick={() => act(c, "reject")}
+                  className="text-sm rounded-xl px-3 py-1.5 border border-[#E5ECE7] text-gray-700 disabled:opacity-40">Reject</button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

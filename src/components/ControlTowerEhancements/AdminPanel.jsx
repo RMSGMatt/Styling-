@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { getApiBase } from "../../config/apiBase";
 import WatchReview from "./watch/WatchReview";
 import OnboardReview from "./onboard/OnboardReview";
+import IncidentQueue from "./incidents/IncidentQueue";
 
 // Canonical API base (single source of truth)
 const API_BASE = getApiBase();
@@ -216,6 +217,7 @@ const TABS = [
   { id: "simulations", label: "Simulations", icon: "🧪" },
   { id: "scenarios", label: "Scenarios", icon: "🧩" },
   { id: "watch", label: "Watch review", icon: "🛰️" },
+  { id: "incidents", label: "Incident candidates", icon: "📍" },
   { id: "onboard", label: "Onboarding", icon: "📥" },
 ];
 
@@ -416,6 +418,7 @@ export default function AdminPanelLive({ switchView }) {
           {tab === "simulations" && <SimulationsSection />}
           {tab === "scenarios" && <ScenariosSection />}
           {tab === "watch" && <WatchReview />}
+          {tab === "incidents" && <IncidentQueue />}
           {tab === "onboard" && <OnboardReview />}
         </div>
       </div>
