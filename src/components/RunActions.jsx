@@ -12,7 +12,9 @@ const day = (iso) => { if (!iso) return ""; const [y, m, d] = iso.split("-").map
 
 function PartRow({ p }) {
   let note = "";
-  if (p.supplier_down) note = `Source elsewhere: ${p.supplier} is down until ${day(p.supplier_down.until)}`;
+  if (p.supplier_down && p.first_stockout > p.supplier_down.until)
+    note = `Source elsewhere or expedite: ${p.supplier} restarts ${day(p.supplier_down.until)}, but its first shipments land after this runs out`;
+  else if (p.supplier_down) note = `Source elsewhere: ${p.supplier} is down until ${day(p.supplier_down.until)}`;
   else if (p.too_late_for_normal_order) note = `Expedite: normal lead time is ${p.lead_time_days} days`;
   else if (p.order_by) note = `Order from ${p.supplier || "your supplier"} by ${day(p.order_by)}`;
   return (
