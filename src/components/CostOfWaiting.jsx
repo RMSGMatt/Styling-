@@ -6,7 +6,7 @@ import BriefCostSettings from "./ControlTowerEhancements/briefs/BriefCostSetting
 
 const RUN_ID_RE = /(\d{8}_\d{6}_[0-9a-f]{6,})/;
 
-function findRunId(outputUrls, simulationHistory) {
+export function findRunId(outputUrls, simulationHistory) {
   const urls = Object.values(outputUrls || {});
   for (const u of urls) {
     const m = typeof u === "string" ? u.match(RUN_ID_RE) : null;

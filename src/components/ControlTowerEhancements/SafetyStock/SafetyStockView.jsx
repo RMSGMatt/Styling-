@@ -57,6 +57,9 @@ export default function SafetyStockView() {
   const recommend = async (row) => {
     const key = `${row.facility}::${row.sku}`;
     if (rec?.key === key && rec.state !== "loading") { setRec(null); return; }
+    // A BUILD row already has its answer: the target you accepted from a simulation. The 95% optimizer only looks at
+    // normal demand and lead-time variability, so it would say "no increase needed" and contradict the target.
+    if (row.severity === "build") { setRec({ key, state: "done", build: true }); return; }
     setRec({ key, state: "loading" });
     try {
       const token = localStorage.getItem("token") || localStorage.getItem("access_token") || "";
@@ -333,7 +336,7 @@ export default function SafetyStockView() {
                             className="text-[11px] font-semibold px-2.5 py-1 rounded-lg"
                             style={{ color: "#9FD63A", border: "1px solid rgba(159,214,58,0.35)", background: "rgba(9,25,19,0.5)" }}
                           >
-                            {rec?.key === rowKey && rec.state !== "loading" ? "Hide" : "Recommend"}
+                            {rec?.key === rowKey && rec.state !== "loading" ? "Hide" : row.severity === "build" ? "Build plan" : "Recommend"}
                           </button>
                         )}
                       </td>
@@ -344,7 +347,21 @@ export default function SafetyStockView() {
                       <td colSpan={8} className="px-4 py-3 text-xs" style={{ color: "#E2E8F0" }}>
                         {rec.state === "loading" && "Working out a buffer from your network..."}
                         {rec.state === "error" && <span style={{ color: "#FCA5A5" }}>{rec.message}</span>}
-                        {rec.state === "done" && (rec.hit ? (
+                        {rec.state === "done" && rec.build && (() => {
+                          const units = row.buildUnits || 0;
+                          const value = row.unit_cost ? units * row.unit_cost : null;
+                          const usage = row.avg_daily_usage || 0;
+                          const until = row.target_until ? ` Hold it until ${row.target_until}, when the target steps back down.` : "";
+                          return (
+                            <span>
+                              Build {units.toLocaleString("en-US")} more units of {row.sku} at {row.facility} to reach the {Math.round(row.floor)}-day target you accepted
+                              {row.target_source ? ` from ${row.target_source}` : ""} (today {row.current_doh.toFixed(1)} days{usage ? ` at ${Math.round(usage).toLocaleString("en-US")} a day` : ""}).
+                              {value != null ? ` That is about $${Math.round(value).toLocaleString("en-US")} of stock at cost.` : " Add unit costs to your inventory file to see what it costs."}
+                              {until} Order it on your usual lead time.
+                            </span>
+                          );
+                        })()}
+                        {rec.state === "done" && !rec.build && (rec.hit ? (
                           <span>
                             {rec.hit.action}. Cost about ${Math.round(rec.hit.additional_cost_usd || 0).toLocaleString("en-US")}; protects about ${Math.round(rec.hit.revenue_protected_usd || 0).toLocaleString("en-US")}
                             {typeof rec.hit.roi === "number" ? ` (${rec.hit.roi.toFixed(1)}x)` : ""}. Sized for a 95% service level using each site's measured usage, lead times and unit costs.

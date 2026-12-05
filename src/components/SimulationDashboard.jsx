@@ -8,6 +8,7 @@ import Select from "react-select";
 import Papa from "papaparse";
 import DecisionNarrativePanel from "./DecisionNarrativePanel";
 import CostOfWaiting from "./CostOfWaiting";
+import RunActions from "./RunActions";
 import KpiScorecard from "./KpiScorecard";
 import DecisionClock, { DEFAULT_LEVERS, computeClock } from "./DecisionClock";
 import { buildCsv, buildReportHtml, downloadText, openReport } from "./verdictExport";
@@ -1215,55 +1216,16 @@ function DisruptionSignalsPanel({ disruptionImpactData, runoutRiskData, executiv
   );
 }
 
-function MaterialRiskPanel({ runoutRiskData, countermeasuresData, executiveKpis, kpis, apiBase, hasNarrativeRun, lanesData, locationMaterialsData, demandData, bomData, unitCostsData }) {
+function MaterialRiskPanel({ runoutRiskData, countermeasuresData, executiveKpis, kpis, apiBase, hasNarrativeRun, lanesData, locationMaterialsData, demandData, bomData, unitCostsData, outputUrls, simulationHistory }) {
   const [mraTab, setMraTab] = React.useState("countermeasures");
+  const [actionCount, setActionCount] = React.useState(null);
+  const unitCosts = React.useMemo(() => {
+    try { return buildSafetyStockPayload(lanesData, locationMaterialsData, demandData, bomData, unitCostsData).unit_costs || {}; }
+    catch (e) { return {}; }
+  }, [lanesData, locationMaterialsData, demandData, bomData, unitCostsData]);
   const runoutRows = safeArray(runoutRiskData);
   const exec = executiveKpis || {};
   const execOnTimePct = Number(exec.serviceLevelPct || 0);
-
-  // Countermeasures previously showed a generic 3-bucket template ("Expedite
-  // supply for X (Protect service)") with no connection to the Safety Stock
-  // Optimizer sitting right next to it, which has real, specific numbers for
-  // some of the same facility/SKU pairs. Fetching the standard 95%-target
-  // recommendation here (independent of whatever service level the user may
-  // be exploring on the Safety Stock tab's own slider) lets Countermeasures
-  // show the actual recommended units/cost/coverage wherever Safety Stock
-  // has a real answer, falling back to the generic template only when it
-  // doesn't (e.g. no lead-time/BOM data to compute a recommendation for
-  // that specific facility/SKU).
-  const [safetyStockRecs, setSafetyStockRecs] = React.useState([]);
-
-  React.useEffect(() => {
-    if (!hasNarrativeRun) { setSafetyStockRecs([]); return; }
-    (async () => {
-      try {
-        const { lanes, inventory, demand, demand_sigma, demand_by_facility, demand_sigma_by_facility, bom, unit_costs, unit_prices } =
-          buildSafetyStockPayload(lanesData, locationMaterialsData, demandData, bomData, unitCostsData);
-        if (lanes.length === 0 || inventory.length === 0 || Object.keys(demand).length === 0) {
-          setSafetyStockRecs([]);
-          return;
-        }
-        const token = localStorage.getItem("token") || localStorage.getItem("access_token") || "";
-        const res = await fetch(`${apiBase}/api/safety-stock/optimize`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-          body: JSON.stringify({
-            target_service_level: 0.95,
-            lanes, inventory, demand, demand_sigma, demand_by_facility, demand_sigma_by_facility, bom, unit_costs, unit_prices,
-          }),
-        });
-        const data = await res.json();
-        if (data.ok) {
-          const recs = data.recommendation?.recommendations || [];
-          console.log("[COUNTERMEASURES-DEBUG] full safetyStockRecs:", recs.map(r => `${r.sku} @ ${r.facility}`));
-          setSafetyStockRecs(recs);
-        }
-        else setSafetyStockRecs([]);
-      } catch (e) {
-        setSafetyStockRecs([]);
-      }
-    })();
-  }, [hasNarrativeRun, apiBase, lanesData, locationMaterialsData, demandData, bomData]);
 
   const uniqueRunoutRows = classifyFacilitySkuRisk(runoutRows)
     .sort((a, b) => {
@@ -1284,41 +1246,6 @@ function MaterialRiskPanel({ runoutRiskData, countermeasuresData, executiveKpis,
       .filter(Boolean)
   )];
 
-  const candidateActions = [];
-  const seenActionKeys = new Set();
-  for (const row of uniqueRunoutRows) {
-    const sku = (row.sku || row.SKU || "Unknown SKU").toString().trim();
-    const facility = (row.facility || row.Facility || "Unknown facility").toString().trim();
-    const risk = (row.risk_level || row.RiskLevel || "Medium").toString().trim();
-    const riskLower = risk.toLowerCase();
-
-    // Prefer the actual Safety Stock recommendation for this exact
-    // facility/SKU when one exists — a specific unit count, dollar figure,
-    // and coverage window is a real countermeasure, not a canned phrase.
-    const ssMatch = safetyStockRecs.find(
-      (r) => (r.sku || "").trim() === sku && (r.facility || "").trim() === facility
-    );
-    console.log(`[COUNTERMEASURES-DEBUG] looking for match: sku="${sku}" facility="${facility}" -> found=${!!ssMatch}`);
-
-    let action, expectedImpact;
-    if (ssMatch) {
-      action = `Increase ${sku} at ${facility} from ${ssMatch.current_units} to ${ssMatch.recommended_units} units (+${ssMatch.delta_units})`;
-      expectedImpact = `$${Number(ssMatch.additional_cost_usd || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })} · extends coverage to ${Number(ssMatch.days_coverage || 0).toFixed(1)} days`;
-    } else if (riskLower.includes("high")) {
-      action = `Expedite supply for ${facility}`; expectedImpact = "Protect service";
-    } else if (riskLower.includes("low")) {
-      action = `Monitor and rebalance inventory at ${facility}`; expectedImpact = "Stabilize supply";
-    } else {
-      action = `Evaluate alternate sourcing for ${facility}`; expectedImpact = "Improve resilience";
-    }
-
-    const dedupeKey = `${sku}__${facility}__${action}`;
-    if (seenActionKeys.has(dedupeKey)) continue;
-    seenActionKeys.add(dedupeKey);
-    candidateActions.push({ sku, facility, risk, action, expectedImpact, isRealRecommendation: !!ssMatch });
-    if (candidateActions.length >= 3) break;
-  }
-
   return (
     <div className="border rounded-2xl p-5 shadow-lg" style={{ background: "linear-gradient(145deg, rgba(17,22,29,0.96), rgba(11,14,19,0.96))", borderColor: "#1E2733" }}>
       <div className="flex items-center justify-between mb-6">
@@ -1338,8 +1265,8 @@ function MaterialRiskPanel({ runoutRiskData, countermeasuresData, executiveKpis,
           <p className="text-3xl font-bold tracking-tight text-rose-400">{uniqueRunoutRiskSkus.length}</p>
         </div>
         <div className="bg-slate-900/50 border border-slate-600 hover:border-lime-400/60 hover:bg-slate-800/60 transition rounded-xl p-3">
-          <p className="text-[10px] uppercase tracking-widest text-slate-400">Recommended Actions</p>
-          <p className="text-3xl font-bold tracking-tight text-emerald-400">{candidateActions.length}</p>
+          <p className="text-[10px] uppercase tracking-widest text-slate-400">Plants needing action</p>
+          <p className="text-3xl font-bold tracking-tight text-emerald-400">{actionCount == null ? "—" : actionCount}</p>
         </div>
         <div className="bg-slate-900/50 border border-slate-600 hover:border-lime-400/60 hover:bg-slate-800/60 transition rounded-xl p-3">
           <p className="text-[10px] uppercase tracking-widest text-slate-400">Service Level (On-Time)</p>
@@ -1382,50 +1309,10 @@ function MaterialRiskPanel({ runoutRiskData, countermeasuresData, executiveKpis,
               </ul>
             )}
           </div>
-          <div className="bg-slate-900/70 border border-slate-600 hover:border-lime-400/60 hover:bg-slate-800/60 transition rounded-xl p-3">
-            <p className="font-semibold mb-2 text-slate-50">✅ Suggested Countermeasures</p>
-            {candidateActions.length === 0 ? (
-              <p className="text-slate-300">No countermeasures generated yet for this scenario.</p>
-            ) : (
-              <>
-                {candidateActions.some((row) => row.isRealRecommendation) && (
-                  <div className="mb-3">
-                    <p className="text-[10px] uppercase tracking-wide text-emerald-400/90 mb-1.5 flex items-center gap-1">
-                      <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                      Computed from Safety Stock Optimizer
-                    </p>
-                    <ul className="list-disc list-inside space-y-1">
-                      {candidateActions.filter((row) => row.isRealRecommendation).map((row, idx) => (
-                        <li key={idx}>
-                          <span className="font-semibold">{row.sku}</span>{" "}
-                          <span className="text-slate-400">@ {row.facility}</span>:{" "}
-                          {row.action}{" "}
-                          <span className="text-emerald-300">({row.expectedImpact})</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {candidateActions.some((row) => !row.isRealRecommendation) && (
-                  <div className="pt-2 border-t border-slate-700/50">
-                    <p className="text-[10px] uppercase tracking-wide text-slate-500 mb-1.5 flex items-center gap-1">
-                      <span className="inline-block w-1.5 h-1.5 rounded-full bg-slate-500"></span>
-                      Illustrative only — no cost data available for these
-                    </p>
-                    <ul className="list-disc list-inside space-y-1 text-slate-400">
-                      {candidateActions.filter((row) => !row.isRealRecommendation).map((row, idx) => (
-                        <li key={idx}>
-                          <span className="font-semibold text-slate-300">{row.sku}</span>{" "}
-                          <span className="text-slate-500">@ {row.facility}</span>:{" "}
-                          {row.action}{" "}
-                          <span className="text-slate-400">({row.expectedImpact})</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </>
-            )}
+          <div className="bg-slate-900/70 border border-slate-600 rounded-xl p-3">
+            <p className="font-semibold mb-2 text-slate-50">✅ What to do, plant by plant</p>
+            <RunActions apiBase={apiBase} outputUrls={outputUrls} simulationHistory={simulationHistory} unitCosts={unitCosts}
+              hasRun={hasNarrativeRun} onCount={setActionCount} />
           </div>
         </div>
       )}
@@ -2578,6 +2465,8 @@ export default function SimulationDashboard({
       demandData={parsedDemandData}
       bomData={parsedBomData}
       unitCostsData={parsedUnitCostsData}
+      outputUrls={outputUrls}
+      simulationHistory={simulationHistory}
     />
     </>
   );
