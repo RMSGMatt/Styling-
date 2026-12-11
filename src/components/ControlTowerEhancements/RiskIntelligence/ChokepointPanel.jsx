@@ -46,9 +46,11 @@ function addDays(iso, n) {
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
 // Months to qualify an alternative: low end if North America has one, midpoint if partial, high end if none.
-function recoveryMonths(c) {
+// A capacity gate (glass cloth looms) sets how soon new capacity can arrive, so a node it gates recovers no faster.
+function recoveryMonths(c, cps = {}) {
   const [lo, hi] = c?.switchMonths || [6, 12];
-  return c?.northAmerica === "Available" ? lo : c?.northAmerica === "Partial" ? Math.round((lo + hi) / 2) : hi;
+  const own = c?.northAmerica === "Available" ? lo : c?.northAmerica === "Partial" ? Math.round((lo + hi) / 2) : hi;
+  return Math.max(own, ...(c?.gatedBy || []).map((g) => (cps[g] ? recoveryMonths(cps[g]) : 0)));
 }
 
 // Purchase categories (tier 0) that sit downstream of a node in the graph.
@@ -209,7 +211,7 @@ function IndustryCut({ ds, cut, pipe, defaults, lanes = false }) {
   cut.forEach((id) => {
     const c = cps[id]; if (!c) return;
     const wk = pipe[id] ?? defaults[id] ?? (lanes ? 7 : 12);
-    categoriesFor(ds, id).forEach((cat) => rows.push({ cat, c, wk, dry: addDays(todayIso(), wk * 7), rec: recoveryMonths(c) }));
+    categoriesFor(ds, id).forEach((cat) => rows.push({ cat, c, wk, dry: addDays(todayIso(), wk * 7), rec: recoveryMonths(c, cps) }));
   });
   const cats = [...new Set(rows.map((r) => r.cat))];
   if (!cut.length) return null;
@@ -665,7 +667,7 @@ export default function ChokepointPanel({ switchView, onLaunchScenario, initialV
             {data.presets.map((p) => <button key={p.key} type="button" style={chip(false)} onClick={() => cutNow(p.cut)}>{p.label}</button>)}
           </div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
-            {(ds.chokepoints || []).slice().sort((a, b) => b.score - a.score).map((c) => {
+            {(ds.chokepoints || []).filter((c) => !c.capacityGate).sort((a, b) => b.score - a.score).map((c) => {
               const on = cut.includes(c.id);
               return <button key={c.id} type="button" onClick={() => setCut(on ? cut.filter((x) => x !== c.id) : [...cut, c.id])}
                              style={{ ...chip(false), ...(on ? { background: "#EF4444", borderColor: "#EF4444", color: "#fff" } : {}) }}>{c.name}</button>;
