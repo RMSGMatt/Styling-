@@ -58,7 +58,7 @@ function ActionCard({ a }) {
   );
 }
 
-export default function RunActions({ apiBase, outputUrls, simulationHistory, unitCosts, hasRun, onCount }) {
+export default function RunActions({ apiBase, outputUrls, simulationHistory, unitCosts, hasRun, onCount, planReady }) {
   const [state, setState] = useState({ status: "idle" });
   const [all, setAll] = useState(false);
   const runId = findRunId(outputUrls, simulationHistory);
@@ -90,6 +90,25 @@ export default function RunActions({ apiBase, outputUrls, simulationHistory, uni
   if (state.status !== "ok") return null;
   const acts = state.data.actions || [];
   if (!acts.length) return <p className="text-slate-300">No plant runs out of parts in this run, so no action is needed.</p>;
+  if (planReady) {
+    // The consultant's plan (Optimize this run, above) is the action list; here, only why each line stops.
+    return (
+      <div className="space-y-1.5">
+        {acts.map((a) => {
+          const first = a.parts.filter((p) => p.phase === "first");
+          const down = first.find((p) => p.supplier_down);
+          return (
+            <p key={a.facility} className="text-slate-300">
+              <span className="font-semibold text-slate-50">{a.facility}</span>: line stops <span className="text-rose-300">{day(a.first_stockout)}</span> on{" "}
+              {first.map((p) => p.sku).join(", ")}
+              {down ? `; ${down.supplier} is down until ${day(down.supplier_down.until)}` : ""}.
+            </p>
+          );
+        })}
+        <p className="text-[11px] text-lime-300">The plan to fix this, with dates and costs, is in Optimize this run above.</p>
+      </div>
+    );
+  }
   const shown = all ? acts : acts.slice(0, 3);
   return (
     <div className="space-y-3">

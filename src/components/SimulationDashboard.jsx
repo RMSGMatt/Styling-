@@ -1217,7 +1217,7 @@ function DisruptionSignalsPanel({ disruptionImpactData, runoutRiskData, executiv
   );
 }
 
-function MaterialRiskPanel({ runoutRiskData, countermeasuresData, executiveKpis, kpis, apiBase, hasNarrativeRun, lanesData, locationMaterialsData, demandData, bomData, unitCostsData, outputUrls, simulationHistory }) {
+function MaterialRiskPanel({ runoutRiskData, countermeasuresData, executiveKpis, kpis, apiBase, hasNarrativeRun, lanesData, locationMaterialsData, demandData, bomData, unitCostsData, outputUrls, simulationHistory, planReady }) {
   const [mraTab, setMraTab] = React.useState("countermeasures");
   const [actionCount, setActionCount] = React.useState(null);
   const unitCosts = React.useMemo(() => {
@@ -1313,7 +1313,7 @@ function MaterialRiskPanel({ runoutRiskData, countermeasuresData, executiveKpis,
           <div className="bg-slate-900/70 border border-slate-600 rounded-xl p-3">
             <p className="font-semibold mb-2 text-slate-50">✅ What to do, plant by plant</p>
             <RunActions apiBase={apiBase} outputUrls={outputUrls} simulationHistory={simulationHistory} unitCosts={unitCosts}
-              hasRun={hasNarrativeRun} onCount={setActionCount} />
+              hasRun={hasNarrativeRun} onCount={setActionCount} planReady={planReady} />
           </div>
         </div>
       )}
@@ -1578,6 +1578,7 @@ export default function SimulationDashboard({
     } catch { return "verdict"; }
   });
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [planReady, setPlanReady] = useState(false);   // the consultant has a confirmed plan for the run on screen
   const [pendingSample, setPendingSample] = useState(false);
   const [pendingSampleLabel, setPendingSampleLabel] = useState("Sample: Taiwan fab disruption");
   const filesRefSim = useRef(files);
@@ -2449,7 +2450,7 @@ export default function SimulationDashboard({
 
   const renderActions = () => (
     <>
-    <OptimizeRun apiBase={API_BASE} outputUrls={outputUrls} simulationHistory={simulationHistory} hasRun={hasNarrativeRun} />
+    <OptimizeRun apiBase={API_BASE} outputUrls={outputUrls} simulationHistory={simulationHistory} hasRun={hasNarrativeRun} onResult={setPlanReady} />
     <details className="rounded-xl border border-slate-800 bg-slate-950/45 p-4 mb-4">
       <summary className="cursor-pointer text-sm font-semibold text-slate-100">Decision window: when does acting stop working?</summary>
       <p className="text-xs text-slate-400 mt-2">This replays the scenario many times, so it takes a few minutes the first time and is saved afterwards. Run it ahead of a meeting.</p>
@@ -2469,6 +2470,7 @@ export default function SimulationDashboard({
       unitCostsData={parsedUnitCostsData}
       outputUrls={outputUrls}
       simulationHistory={simulationHistory}
+      planReady={planReady}
     />
     </>
   );

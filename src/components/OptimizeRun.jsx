@@ -68,10 +68,15 @@ function PlanCard({ p, confirmed }) {
   );
 }
 
-export default function OptimizeRun({ apiBase, outputUrls, simulationHistory, hasRun }) {
+export default function OptimizeRun({ apiBase, outputUrls, simulationHistory, hasRun, onResult }) {
   const runId = findRunId(outputUrls, simulationHistory);
   const [st, setSt] = useState({ status: "idle" });
   const alive = useRef(true);
+  useEffect(() => {
+    if (!onResult) return;
+    const r = st.status === "done" ? st.result : null;
+    onResult(!!(r && r.ok && (r.plans || []).length && r.confirmed?.ran));
+  }, [st]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { alive.current = false; }, []);
 
   const call = async (extra) => {
@@ -140,8 +145,9 @@ export default function OptimizeRun({ apiBase, outputUrls, simulationHistory, ha
                 {cf.plan_cost ? <> for <b>{compact(cf.plan_cost)}</b>{cf.cost_complete ? "" : " (some part costs unknown)"}</> : ""}.
               </p>
               <p className="text-xs text-slate-300 mt-1">
-                Confirmed by running the plan through {day(cf.through)}: peak backlog value {compact(cf.before.peak_backlog_value)} to {compact(cf.after.peak_backlog_value)},
-                fill rate {cf.before.fill_pct}% to {cf.after.fill_pct}%.
+                Confirmed by running the plan over the same dates as this run (to {day(cf.through)}):
+                {cf.before.on_time_pct != null ? <> on-time service <b>{cf.before.on_time_pct}%</b> to <b>{cf.after.on_time_pct}%</b> (the Service level figure below),</> : null}
+                {" "}peak backlog value {compact(cf.before.peak_backlog_value)} to {compact(cf.after.peak_backlog_value)}.
               </p>
               {cf.note && <p className="text-xs text-amber-300 mt-1">{cf.note}</p>}
             </div>
