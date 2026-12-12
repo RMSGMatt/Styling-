@@ -9,6 +9,7 @@ import Papa from "papaparse";
 import DecisionNarrativePanel from "./DecisionNarrativePanel";
 import CostOfWaiting from "./CostOfWaiting";
 import RunActions from "./RunActions";
+import OptimizeRun from "./OptimizeRun";
 import KpiScorecard from "./KpiScorecard";
 import DecisionClock, { DEFAULT_LEVERS, computeClock } from "./DecisionClock";
 import { buildCsv, buildReportHtml, downloadText, openReport } from "./verdictExport";
@@ -2448,6 +2449,7 @@ export default function SimulationDashboard({
 
   const renderActions = () => (
     <>
+    <OptimizeRun apiBase={API_BASE} outputUrls={outputUrls} simulationHistory={simulationHistory} hasRun={hasNarrativeRun} />
     <details className="rounded-xl border border-slate-800 bg-slate-950/45 p-4 mb-4">
       <summary className="cursor-pointer text-sm font-semibold text-slate-100">Decision window: when does acting stop working?</summary>
       <p className="text-xs text-slate-400 mt-2">This replays the scenario many times, so it takes a few minutes the first time and is saved afterwards. Run it ahead of a meeting.</p>
