@@ -15,41 +15,55 @@ const token = () => localStorage.getItem("token") || localStorage.getItem("acces
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const STAGES = { starting: "Starting", estimating: "Sizing actions from the run", "confirming (1 of 2)": "Running the plan (first check)", "confirming (2 of 2)": "Running the plan again with top-ups" };
 
-function Step({ s }) {
-  let what;
-  if (s.kind === "transfer") what = <>Transfer <b>{n(s.qty)}</b> {s.sku} from {s.from}, ship by <b>{day(s.act_by)}</b> (lands {day(s.arrive)})</>;
-  else if (s.kind === "expedite") what = <>Expedite {s.sku} from {s.from} by air ({s.lead_time_days} to {s.new_lead_time_days} days), start <b>{day(s.act_by)}</b></>;
-  else what = <>Buy <b>{n(s.qty)}</b> {s.sku} on the spot market, order by <b>{day(s.act_by)}</b>{s.days_of_use ? ` (${n(s.days_of_use)} days of use)` : ""}</>;
+const KIND = { transfer: "Transfer", emergency_buy: "Spot buy", expedite: "Expedite" };
+
+function StepRow({ s }) {
+  let how, by;
+  if (s.kind === "transfer") { how = `from ${s.from}, ${s.transit_days || 3} days by truck`; by = `ship by ${day(s.act_by)}`; }
+  else if (s.kind === "expedite") { how = `air from ${s.from}, ${s.lead_time_days} to ${s.new_lead_time_days} days`; by = `start ${day(s.act_by)}`; }
+  else { how = s.days_of_use ? `${n(s.days_of_use)} days of use` : "spot or broker market"; by = `order by ${day(s.act_by)}`; }
   const deep = s.kind === "emergency_buy" && s.days_of_use > 30;
+  const late = s.added_after_check || s.topped_up;
   return (
-    <li className="py-1 border-t border-slate-800">
-      <div className="flex flex-wrap gap-x-3">
-        <span className="text-slate-200">{what}</span>
-        <span className="ml-auto text-slate-300">{money(s.cost)}</span>
-      </div>
-      <div className="text-[10px] text-slate-500">
-        {s.cost_basis}
-        {s.added_after_check || s.topped_up ? " · added after the first check showed this part still short" : ""}
-        {deep ? " · broker stock this deep is unlikely; treat it as the target to source" : ""}
-      </div>
-    </li>
+    <tr className="border-t border-slate-800 align-top">
+      <td className="py-1 pr-3 text-slate-100 whitespace-nowrap">{KIND[s.kind]}{late ? " *" : ""}</td>
+      <td className="py-1 pr-3 text-slate-100">{s.sku}</td>
+      <td className="py-1 pr-3 text-right">{s.kind === "expedite" ? "" : n(s.qty)}</td>
+      <td className="py-1 pr-3 whitespace-nowrap">{by}</td>
+      <td className="py-1 pr-3 text-slate-400">{how}{deep ? <span className="text-amber-300"> · deep for a broker</span> : null}</td>
+      <td className="py-1 text-right whitespace-nowrap">{money(s.cost)}</td>
+    </tr>
   );
 }
 
 function PlanCard({ p, confirmed }) {
+  const [all, setAll] = useState(false);
   const c = confirmed?.per_plant?.find((x) => x.facility === p.facility);
+  const steps = [...p.steps].sort((a, b) => String(a.act_by).localeCompare(String(b.act_by)));
+  const shown = all ? steps : steps.slice(0, 5);
   return (
     <div className="rounded-xl border border-slate-700 bg-slate-900/60 p-3">
       <div className="flex flex-wrap items-baseline gap-2">
         <span className="font-semibold text-slate-50">{p.facility}</span>
         <span className="text-rose-300">line stops {day(p.first_stockout)}</span>
+        <span className="text-slate-400 text-xs">first action due {day(steps[0]?.act_by)}</span>
         <span className="ml-auto text-emerald-300">
           {c ? `protects ${compact(c.confirmed)}` : `protects up to ${compact(p.est_value)}`}{p.est_cost != null ? ` for ${compact(p.est_cost)}` : ""}
         </span>
       </div>
       {c?.underdelivered && <p className="text-[11px] text-amber-300 mt-1">Estimated {compact(c.estimated)}; the plan run delivered less here.</p>}
       {!p.recommended && <p className="text-[11px] text-slate-400 mt-1">Not recommended: the estimated value does not cover the cost.</p>}
-      <ul className="mt-2 text-[11px]">{p.steps.map((s, i) => <Step key={i} s={s} />)}</ul>
+      <table className="w-full mt-2 text-[11px] text-slate-300">
+        <thead><tr className="text-slate-500 text-left"><th className="font-normal pr-3">Action</th><th className="font-normal pr-3">Part</th>
+          <th className="font-normal pr-3 text-right">Units</th><th className="font-normal pr-3">When</th><th className="font-normal pr-3">How</th>
+          <th className="font-normal text-right">Cost</th></tr></thead>
+        <tbody>{shown.map((s, i) => <StepRow key={i} s={s} />)}</tbody>
+      </table>
+      {steps.length > 5 && (
+        <button type="button" onClick={() => setAll((x) => !x)} className="mt-2 text-[11px] text-lime-300 hover:underline">
+          {all ? "Show fewer" : `Show all ${steps.length} actions`}
+        </button>
+      )}
     </div>
   );
 }
@@ -136,9 +150,9 @@ export default function OptimizeRun({ apiBase, outputUrls, simulationHistory, ha
           {(res.plans || []).map((p) => <PlanCard key={p.facility} p={p} confirmed={cf} />)}
           {res.assumptions && (
             <p className="text-[10px] text-slate-500">
-              Defaults: spot buys land {res.assumptions.spot_lead_days} days after the order and assume the market has the parts; air freight takes {Math.round(res.assumptions.air_share_of_lead_time * 100)}% of
-              the normal lead time; transfers take {res.assumptions.transfer_days[0]} days in-country or {res.assumptions.transfer_days[1]} across a border and cost {res.assumptions.transfer_cost_pct}% of part
-              cost; a site gives at most {Math.round(res.assumptions.donor_share * 100)}% of the lowest stock it holds in the run. Premiums come from your cost settings. Decisions dated from {day(res.decision_date)}.
+              Costs are the premium over normal buying, not the parts themselves: spot and air premiums come from your cost settings, transfers
+              carry {res.assumptions.transfer_cost_pct}% of part cost for freight and handling. * Added after the first plan run showed the part still short. Defaults: spot buys land {res.assumptions.spot_lead_days} days after the order and assume the market has the parts; air freight takes {Math.round(res.assumptions.air_share_of_lead_time * 100)}% of
+              the normal lead time; transfers take {res.assumptions.transfer_days[0]} days in-country or {res.assumptions.transfer_days[1]} across a border; a site gives at most {Math.round(res.assumptions.donor_share * 100)}% of the lowest stock it holds in the run. Premiums come from your cost settings. Decisions dated from {day(res.decision_date)}.
             </p>
           )}
         </div>
