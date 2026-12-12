@@ -262,7 +262,7 @@ function ChokepointMap({ ds, counts, selected, onSelect, heads = LABELS.parts.co
   const node = (n, x, y, title, sub, col, dashed, key) => {
     const dim = lit && !lit.has(n.id);
     const c = cps[n.id];
-    const mine = n.tier === 0 ? counts[n.id] : null;
+    const mine = dashed ? null : counts[n.id] || null;   // purchase categories, and process steps that parts map to directly
     return (
       <g key={key} opacity={dim ? 0.16 : 1} style={{ cursor: "pointer" }} onClick={() => onSelect(selected === n.id ? null : n.id)}
          tabIndex={0} role="button" aria-label={title} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(selected === n.id ? null : n.id); } }}>
@@ -725,7 +725,14 @@ export default function ChokepointPanel({ switchView, onLaunchScenario, initialV
                       <select value={m.source === "user" ? (m.category || "none") : ""} onChange={(e) => setMap(m.sku, e.target.value)}
                               style={{ padding: "4px 8px", borderRadius: 6, border: `1px solid ${LINE}`, background: "#0B1418", color: "#E8F2EC" }}>
                         <option value="">Auto{m.source === "auto" ? `: ${nodes[m.category]?.name || m.category}` : ": not matched"}</option>
-                        {data.categories.map((k) => <option key={k} value={k}>{nodes[k]?.name || k}</option>)}
+                        <optgroup label="Purchase category">
+                          {data.categories.map((k) => <option key={k} value={k}>{nodes[k]?.name || k}</option>)}
+                        </optgroup>
+                        {(data.part_nodes || []).length > 0 && (
+                          <optgroup label="The part is itself a process step or material">
+                            {data.part_nodes.map((k) => <option key={k} value={k}>{nodes[k]?.name || k}</option>)}
+                          </optgroup>
+                        )}
                         <option value="none">None of these</option>
                       </select>
                     </td>
