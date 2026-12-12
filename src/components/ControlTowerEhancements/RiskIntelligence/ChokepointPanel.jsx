@@ -378,6 +378,8 @@ export default function ChokepointPanel({ switchView, onLaunchScenario, initialV
   const [cut, setCut] = useState([]);
   const [pipe, setPipe] = useState({});
   const [sim, setSim] = useState(null);
+  const [lostPct, setLostPct] = useState(100);      // share of each exposed part's supply lost, for the full simulator
+  const [lastsDays, setLastsDays] = useState("");   // blank: until an alternative qualifies (or new capacity arrives)
   const [busy, setBusy] = useState(false);
   const [critOnly, setCritOnly] = useState(false);
   const [edition, setEditionState] = useState(() => {
@@ -500,25 +502,24 @@ export default function ChokepointPanel({ switchView, onLaunchScenario, initialV
       onLaunchScenario({ scenario: name, params: { facility: rows[0].facility, severity: 1.0, startDate: rows[0].startDate, endDate: rows[0].endDate, disruptionScenarios: rows, name, autoRun: true } });
       return;
     }
-    const bySite = {};
-    sim.parts.forEach((p) => {
-      if (p.runs_dry_day == null || !p.facility) return;
-      const s = bySite[p.facility] || (bySite[p.facility] = { first: Infinity, end: 0 });
-      s.first = Math.min(s.first, p.runs_dry_day);
-      s.end = Math.max(s.end, p.runs_dry_day + p.recovery_months * 30);
-    });
-    const rows = Object.entries(bySite).map(([facility, s]) => ({
-      facility, startDate: addDays(start, s.first), endDate: addDays(start, s.end), severity: 1.0, production_impact: 1.0, shipping_impact: 0,
-    }));
-    if (!rows.length) { setErr("No dated parts to send. Parts need usage data to be dated."); return; }
-    const first = Math.min(...Object.values(bySite).map((s) => s.first));
-    if (horizon && first >= horizon) {
-      setErr(`Your first part runs dry on day ${first}, after the ${horizon}-day simulation window ends. Within that window your cover holds; extend the demand horizon to simulate the outage.`);
-      return;
-    }
-    const name = `${edition === "medtech" ? "MedTech chokepoint" : "Chokepoint"} cut: ${sim.cut_names.join(", ")}`;
+    // A material cut reaches the simulator as part-level supply cuts at each exposed part's suppliers, after the material
+    // already in the pipeline runs out; stock and cover then play out in the run (the server builds the rows).
+    let body;
+    try {
+      const r = await fetch(`${apiBase}/api/chokepoints/full-scenario?edition=${encodeURIComponent(edition)}`, {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token()}` },
+        body: JSON.stringify({ cut: sim.cut, pipeline_weeks: pipe, share: Math.max(1, Math.min(100, Number(lostPct) || 100)) / 100,
+          ...(String(lastsDays).trim() ? { duration_days: Number(lastsDays) } : {}) }),
+      });
+      body = await r.json();
+    } catch { setErr("Could not reach the server."); return; }
+    if (body?.status !== "ok") { setErr((body?.errors || []).join(" ") || "Could not build the scenario."); return; }
+    if (body.note) { setErr(body.note); return; }
+    const rows = body.rows.map((x) => ({ facility: x.facility, sku: x.sku, startDate: x.start_date, endDate: x.end_date,
+      severity: x.severity, production_impact: x.production_impact, shipping_impact: x.shipping_impact }));
+    const name = `${edition === "medtech" ? "MedTech chokepoint" : "Chokepoint"} cut: ${body.cut_names.join(", ")}${Number(lostPct) < 100 ? ` (${Number(lostPct)}% of supply)` : ""}`;
     onLaunchScenario({ scenario: name, params: {
-      facility: rows[0].facility, severity: 1.0, startDate: rows[0].startDate, endDate: rows[0].endDate,
+      facility: rows[0].facility, severity: rows[0].severity, startDate: rows[0].startDate, endDate: rows[0].endDate,
       disruptionScenarios: rows, name, autoRun: true,
     } });
   };
@@ -693,8 +694,16 @@ export default function ChokepointPanel({ switchView, onLaunchScenario, initialV
               <SimResult sim={sim} hasBom={data.has_bom} />
               {onLaunchScenario && sim.summary.parts_hit > 0 && (
                 <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginTop: 12, paddingTop: 12, borderTop: `1px solid ${LINE}` }}>
+                  {!isLanes && (<>
+                    <label style={{ fontSize: 12, color: MUTED, display: "flex", alignItems: "center", gap: 6 }}>Supply lost
+                      <input type="number" min={1} max={100} value={lostPct} onChange={(e) => setLostPct(e.target.value)}
+                             style={{ width: 64, padding: "4px 6px", borderRadius: 6, border: `1px solid ${LINE}`, background: "#0B1418", color: "#E8F2EC" }} />%</label>
+                    <label style={{ fontSize: 12, color: MUTED, display: "flex", alignItems: "center", gap: 6 }}>Lasts
+                      <input type="number" min={1} max={730} placeholder="until recovery" value={lastsDays} onChange={(e) => setLastsDays(e.target.value)}
+                             style={{ width: 110, padding: "4px 6px", borderRadius: 6, border: `1px solid ${LINE}`, background: "#0B1418", color: "#E8F2EC" }} />days</label>
+                  </>)}
                   <button type="button" style={actBtn} onClick={launchFull}>Run in full simulator</button>
-                  <span style={{ fontSize: 12, color: DIM }}>{isLanes ? "Stops shipments from each affected supplier site for the reroute delay (or until normal transit returns), so you see fill rate, backlog and revenue at risk." : "Disrupts each affected site from the day its first part runs dry until an alternative is qualified, so you see fill rate, backlog and revenue at risk."}</span>
+                  <span style={{ fontSize: 12, color: DIM }}>{isLanes ? "Stops shipments from each affected supplier site for the reroute delay (or until normal transit returns), so you see fill rate, backlog and revenue at risk." : "Cuts each exposed part at its suppliers once the material already in the pipeline runs out, for as long as you set (default: until an alternative qualifies), so you see fill rate, backlog and revenue at risk. Then use Optimize this run on the result."}</span>
                 </div>
               )}
             </>
