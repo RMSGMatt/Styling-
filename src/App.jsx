@@ -107,6 +107,18 @@ function getRunTimestamp(run) {
   return 0; // unparseable — sorts last rather than crashing or throwing off the rest of the sort
 }
 
+// Browser storage that belongs to one account: run history, the scenario in progress and one-shot hand-offs between
+// pages. Cleared on sign-out and when a different account signs in, so one account never sees or auto-runs another's.
+const ACCOUNT_KEYS = [LOCAL_RUNS_KEY, "forc_latest_run", "forc_last_layered", "forc_layer_last", "forc_layer_preselect",
+  "forc_run_sample", "forc_sample_dir", "forc_sample_label", "forc_exposure_sim", "forc_active_scenario",
+  "currentScenario", "currentScenarioJSON", "currentScenarioName", "userName"];
+function clearAccountState() {
+  try { ACCOUNT_KEYS.forEach((k) => localStorage.removeItem(k)); } catch { /* storage unavailable */ }
+}
+function tokenAccount(token) {
+  try { return String(JSON.parse(atob(String(token).split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub || "").toLowerCase(); } catch { return ""; }
+}
+
 function loadLocalRunsSafe() {
   try {
     const raw = localStorage.getItem(LOCAL_RUNS_KEY);
@@ -2601,6 +2613,7 @@ setSimulationHistory((prev) => {
     sessionStorage.removeItem("access_token");
     localStorage.removeItem("plan");
     localStorage.removeItem("role");
+    clearAccountState();
     // Clear the signed-in user's plan so the next account never shows it.
     setUserPlan("");
     setUserRole("user");
@@ -2609,6 +2622,16 @@ setSimulationHistory((prev) => {
   };
 
   const handleLogin = () => {
+    {
+      const t = localStorage.getItem("token") || localStorage.getItem("access_token") || sessionStorage.getItem("token") || sessionStorage.getItem("access_token");
+      const who = tokenAccount(t);
+      try {
+        if (who && localStorage.getItem("forc_account") !== who) {
+          clearAccountState();
+          localStorage.setItem("forc_account", who);
+        }
+      } catch { /* storage unavailable */ }
+    }
     setIsAuthenticated(true);
     setView("control");
     window.history.replaceState(null, "", "/control-tower");

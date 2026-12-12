@@ -18,12 +18,15 @@ const DISRUPTION_OPTIONS = [
   { value: "factory", label: "Factory / Capacity Loss", icon: "🏭" },
 ];
 
+// Today in local time, YYYY-MM-DD: the default start for a new disruption.
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
 function makeDisruption(facility = "") {
   return {
     id: Math.random().toString(36).slice(2),
     types: ["natural_disaster"],
     facility,
-    startDate: "2025-08-01",
+    startDate: todayIso(),
     duration: 14,
     productionImpact: 100,
     shippingImpact: 0,
@@ -570,7 +573,7 @@ export default function ScenarioBuilder({
         const s = data.scenario;
         setDisruptions([{
           ...makeDisruption(s.facility || ""),
-          startDate: s.startDate || "2025-08-01",
+          startDate: s.startDate || todayIso(),
           duration: s.endDate ? Math.round((new Date(s.endDate) - new Date(s.startDate)) / 86400000) : 14,
           productionImpact: s.severity !== undefined ? Math.round(s.severity * 100) : 70,
           shippingImpact: 0,
