@@ -407,6 +407,9 @@ export default function ChokepointPanel({ switchView, onLaunchScenario, initialV
   const [sim, setSim] = useState(null);
   const [lostPct, setLostPct] = useState(100);      // share of each exposed part's supply lost, for the full simulator
   const [lastsDays, setLastsDays] = useState("");   // blank: until an alternative qualifies (or new capacity arrives)
+  const [launchMsg, setLaunchMsg] = useState("");   // shown next to "Run in full simulator", not at the top of the panel
+  const [launching, setLaunching] = useState(false);
+  useEffect(() => { setLaunchMsg(""); }, [sim]);
   const [busy, setBusy] = useState(false);
   const [critOnly, setCritOnly] = useState(false);
   const [edition, setEditionState] = useState(() => {
@@ -511,7 +514,13 @@ export default function ChokepointPanel({ switchView, onLaunchScenario, initialV
   // Hand a dated cut to the full simulator: each affected site is disrupted from the day its
   // first exposed part runs dry until an alternative is qualified, offset from the start of the loaded data.
   const launchFull = async () => {
-    if (!sim || !onLaunchScenario) return;
+    if (!sim) return;
+    if (!onLaunchScenario) { setLaunchMsg("The full simulator is not available from this page."); return; }
+    setLaunchMsg(""); setLaunching(true);
+    try { await launchFullInner(); } finally { setLaunching(false); }
+  };
+  const launchFullInner = async () => {
+    const setErr = setLaunchMsg;   // messages from this flow belong beside its button
     let start = todayIso(), horizon = null;
     try {
       const r = await fetch(`${apiBase}/api/network-snapshot/sim-inputs`, { headers: { Authorization: `Bearer ${token()}` } });
@@ -541,7 +550,10 @@ export default function ChokepointPanel({ switchView, onLaunchScenario, initialV
       body = await r.json();
     } catch { setErr("Could not reach the server."); return; }
     if (body?.status !== "ok") { setErr((body?.errors || []).join(" ") || "Could not build the scenario."); return; }
-    if (body.note) { setErr(body.note); return; }
+    if (body.note) {
+      setErr(`${body.note} To watch the shortage play out, lower the pipeline weeks above (for example to 8), press Run, then run it in the full simulator again.`);
+      return;
+    }
     const rows = body.rows.map((x) => ({ facility: x.facility, sku: x.sku, startDate: x.start_date, endDate: x.end_date,
       severity: x.severity, production_impact: x.production_impact, shipping_impact: x.shipping_impact }));
     const name = `${edition === "medtech" ? "MedTech chokepoint" : "Chokepoint"} cut: ${body.cut_names.join(", ")}${Number(lostPct) < 100 ? ` (${Number(lostPct)}% of supply)` : ""}`;
@@ -730,8 +742,9 @@ export default function ChokepointPanel({ switchView, onLaunchScenario, initialV
                       <input type="number" min={1} max={730} placeholder="until recovery" value={lastsDays} onChange={(e) => setLastsDays(e.target.value)}
                              style={{ width: 110, padding: "4px 6px", borderRadius: 6, border: `1px solid ${LINE}`, background: "#0B1418", color: "#E8F2EC" }} />days</label>
                   </>)}
-                  <button type="button" style={actBtn} onClick={launchFull}>Run in full simulator</button>
+                  <button type="button" style={{ ...actBtn, opacity: launching ? 0.6 : 1 }} disabled={launching} onClick={launchFull}>{launching ? "Building the scenario..." : "Run in full simulator"}</button>
                   <span style={{ fontSize: 12, color: DIM }}>{isLanes ? "Stops shipments from each affected supplier site for the reroute delay (or until normal transit returns), so you see fill rate, backlog and revenue at risk." : "Cuts each exposed part at its suppliers once the material already in the pipeline runs out, for as long as you set (default: until an alternative qualifies), so you see fill rate, backlog and revenue at risk. Then use Optimize this run on the result."}</span>
+                  {launchMsg && <div style={{ flexBasis: "100%", color: "#FBBF24", fontSize: 13 }}>{launchMsg}</div>}
                 </div>
               )}
             </>
