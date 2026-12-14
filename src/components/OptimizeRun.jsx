@@ -15,12 +15,16 @@ const token = () => localStorage.getItem("token") || localStorage.getItem("acces
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const STAGES = { starting: "Starting", estimating: "Sizing actions from the run", "confirming (1 of 2)": "Running the plan (first check)", "confirming (2 of 2)": "Running the plan again with top-ups" };
 
-const KIND = { transfer: "Transfer", emergency_buy: "Spot buy", expedite: "Expedite" };
+const KIND = { transfer: "Transfer", emergency_buy: "Spot buy", expedite: "Expedite", prebuild: "Pre-build" };
 
 function StepRow({ s }) {
   let how, by;
   if (s.kind === "transfer") { how = `from ${s.from}, ${s.transit_days || 3} days by truck`; by = `ship by ${day(s.act_by)}`; }
   else if (s.kind === "expedite") { how = `air from ${s.from}, ${s.lead_time_days} to ${s.new_lead_time_days} days`; by = `start ${day(s.act_by)}`; }
+  else if (s.kind === "prebuild") {
+    how = `extra from ${s.from} at the normal price, ships ${day(s.ship_date)} before its outage (${day(s.outage_start)}), lands ${day(s.arrive)}${s.capacity_note ? `; ${s.capacity_note}` : ""}`;
+    by = `order by ${day(s.act_by)}`;
+  }
   else { how = s.days_of_use ? `${n(s.days_of_use)} days of use` : "spot or broker market"; by = `order by ${day(s.act_by)}`; }
   const deep = s.kind === "emergency_buy" && s.days_of_use > 30;
   const late = s.added_after_check || s.topped_up;
@@ -64,6 +68,42 @@ function PlanCard({ p, confirmed }) {
           {all ? "Show fewer" : `Show all ${steps.length} actions`}
         </button>
       )}
+    </div>
+  );
+}
+
+// Save the recommended plan as a run of its own (the finished run plus the plan's receipts and lane changes).
+function SavePlan({ apiBase, runId }) {
+  const [sv, setSv] = useState({ status: "idle" });
+  const [name, setName] = useState("");
+  const auth = { Authorization: `Bearer ${token()}` };
+  const url = `${apiBase}/api/optimize-run/${runId}/save-plan`;
+  const poll = async () => {
+    for (let i = 0; i < 120; i++) {
+      await sleep(4000);
+      const b = await fetch(url, { headers: auth }).then((r) => r.json()).catch(() => null);
+      if (b && b.status !== "running") { setSv(b); return; }
+    }
+    setSv({ status: "error", message: "Still running. Check your run history in a few minutes." });
+  };
+  useEffect(() => { fetch(url, { headers: auth }).then((r) => r.json()).then((b) => { if (b.status === "running") { setSv(b); poll(); } else if (b.status === "done") setSv(b); }).catch(() => {}); }, [runId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const save = async () => {
+    setSv({ status: "running" });
+    const b = await fetch(url, { method: "POST", headers: { ...auth, "Content-Type": "application/json" },
+      body: JSON.stringify(name.trim() ? { name: name.trim() } : {}) }).then((r) => r.json()).catch(() => ({ status: "error", message: "Could not reach the server." }));
+    if (b.status === "running") poll(); else setSv(b);
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      {sv.status !== "running" && sv.status !== "done" && (<>
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name for the plan run (optional)"
+               className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-slate-100 w-64" />
+        <button type="button" onClick={save} className="rounded-md px-3 py-1.5 font-semibold" style={{ background: "#9FD63A", color: "#0B1220" }}>Save the plan as a run</button>
+        <span className="text-slate-400">Runs this run again with the plan in it and keeps it in your run history, to open and compare like any run.</span>
+      </>)}
+      {sv.status === "running" && <span className="text-slate-300">Running the plan over the whole horizon... about a minute.</span>}
+      {sv.status === "done" && <span className="text-emerald-300">Saved to your run history{sv.run_id ? ` (run ${String(sv.run_id).slice(0, 15)})` : ""}. Open it from Simulations to compare it with this run.</span>}
+      {sv.status === "error" && <span className="text-rose-300">{sv.message || "Could not save the plan."}</span>}
     </div>
   );
 }
@@ -122,7 +162,7 @@ export default function OptimizeRun({ apiBase, outputUrls, simulationHistory, ha
     <div className="rounded-xl border border-lime-800/60 bg-slate-950/50 p-4 mb-4 text-sm">
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="font-semibold text-slate-50">Optimize this run</h3>
-        <span className="text-xs text-slate-400">Recommends transfers, spot buys and expedites, then runs the plan to confirm it. This run stays as it is.</span>
+        <span className="text-xs text-slate-400">Recommends transfers, pre-builds, spot buys and expedites, then runs the plan to confirm it. This run stays as it is.</span>
         {(st.status === "idle" || st.status === "error") && (
           <button type="button" onClick={() => start(false)} className="ml-auto rounded-md px-3 py-1.5 text-xs font-semibold" style={{ background: "#9FD63A", color: "#0B1220" }}>
             Optimize
@@ -150,6 +190,7 @@ export default function OptimizeRun({ apiBase, outputUrls, simulationHistory, ha
                 {" "}peak backlog value {compact(cf.before.peak_backlog_value)} to {compact(cf.after.peak_backlog_value)}.
               </p>
               {cf.note && <p className="text-xs text-amber-300 mt-1">{cf.note}</p>}
+              <div className="mt-2"><SavePlan apiBase={apiBase} runId={runId} /></div>
             </div>
           )}
           {cf && !cf.ran && cf.note && <p className="text-xs text-slate-300">{cf.note}</p>}
@@ -157,7 +198,7 @@ export default function OptimizeRun({ apiBase, outputUrls, simulationHistory, ha
           {res.assumptions && (
             <p className="text-[10px] text-slate-500">
               Costs are the premium over normal buying, not the parts themselves: spot and air premiums come from your cost settings, transfers
-              carry {res.assumptions.transfer_cost_pct}% of part cost for freight and handling. * Added after the first plan run showed the part still short. Defaults: spot buys land {res.assumptions.spot_lead_days} days after the order and assume the market has the parts; air freight takes {Math.round(res.assumptions.air_share_of_lead_time * 100)}% of
+              carry {res.assumptions.transfer_cost_pct}% of part cost for freight and handling{res.assumptions.holding_pct_year ? <>; pre-builds are bought at the normal price from the same supplier before its outage, within its spare capacity, and carry {res.assumptions.holding_pct_year}% of part cost a year while held</> : null}. * Added after the first plan run showed the part still short. Defaults: spot buys land {res.assumptions.spot_lead_days} days after the order and assume the market has the parts; air freight takes {Math.round(res.assumptions.air_share_of_lead_time * 100)}% of
               the normal lead time; transfers take {res.assumptions.transfer_days[0]} days in-country or {res.assumptions.transfer_days[1]} across a border; a site gives at most {Math.round(res.assumptions.donor_share * 100)}% of the lowest stock it holds in the run. Premiums come from your cost settings. Decisions dated from {day(res.decision_date)}.
             </p>
           )}
