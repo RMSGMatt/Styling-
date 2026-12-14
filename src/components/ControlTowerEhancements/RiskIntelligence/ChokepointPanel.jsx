@@ -16,6 +16,8 @@ import { getApiBase } from "../../../config/apiBase";
 import { renderReportHtml } from "./chokepointReport";
 import SignalsView from "./SignalsView";
 import ScoutPanel from "../briefs/ScoutPanel";
+import { fetchServerProfiles } from "./serverProfiles";
+import { COMMODITY_REGISTRY } from "./commodityRegistry";
 
 const LIME = "#9FD63A", MINT = "#2EC4A6", MUTED = "#94A3B8", DIM = "#64748B", LINE = "rgba(148,163,184,0.18)";
 const PANEL = { background: "rgba(2,6,23,0.45)", border: `1px solid ${LINE}`, borderRadius: 12, padding: 16 };
@@ -91,6 +93,30 @@ const LABELS = {
   },
 };
 
+// The commodity tracker a node belongs to (Risk Intelligence), with its live score: the same engine that starts briefs.
+function TrackerRow({ k }) {
+  const [p, setP] = useState(null);
+  useEffect(() => {
+    let on = true;
+    setP(null);
+    if (k) fetchServerProfiles([k]).then((all) => { if (on) setP(all[k] || null); }).catch(() => {});
+    return () => { on = false; };
+  }, [k]);
+  if (!k) return null;
+  const label = (COMMODITY_REGISTRY.find((r) => r.id === k || r.key === k) || {}).label || k;
+  const fired = (p?.triggers || []).filter((t) => t.status !== "nominal").length;
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "130px 1fr", gap: 8, padding: "6px 0", borderTop: `1px solid ${LINE}` }}>
+      <div style={{ color: DIM, fontSize: 12, textTransform: "uppercase", letterSpacing: ".05em" }}>Risk tracker</div>
+      <div>
+        <span style={{ color: "#E8F2EC" }}>{label}</span>
+        {p ? <span style={{ color: MUTED }}>. Score {p.score} ({String(p.label || "").toLowerCase()}){fired ? `, ${fired} trigger${fired === 1 ? "" : "s"} firing` : ", no triggers firing"}.</span>
+           : <span style={{ color: MUTED }}>. Loading score.</span>}
+      </div>
+    </div>
+  );
+}
+
 // ── Detail card shared by map, heat map and risk scores ─────────────────────
 function CpDetail({ c, exp, onCut, L = LABELS.parts, edition }) {
   if (!c) return null;
@@ -113,6 +139,7 @@ function CpDetail({ c, exp, onCut, L = LABELS.parts, edition }) {
       {row(L.geo, c.geo, c.geoNote)}
       {row(L.sw, c.switchMonths ? `${c.switchMonths[0]}-${c.switchMonths[1]} months` : null, c.switchNote)}
       {row(L.na, c.northAmerica, c.northAmericaNote)}
+      {c.tracker && <TrackerRow k={c.tracker} />}
       {exp && row("Your parts", `${exp.parts.join(", ")} at ${exp.sites.length} site${exp.sites.length === 1 ? "" : "s"}`, exp.min_days_cover != null ? `Thinnest cover ${exp.min_days_cover} days` : null)}
       {onCut && <div style={{ marginTop: 10 }}><button type="button" style={actBtn} onClick={onCut}>Cut {c.name} and date the impact</button></div>}
       {L === LABELS.parts && (
