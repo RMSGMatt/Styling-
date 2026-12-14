@@ -633,6 +633,7 @@ export default function ChokepointPanel({ switchView, onLaunchScenario, initialV
                 {cps[sel] && <><ScorePill s={cps[sel].score} /> · {cps[sel].structure} · supply {String(cps[sel].supply || "").toLowerCase()} · policy risk {String(cps[sel].geo || "").toLowerCase()}. {cps[sel].supplyNote}</>}
                 {selExp && <div style={{ marginTop: 6, color: "#E8F2EC" }}>{selExp.lanes ? <>Your lanes: {selExp.lanes.join("; ")}. </> : null}Your parts: {selExp.parts.join(", ")} at {selExp.sites.length} site{selExp.sites.length === 1 ? "" : "s"}{selExp.min_days_cover != null && <>, thinnest cover {selExp.min_days_cover} days</>}{selExp.finished_goods.length > 0 && <>. Feeds {selExp.finished_goods.join(", ")}</>}.</div>}
                 {selCat && <div style={{ marginTop: 6, color: "#E8F2EC" }}>Your parts here: {selCat.parts.join(", ")}. Routes through {selCat.chokepoints.length} scored chokepoints.</div>}
+                {cps[sel]?.tracker && <div style={{ marginTop: 8 }}><TrackerRow k={cps[sel].tracker} /></div>}
                 {cps[sel] && <div style={{ marginTop: 8 }}><button type="button" style={actBtn} onClick={() => cutNow([sel])}>Cut {cps[sel].name} and date the impact</button></div>}
               </>
             )}
