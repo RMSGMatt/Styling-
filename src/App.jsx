@@ -2708,6 +2708,7 @@ setSimulationHistory((prev) => {
         <AuthPage onLogin={handleLogin} />
       ) : view === "simulation" ? (
         <SimulationDashboard
+          viewedRunId={currentlyViewedRunId}
           lastRunScenarioData={lastRunScenarioData}
           executiveKpis={{
             serviceLevelPct: Number(kpis?.onTimeFulfillment ?? 0),

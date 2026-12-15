@@ -1535,6 +1535,7 @@ function SimTour({ steps, onFinish, onSkip }) {
 }
 
 export default function SimulationDashboard({
+  viewedRunId,
   handleFileChange,
   handleSubmit,
   simulationStatus,
@@ -2390,6 +2391,7 @@ export default function SimulationDashboard({
                               const m = typeof u === "string" ? u.match(/(\d{8}_\d{6}_[0-9a-f]{6,})/) : null;
                               if (m) { loadedRunId = m[1]; break; }
                             }
+                            if (!loadedRunId) loadedRunId = viewedRunId || simulationHistory?.[0]?.run_id || "";
                             const loadedRun = (simulationHistory || []).find((r) => (r?.run_id || r?.runId) === loadedRunId) || null;
                             // Stored timestamps carry no time zone and are UTC; read them as UTC so they convert to local time.
                             const asUtc = (t) => {
@@ -2849,6 +2851,8 @@ export default function SimulationDashboard({
     const urls = Object.values(outputUrls || {});
     let runId = null;
     for (const u of urls) { const m = typeof u === "string" ? u.match(/(\d{8}_\d{6}_[0-9a-f]{6,})/) : null; if (m) { runId = m[1]; break; } }
+    // Masked accounts get coded file links with no run id in them: use the run open on screen, else the newest run.
+    if (!runId) runId = viewedRunId || simulationHistory?.[0]?.run_id || simulationHistory?.[0]?.runId || null;
     (async () => {
       if (!runId) { if (!cancelled) setScorecard({ ok: false, reason: "Open a completed run to see its scorecard." }); return; }
       for (let i = 0; i < 4 && !cancelled; i++) {
@@ -2865,7 +2869,7 @@ export default function SimulationDashboard({
       if (!cancelled) setScorecard((prev) => prev || { ok: false, reason: "The scorecard could not be loaded. Restart the backend so it has the latest version, then run again." });
     })();
     return () => { cancelled = true; };
-  }, [hasNarrativeRun, simulationStatus, outputUrls, API_BASE]);
+  }, [hasNarrativeRun, simulationStatus, outputUrls, API_BASE, viewedRunId, simulationHistory?.[0]?.run_id]);
 
   const loadSample = async (opts = {}) => {
     setSampleLoading(true);
