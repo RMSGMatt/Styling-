@@ -15,7 +15,7 @@ const token = () => localStorage.getItem("token") || localStorage.getItem("acces
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const STAGES = { starting: "Starting", estimating: "Sizing actions from the run", "confirming (1 of 2)": "Running the plan (first check)", "confirming (2 of 2)": "Running the plan again with top-ups" };
 
-const KIND = { transfer: "Transfer", emergency_buy: "Spot buy", expedite: "Expedite", prebuild: "Pre-build" };
+const KIND = { transfer: "Transfer", emergency_buy: "Spot buy", expedite: "Expedite", prebuild: "Pre-build", resource: "Sister site", second_source: "Second source" };
 
 function StepRow({ s }) {
   let how, by;
@@ -25,6 +25,8 @@ function StepRow({ s }) {
     how = `extra from ${s.from} at the normal price, ships ${day(s.ship_date)} before its outage (${day(s.outage_start)}), lands ${day(s.arrive)}${s.capacity_note ? `; ${s.capacity_note}` : ""}`;
     by = `order by ${day(s.act_by)}`;
   }
+  else if (s.kind === "resource") { how = `${s.from} already makes it: move tooling and requalify (about ${s.lead_days} days), first parts land ${day(s.arrive)}`; by = `start by ${day(s.act_by)}`; }
+  else if (s.kind === "second_source") { how = `qualify a new supplier (about ${s.qualify_days} days), supplies from ${day(s.arrive)}; qualification cost not included`; by = `start by ${day(s.act_by)}`; }
   else { how = s.days_of_use ? `${n(s.days_of_use)} days of use` : "spot or broker market"; by = `order by ${day(s.act_by)}`; }
   const deep = s.kind === "emergency_buy" && s.days_of_use > 30;
   const late = s.added_after_check || s.topped_up;
@@ -40,7 +42,20 @@ function StepRow({ s }) {
   );
 }
 
-function PlanCard({ p, confirmed }) {
+function GapRow({ g, onCatalog }) {
+  return (
+    <div className="mt-2 rounded-md border border-amber-700/50 bg-amber-950/20 px-2 py-1.5 text-[11px] text-amber-200">
+      <b>Gap:</b> {g.note}
+      {onCatalog && (
+        <button type="button" onClick={() => onCatalog(g.sku)} className="ml-2 text-lime-300 hover:underline">
+          {g.sku} is a catalog part (distributors stock it)
+        </button>
+      )}
+    </div>
+  );
+}
+
+function PlanCard({ p, confirmed, onCatalog }) {
   const [all, setAll] = useState(false);
   const c = confirmed?.per_plant?.find((x) => x.facility === p.facility);
   const steps = [...p.steps].sort((a, b) => String(a.act_by).localeCompare(String(b.act_by)));
@@ -63,6 +78,7 @@ function PlanCard({ p, confirmed }) {
           <th className="font-normal text-right">Cost</th></tr></thead>
         <tbody>{shown.map((s, i) => <StepRow key={i} s={s} />)}</tbody>
       </table>
+      {(p.gaps || []).map((g, i) => <GapRow key={i} g={g} onCatalog={onCatalog} />)}
       {steps.length > 5 && (
         <button type="button" onClick={() => setAll((x) => !x)} className="mt-2 text-[11px] text-lime-300 hover:underline">
           {all ? "Show fewer" : `Show all ${steps.length} actions`}
@@ -154,6 +170,14 @@ export default function OptimizeRun({ apiBase, outputUrls, simulationHistory, ha
     call(refresh ? { refresh: true } : {}).then(handle).catch(() => setSt({ status: "error", message: "Could not reach the server." }));
   };
 
+  // A part flagged built-to-print that the user knows distributors stock: save that and re-run so it can be bought spot.
+  const markCatalog = async (sku) => {
+    setSt({ status: "running", stage: "starting" });
+    await fetch(`${apiBase}/api/optimize-run/sourcing`, { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token()}` },
+      body: JSON.stringify({ sourcing: { [sku]: "catalog" } }) }).catch(() => null);
+    start(true);
+  };
+
   if (!hasRun) return null;
   if (!runId) return <p className="text-xs text-slate-400">Optimizing needs a saved run. Run the scenario again to save it.</p>;
   const res = st.result;
@@ -162,7 +186,7 @@ export default function OptimizeRun({ apiBase, outputUrls, simulationHistory, ha
     <div className="rounded-xl border border-lime-800/60 bg-slate-950/50 p-4 mb-4 text-sm">
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="font-semibold text-slate-50">Optimize this run</h3>
-        <span className="text-xs text-slate-400">Recommends transfers, pre-builds, spot buys and expedites, then runs the plan to confirm it. This run stays as it is.</span>
+        <span className="text-xs text-slate-400">Recommends transfers, pre-builds, spot buys (catalog parts only), sister sites, second sources and expedites, then runs the plan to confirm it. This run stays as it is.</span>
         {(st.status === "idle" || st.status === "error") && (
           <button type="button" onClick={() => start(false)} className="ml-auto rounded-md px-3 py-1.5 text-xs font-semibold" style={{ background: "#9FD63A", color: "#0B1220" }}>
             Optimize
@@ -194,12 +218,12 @@ export default function OptimizeRun({ apiBase, outputUrls, simulationHistory, ha
             </div>
           )}
           {cf && !cf.ran && cf.note && <p className="text-xs text-slate-300">{cf.note}</p>}
-          {(res.plans || []).map((p) => <PlanCard key={p.facility} p={p} confirmed={cf} />)}
+          {(res.plans || []).map((p) => <PlanCard key={p.facility} p={p} confirmed={cf} onCatalog={markCatalog} />)}
           {res.assumptions && (
             <p className="text-[10px] text-slate-500">
               Costs are the premium over normal buying, not the parts themselves: spot and air premiums come from your cost settings, transfers
               carry {res.assumptions.transfer_cost_pct}% of part cost for freight and handling{res.assumptions.holding_pct_year ? <>; pre-builds are bought at the normal price from the same supplier before its outage, within its spare capacity (shared across plants), cover at most {res.assumptions.prebuild_max_days || 90} days of use, and carry {res.assumptions.holding_pct_year}% of part cost a year while held</> : null}. * Added after the first plan run showed the part still short. Defaults: spot buys land {res.assumptions.spot_lead_days} days after the order and assume the market has the parts; air freight takes {Math.round(res.assumptions.air_share_of_lead_time * 100)}% of
-              the normal lead time; transfers take {res.assumptions.transfer_days[0]} days in-country or {res.assumptions.transfer_days[1]} across a border; a site gives at most {Math.round(res.assumptions.donor_share * 100)}% of the lowest stock it holds in the run. Premiums come from your cost settings. Decisions dated from {day(res.decision_date)}.
+              the normal lead time; transfers take {res.assumptions.transfer_days[0]} days in-country or {res.assumptions.transfer_days[1]} across a border; a site gives at most {Math.round(res.assumptions.donor_share * 100)}% of the lowest stock it holds in the run. Premiums come from your cost settings. Built-to-print parts (assemblies, harnesses, housings, stamped or molded parts) are never bought spot: a sister site that already makes the part takes about {res.assumptions.resource_days || 28} days to start, and a new source about {res.assumptions.qualify_days || 120} days to qualify. Decisions dated from {day(res.decision_date)}.
             </p>
           )}
         </div>
