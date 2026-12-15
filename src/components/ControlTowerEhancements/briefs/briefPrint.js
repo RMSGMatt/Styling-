@@ -23,7 +23,7 @@ export function printBrief(b) {
       return `<tr><td><b>${esc(o.title)}</b><div class="sub">${esc(o.what)}</div></td><td colspan="5" class="sub">${esc(STATUS[o.status] || pretty(o.status))}. ${esc(o.note || "")}</td></tr>`;
     }
     return `<tr class="${rec ? "rec" : ""}"><td><b>${esc(o.title)}</b>${rec ? ' <span class="tag">Recommended</span>' : ""}<div class="sub">${esc(o.what)}</div></td>
-      <td>${money(o.revenue_protected)}${o.margin_protected != null ? `<div class="sub">${money(o.margin_protected)} margin</div>` : ""}</td><td>${money(o.cost)}</td><td>${money(o.net)}</td><td>${esc(day(o.act_by))}</td><td>${o.first_shortage_date ? esc(day(o.first_shortage_date)) : "None"}</td></tr>`;
+      <td>${money(o.revenue_protected)}${o.margin_protected != null ? `<div class="sub">${money(o.margin_protected)} margin</div>` : ""}</td><td>${money(o.cost)}</td><td>${money(o.net)}</td><td>${esc(day(o.act_by))}${o.act_by_after_first_shortage ? `<div class="sub">${o.order_by_before_first_shortage ? `order by ${esc(day(o.order_by_before_first_shortage))} to avoid the first shortage` : "latest start; first shortage not avoidable"}</div>` : ""}</td><td>${o.first_shortage_date ? esc(day(o.first_shortage_date)) : "None"}</td></tr>`;
   }).join("");
 
   const d = b.decision;

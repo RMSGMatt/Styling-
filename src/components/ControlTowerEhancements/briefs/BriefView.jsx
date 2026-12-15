@@ -53,7 +53,8 @@ function OptionRow({ o, recommended, onOpenRun }) {
       {ok && (
         <>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 8, marginTop: 8 }}>
-            {[["Revenue protected", money(o.revenue_protected)], ...(o.margin_protected != null ? [["Margin protected", money(o.margin_protected)]] : []), ["Cost", money(o.cost)], ["Net", money(o.net)], ["Act by", day(o.act_by)],
+            {[["Revenue protected", money(o.revenue_protected)], ...(o.margin_protected != null ? [["Margin protected", money(o.margin_protected)]] : []), ["Cost", money(o.cost)], ["Net", money(o.net)], ...(o.act_by_after_first_shortage && o.order_by_before_first_shortage ? [["Order by (no shortage)", day(o.order_by_before_first_shortage)]] : []),
+              [o.act_by_after_first_shortage ? "Latest start" : "Act by", day(o.act_by)],
               ["First shortage", o.first_shortage_date ? day(o.first_shortage_date) : "None"]].map(([k, v]) => (
               <div key={k}>
                 <div style={{ fontSize: 10.5, color: DIM, textTransform: "uppercase", letterSpacing: "0.04em" }}>{k}</div>
