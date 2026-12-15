@@ -1586,6 +1586,10 @@ export default function SimulationDashboard({
   const autoLoadedRef = AUTO_LOADED; // module-level so it survives leaving and re-entering the Simulation tab
   const [sampleLoading, setSampleLoading] = useState(false);
   const [sampleError, setSampleError] = useState("");
+  // Runs built from a loaded network start from today's stock and open POs (no warm-up). startInfo is the server's
+  // summary of that starting state; null for samples and uploaded files.
+  const [startInfo, setStartInfo] = useState(null);
+  const [startStateOn, setStartStateOn] = useState(true);
   const [healthIssues, setHealthIssues] = useState([]);
   const [runKpis, setRunKpis] = useState(null);
   const [scorecard, setScorecard] = useState(null);
@@ -2054,6 +2058,10 @@ export default function SimulationDashboard({
         setFormFile(formData, "location_materials", files.locationMaterials, files.locationMaterials?.name || "location_materials.csv");
         if (files.lanes) setFormFile(formData, "lanes", files.lanes, files.lanes?.name || "lanes.csv");
         if (files.unitPrices) setFormFile(formData, "unit_prices", files.unitPrices, "unit_prices.csv");
+        if (files.extraReceipts) {
+          setFormFile(formData, "extra_receipts", files.extraReceipts, "extra_receipts.csv");
+          formData.set("warmup_days", "0");
+        }
         const originalDemandText = await readFileAsText(files.demand);
         const originalDisruptionsText = await readFileAsText(files.disruptions);
         const originalLocMaterialsText = await readFileAsText(files.locationMaterials);
@@ -2862,6 +2870,8 @@ export default function SimulationDashboard({
   const loadSample = async (opts = {}) => {
     setSampleLoading(true);
     setSampleError("");
+    handleFileChange("extraReceipts", null);
+    setStartInfo(null);
     try {
       if (!opts.keepScenario) clearActiveScenario();
       const names = { demand: "demand", disruptions: "disruptions", locations: "locations", processes: "processes", bom: "bom", locationMaterials: "location_materials", lanes: "lanes" };
@@ -2913,7 +2923,8 @@ export default function SimulationDashboard({
     setSampleError("");
     try {
       const token = localStorage.getItem("token") || localStorage.getItem("access_token") || "";
-      const res = await fetch(`${API_BASE}/api/network-snapshot/sim-inputs`, { headers: { Authorization: `Bearer ${token}` } });
+      const useState_ = opts.startState ?? startStateOn;
+      const res = await fetch(`${API_BASE}/api/network-snapshot/sim-inputs?start_state=${useState_ ? 1 : 0}`, { headers: { Authorization: `Bearer ${token}` } });
       if (res.status === 404) return "none";
       const body = await res.json().catch(() => ({}));
       if (!res.ok || body.status !== "ok") {
@@ -2929,6 +2940,8 @@ export default function SimulationDashboard({
         handleFileChange(key, new File([text], `${file}.csv`, { type: "text/csv" }));
       }
       handleFileChange("unitPrices", typeof body.files?.unit_prices === "string" ? new File([body.files.unit_prices], "unit_prices.csv", { type: "text/csv" }) : null);
+      handleFileChange("extraReceipts", typeof body.files?.extra_receipts === "string" ? new File([body.files.extra_receipts], "extra_receipts.csv", { type: "text/csv" }) : null);
+      setStartInfo({ on: !!useState_, ...(body.summary?.start_state || {}) });
       autoLoadedRef.current = true;
       const label = opts.label || "Your network: baseline";
       setRunName(label);
@@ -3224,6 +3237,8 @@ export default function SimulationDashboard({
                 {statusLabel}
               </button>
               {!isSimulationReady && <p className="text-[11px] text-amber-300 mt-2">⚠ Upload all six required files before running the simulation.</p>}
+              {startInfo && <StartStateNote info={startInfo} busy={sampleLoading || isRunning}
+                onToggle={(on) => { setStartStateOn(on); loadNetwork({ keepScenario: true, noRun: true, startState: on, label: runName || undefined }); }} />}
             </div>
           )}
         </section>
@@ -3234,6 +3249,35 @@ export default function SimulationDashboard({
         </div>
 
       </main>
+    </div>
+  );
+}
+
+
+// What the run starts from: today's stock plus open POs, or the assumed steady-state pipeline.
+function StartStateNote({ info, busy, onToggle }) {
+  const assumed = info.assumed_parts || [];
+  const thin = info.thin || [];
+  let text;
+  if (!info.on) text = "Starts from an assumed steady-state pipeline with a 30-day warm-up.";
+  else if (info.stale) text = "Your PO file looks out of date (most open lines are a month or more past their promise), so an assumed pipeline is used. Upload a current PO file to start from today's state.";
+  else if (!info.used) text = "No open POs in your file, so an assumed pipeline is used.";
+  else text = `Started from today's stock and ${info.open_po_lines} open PO lines.` +
+    (info.past_due_lines ? ` ${info.past_due_lines} past-due lines are assumed to land in ${info.past_due_days} days.` : "") +
+    (assumed.length ? ` ${assumed.length} parts have no open POs, so a normal pipeline was assumed for them. Upload open POs for them to see their real position.` : "");
+  return (
+    <div className="mt-3 text-[11px] text-slate-400 space-y-1">
+      <label className="flex items-center gap-2 cursor-pointer">
+        <input type="checkbox" checked={!!info.on} disabled={busy} onChange={(e) => onToggle(e.target.checked)} />
+        <span className="text-slate-300">Start from today's stock and open POs</span>
+      </label>
+      <p>{text}</p>
+      {info.on && info.used && thin.length > 0 && (
+        <p className="text-amber-300">Thin on order: {thin.slice(0, 6).map((t) => `${t.sku} at ${t.facility} (${t.open_days} of ${t.lead_days} days)`).join(", ")}{thin.length > 6 ? ` and ${thin.length - 6} more` : ""}.</p>
+      )}
+      {info.on && info.used && assumed.length > 0 && (
+        <details><summary className="cursor-pointer">Parts with an assumed pipeline</summary><p>{assumed.slice(0, 30).join(", ")}{assumed.length > 30 ? " ..." : ""}</p></details>
+      )}
     </div>
   );
 }
