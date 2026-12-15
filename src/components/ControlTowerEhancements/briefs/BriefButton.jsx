@@ -12,7 +12,7 @@ const btn = (extra) => ({
   background: "rgba(159,214,58,0.12)", color: LIME, border: "1px solid rgba(159,214,58,0.4)", ...extra,
 });
 
-export default function BriefButton({ scenario, commodity, config, onOpen, compact = false }) {
+export default function BriefButton({ scenario, commodity, config, onOpen, compact = false, chain = null }) {
   const { briefs, usage, loaded } = useBriefs();
   const [msg, setMsg] = useState("");
   const [starting, setStarting] = useState(false);
@@ -21,7 +21,7 @@ export default function BriefButton({ scenario, commodity, config, onOpen, compa
     return compact ? null : <span style={{ fontSize: 11, color: MUTED }}>Decision briefs: Pro and Enterprise</span>;
   }
 
-  const b = latestBriefFor(briefs, scenario);
+  const b = latestBriefFor(briefs, scenario, chain);
   const stop = (e) => e && e.stopPropagation();
 
   const generate = async (e) => {

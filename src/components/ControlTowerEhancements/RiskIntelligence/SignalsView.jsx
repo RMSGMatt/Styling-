@@ -4,6 +4,8 @@
  * A chain escalates only when adjacent tiers agree, and each card dates when component lead times should move.
  */
 import React, { useEffect, useState } from "react";
+import BriefButton from "../briefs/BriefButton";
+import BriefView from "../briefs/BriefView";
 
 const LIME = "#9FD63A", MUTED = "#94A3B8", DIM = "#64748B", LINE = "rgba(148,163,184,0.18)", INK = "#E8F2EC";
 const PANEL = { background: "rgba(2,6,23,0.45)", border: `1px solid ${LINE}`, borderRadius: 12, padding: 16 };
@@ -150,6 +152,7 @@ function ForYou({ card, personalized, switchView }) {
 }
 
 export default function SignalsView({ apiBase, authHeader, selected, onSelect, onCut, switchView, knownIds }) {
+  const [openBrief, setOpenBrief] = useState(null);
   const [res, setRes] = useState(null);
   const [err, setErr] = useState("");
   const [tick, setTick] = useState(0);
@@ -228,6 +231,21 @@ export default function SignalsView({ apiBase, authHeader, selected, onSelect, o
 
           <Section title="What it means for you"><ForYou card={card} personalized={res.personalized} switchView={switchView} /></Section>
 
+          {res.personalized && card.stage_rank >= 2 && card.you?.parts?.length > 0 && (
+            <Section title="Decision brief">
+              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                <BriefButton scenario="chain_act" chain={card.id} onOpen={setOpenBrief}
+                  config={{ label: `${card.name}: Early Warning at ${card.stage === "act" ? "Act" : "Warning"}`,
+                            defaultParams: { supply_reduction_pct: 0.3, duration_weeks: 12, lead_time_multiplier: 1.5, skus: card.you.parts, chain: card.id } }} />
+                <span style={{ fontSize: 12, color: MUTED }}>
+                  {card.stage === "act"
+                    ? "At Act a brief starts on its own at the next check (every few hours) if none ran this week. It simulates your parts in this chain losing 30% of supply for 12 weeks with lead times 1.5x, and compares the responses."
+                    : "Simulates your parts in this chain losing 30% of supply for 12 weeks with lead times 1.5x, and compares the responses. At Act this starts on its own."}
+                </span>
+              </div>
+            </Section>
+          )}
+
           {res.personalized && card.you?.parts?.length > 0 && (
             <Section title="Your part numbers at distributors">
               <PartQuotes key={card.id} skus={card.you.parts} apiBase={apiBase} authHeader={authHeader} />
@@ -246,6 +264,7 @@ export default function SignalsView({ apiBase, authHeader, selected, onSelect, o
 
       <DriftTable drift={res.po_drift} />
       {res.personalized && res.pool && <PoolPanel pool={res.pool} apiBase={apiBase} authHeader={authHeader} onChange={reload} />}
+      {openBrief && <BriefView briefId={openBrief} onClose={() => setOpenBrief(null)} />}
     </div>
   );
 }

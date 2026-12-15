@@ -85,12 +85,17 @@ export function briefParams(p = {}) {
   ["supply_reduction_pct", "duration_weeks", "lead_time_multiplier"].forEach((k) => { if (p[k] != null && p[k] !== "") out[k] = p[k]; });
   // A site outage (from the incident watcher) also names the site and the event behind it.
   ["facility", "source_event"].forEach((k) => { if (p[k]) out[k] = p[k]; });
+  // An Early Warning brief names the account's parts in the chain and the chain itself.
+  if (Array.isArray(p.skus) && p.skus.length) out.skus = p.skus;
+  if (p.chain) out.chain = p.chain;
   return out;
 }
 
 /** The newest brief for a trigger (the list comes newest first). */
-export function latestBriefFor(briefs, scenario) {
-  return (briefs || []).find((b) => (b.trigger || {}).scenario === scenario) || null;
+export function latestBriefFor(briefs, scenario, chain = null) {
+  // Early Warning briefs share one scenario (chain_act), so they are told apart by the chain they came from.
+  return (briefs || []).find((b) => (b.trigger || {}).scenario === scenario
+    && (!chain || ((b.trigger || {}).params || {}).chain === chain)) || null;
 }
 
 export function isRecent(brief, days = REPEAT_DAYS) {
