@@ -128,7 +128,7 @@ export default function KpiScorecard({ scorecard, loading, revenue }) {
           {showAll ? "Show headline measures only" : `Show all measures (${hiddenCount} more)`}
         </button>
       )}
-      <p className="mt-3 text-[10px] text-slate-500">Standard definitions applied to the simulated run. Status uses common default targets (for example fill rate of 97% or more); your own targets can differ.</p>
+      <p className="mt-3 text-[10px] text-slate-500">Standard definitions applied to the simulated run. Status uses common default targets (for example on-time delivery of 97% or more); your own targets can differ.</p>
     </div>
   );
 }
