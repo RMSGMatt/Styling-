@@ -642,6 +642,18 @@ const SampleChip = () => (
   <span className="ml-2 align-middle rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-wide whitespace-nowrap inline-block" style={{ borderColor: "rgba(245,158,11,0.5)", color: "#FCD34D", background: "rgba(245,158,11,0.1)" }}>SAMPLE DATA</span>
 );
 
+// "Dry Run Test" stays as typed; an email becomes "Matt" from matt.loy@...
+function displayName(raw) {
+  const s = String(raw || "").trim();
+  return s.includes("@") ? friendlyName(s) : s;
+}
+
+function initials(raw) {
+  const s = displayName(raw);
+  const parts = s.split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] || "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "U";
+}
+
 function friendlyName(raw) {
   const base = String(raw || "").split("@")[0].split(/[._-]+/).filter(Boolean)[0] || "";
   return base ? base.charAt(0).toUpperCase() + base.slice(1) : "";
@@ -1002,7 +1014,7 @@ function SnapshotDataCard({ apiBase, onLoaded, onCancel }) {
         <button onClick={loadSample} disabled={busy} className="px-4 py-2 rounded-lg text-sm font-semibold border" style={{ borderColor: "rgba(159,214,58,0.35)", color: "#9FD63A" }}>Load example network</button>
         {onCancel && <button onClick={onCancel} className="px-4 py-2 rounded-lg text-sm" style={{ color: "#94A3B8" }}>Cancel</button>}
       </div>
-      <p className="mt-3 text-[11px]" style={{ color: "#64748B" }}>Columns for each file are listed in NETWORK_SNAPSHOT_CONTRACT.md. Nothing leaves your account.</p>
+      <p className="mt-3 text-[11px]" style={{ color: "#64748B" }}>Not sure of the columns? <a href="/forc-network-template.zip" download className="underline" style={{ color: "#9FD63A" }}>Download example files</a> with a column guide. Supplier, site and customer names are masked before they are stored.</p>
     </section>
   );
 }
@@ -1241,9 +1253,13 @@ export default function ControlTower({
     } catch {}
   }
 
+  // Re-read the name when someone signs in: this page can stay mounted across a logout and a new login.
   useEffect(() => {
-    const storedName = localStorage.getItem("userName");
-    setUserName(storedName || "User");
+    const read = () => setUserName(localStorage.getItem("userName") || "");
+    read();
+    window.addEventListener("forc-auth", read);
+    window.addEventListener("storage", read);
+    return () => { window.removeEventListener("forc-auth", read); window.removeEventListener("storage", read); };
   }, []);
 
   useEffect(() => {
@@ -1564,9 +1580,16 @@ export default function ControlTower({
     expedite:    { title: "Expedite Pressure Trend",        subtitle: "Operational stress indicated by expedited order activity",      footer: "Basis: expedited order share" },
   };
 
+  // One AI narrative per distinct network and hazard picture: the effect re-fires on re-renders that change nothing
+  // the narrative depends on, and each call costs a model request.
+  const narrativeSigRef = useRef("");
   useEffect(() => {
-    if (!snapshot) { setCtNarrative(""); return; }
+    if (!snapshot) { setCtNarrative(""); narrativeSigRef.current = ""; return; }
     if (exposureState === "loading") return;
+    const sig = [snapshot.as_of, snapshot.uploaded_at, snapshot.window_days,
+      ...(exposure?.exposures || []).filter((x) => !x.example).slice(0, 3).map((x) => `${x.site}:${x.title}`)].join("|");
+    if (sig === narrativeSigRef.current) return;
+    narrativeSigRef.current = sig;
     const fetchNarrative = async () => {
       setNarrativeLoading(true);
       try {
@@ -1656,8 +1679,12 @@ export default function ControlTower({
         </div>
 
         <div className="flex flex-col items-center space-y-2">
-          <img src="/mj_profile.jpg" alt="User Profile" className="h-20 w-20 rounded-full border-2 border-white shadow-md" />
-          <div className="text-sm font-semibold text-white">{userName || "User"}</div>
+          {/* Initials, not a photo: every account sees its own user here. */}
+          <div aria-hidden="true" className="h-20 w-20 rounded-full border-2 border-white/70 shadow-md flex items-center justify-center text-2xl font-semibold"
+            style={{ background: "#1E2A33", color: "#9FD63A" }}>
+            {initials(userName)}
+          </div>
+          <div className="text-sm font-semibold text-white">{displayName(userName) || "User"}</div>
           <div className="text-[11px] opacity-80 bg-white/10 rounded px-2 py-0.5">
             {(resolvedPlan || "FREE").toUpperCase()}
           </div>
@@ -1862,7 +1889,7 @@ export default function ControlTower({
           {activeView === "dashboard" && (
             <>
               <div className="mb-2 text-lg" style={{ color: "#94A3B8" }}>
-                Welcome back, <strong style={{ color: "#E2E8F0" }}>{friendlyName(userName) || userName}</strong> 👋
+                Welcome back, <strong style={{ color: "#E2E8F0" }}>{(displayName(userName) || "there").split(/\s+/)[0]}</strong> 👋
               </div>
 
               {scenarioName && (
@@ -1919,11 +1946,11 @@ export default function ControlTower({
                 </div>
               )}
 
-              {/* 0. How urgent */}
-              <AlertBand items={decisionItems} recommended={recommended} onOpenChain={openEarlyWarning}
+              {/* 0. How urgent. Only once a network is loaded: before that there is nothing of the user's to decide on. */}
+              {snapshot && <AlertBand items={decisionItems} recommended={recommended} onOpenChain={openEarlyWarning}
                          onOpenCommodity={(commodity) => { setRiskIntelFocus({ commodity }); setActiveView("risk"); }}
                          onReview={() => document.getElementById("decision-inbox")?.scrollIntoView({ behavior: "smooth", block: "center" })}
-                         onOpenSafetyStock={() => setActiveView("safetystock")} />
+                         onOpenSafetyStock={() => setActiveView("safetystock")} />}
 
               {/* 0. What the network is: suppliers, plants, customers and the lanes between them */}
               {snapshot && <NetworkFlow snapshot={snapshot} sites={exposure?.sites} apiBase={API_BASE_CT} />}

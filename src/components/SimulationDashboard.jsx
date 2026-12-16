@@ -1792,9 +1792,15 @@ export default function SimulationDashboard({
   const [suggestedScenarios, setSuggestedScenarios] = useState([]);
   const [scenariosLoading, setScenariosLoading] = useState(false);
 
+  // The run's KPIs land in stages, and each stage changed a dependency and called the model again. Wait for them to
+  // settle, and call once per distinct set of figures.
+  const narrativeSigRef = useRef("");
   useEffect(() => {
     if (!hasNarrativeRun) return;
+    const sig = [execOnTimePct, execPeakBacklog, execTtrDays, execTtsDays, execLateUnits, execRevenueExposure, runName].join("|");
+    if (sig === narrativeSigRef.current) return;
     const generateNarrative = async () => {
+      narrativeSigRef.current = sig;
       try {
         setAiNarrativeLoading(true);
         const res = await fetch(`${API_BASE}/api/narrative/generate`, {
@@ -1809,7 +1815,8 @@ export default function SimulationDashboard({
         }
       } catch (e) { } finally { setAiNarrativeLoading(false); }
     };
-    generateNarrative();
+    const t = setTimeout(generateNarrative, 1500);
+    return () => clearTimeout(t);
   }, [execOnTimePct, execPeakBacklog, execTtrDays, execTtsDays, execLateUnits, execRevenueExposure, hasNarrativeRun]);
 
   useEffect(() => {

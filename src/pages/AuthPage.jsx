@@ -93,6 +93,12 @@ export default function AuthPage({ onLogin }) {
     };
   }, []);
 
+  // The name given at sign-up on this browser, else the email (shown as its first part).
+  const nameFor = (email) => {
+    const e = String(email || "").trim();
+    try { return localStorage.getItem(`forc_name:${e.toLowerCase()}`) || e; } catch { return e; }
+  };
+
   const saveAuthAndProceed = ({ token, role, plan, emailOrName }) => {
     if (!token) throw new Error("No token returned from server");
 
@@ -101,6 +107,7 @@ export default function AuthPage({ onLogin }) {
     if (role) localStorage.setItem("role", role);
     if (plan) localStorage.setItem("plan", plan);
     if (emailOrName) localStorage.setItem("userName", emailOrName);
+    try { window.dispatchEvent(new Event("forc-auth")); } catch { /* old browser */ }
 
     try {
       onLogin?.();
@@ -144,7 +151,7 @@ export default function AuthPage({ onLogin }) {
         token,
         role,
         plan,
-        emailOrName: email,
+        emailOrName: nameFor(email),
       });
     } catch (err) {
       setError(err.message || "Login error");
@@ -157,7 +164,7 @@ export default function AuthPage({ onLogin }) {
       const res = await postJson(endpoints.loginMfa, { mfa_token: mfaStep?.ticket, code: mfaCode.trim() });
       const token = res.data?.token || res.data?.access_token;
       if (!token) throw new Error(res.data?.message || "Sign-in failed");
-      saveAuthAndProceed({ token, role: res.data?.role, plan: res.data?.plan, emailOrName: loginEmail.trim() });
+      saveAuthAndProceed({ token, role: res.data?.role, plan: res.data?.plan, emailOrName: nameFor(loginEmail) });
     } catch (err) {
       if (err.status === 401 && /expired/i.test(err.message || "")) setMfaStep(null);
       setError(err.message || "Sign-in failed");
@@ -200,6 +207,7 @@ export default function AuthPage({ onLogin }) {
         plan,
         emailOrName: name || email,
       });
+      try { localStorage.setItem(`forc_name:${email.toLowerCase()}`, name); } catch { /* storage off */ }
     } catch (err) {
       setSignupError(err.message || "Signup error");
     }
@@ -261,7 +269,7 @@ export default function AuthPage({ onLogin }) {
                 <TwoStepSetup
                   apiBase={String(API_BASE || "").trim().replace(/\/+$/, "")}
                   ticket={mfaStep.ticket}
-                  onDone={(r) => saveAuthAndProceed({ token: r.token || r.access_token, role: r.role, plan: r.plan, emailOrName: loginEmail.trim() })}
+                  onDone={(r) => saveAuthAndProceed({ token: r.token || r.access_token, role: r.role, plan: r.plan, emailOrName: nameFor(loginEmail) })}
                 />
               </>
             )}
