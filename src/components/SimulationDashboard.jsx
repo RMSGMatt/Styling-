@@ -3044,7 +3044,9 @@ export default function SimulationDashboard({
     const exportName = (runName || "scenario").replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "") || "scenario";
     const onCsv = () => downloadText(`forc_${exportName}_summary.csv`, buildCsv({ runName, headline, sub: subFull, scorecard, clock, revenue: execRevenueExposure }));
     const onReport = () => {
-      const ok = openReport(buildReportHtml({ runName, headline, sub: subFull, scorecard, clock, revenue: execRevenueExposure, firstShortage: scorecard?.first_shortage_date, dateLabel: new Date().toLocaleDateString("en-US") }));
+      const ok = openReport(buildReportHtml({ runName, headline, sub: subFull, scorecard, clock, revenue: execRevenueExposure, firstShortage: scorecard?.first_shortage_date, dateLabel: new Date().toLocaleDateString("en-US"),
+        periodStart: runKpis?.simulationStartDate ?? kpis?.simulationStartDate, periodEnd: runKpis?.simulationEndDate ?? kpis?.simulationEndDate,
+        assetBase: window.location.origin }));
       if (!ok) alert("Allow pop-ups for this site to open the printable report.");
     };
     return (

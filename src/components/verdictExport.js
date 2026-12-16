@@ -75,7 +75,7 @@ export function downloadText(filename, text, mime = "text/csv;charset=utf-8") {
 
 const h = (s) => String(s === null || s === undefined ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-export function buildReportHtml({ runName, headline, sub, scorecard, clock, revenue, firstShortage, dateLabel }) {
+export function buildReportHtml({ runName, headline, sub, scorecard, clock, revenue, firstShortage, dateLabel, periodStart, periodEnd, assetBase }) {
   const groups = {};
   allRows(scorecard, revenue).forEach(({ group, row }) => { (groups[group] = groups[group] || []).push(row); });
   const tableRows = Object.entries(groups).map(([g, rows]) => `
@@ -95,6 +95,7 @@ export function buildReportHtml({ runName, headline, sub, scorecard, clock, reve
   return `<!doctype html><html><head><meta charset="utf-8"><title>FOR-C scenario summary</title>
 <style>
  body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;margin:32px;max-width:900px}
+ .brand{display:flex;align-items:center;gap:10px;margin-bottom:18px;padding-bottom:12px;border-bottom:2px solid #9FD63A}
  h1{font-size:22px;margin:4px 0 6px} .eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#64748b}
  .sub{font-size:14px;color:#334155;line-height:1.5} h2{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:#475569;margin:26px 0 8px}
  table{border-collapse:collapse;width:100%;font-size:12.5px} th{text-align:left;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#64748b;border-bottom:1px solid #cbd5e1;padding:6px 8px 6px 0}
@@ -104,7 +105,8 @@ export function buildReportHtml({ runName, headline, sub, scorecard, clock, reve
  .names{font-size:11px;color:#0f172a;margin-top:3px;max-width:340px;font-weight:bold}
  .foot{margin-top:24px;font-size:10.5px;color:#64748b} @media print{body{margin:14mm}}
 </style></head><body>
-<div class="eyebrow">FOR-C scenario summary${runName ? ` &middot; ${h(runName)}` : ""}</div>
+<div class="brand">${assetBase ? `<img src="${h(assetBase)}/eye-logo.png" alt="" style="height:30px"><img src="${h(assetBase)}/logo.png" alt="FOR-C" style="height:16px">` : "<b>FOR-C</b>"}</div>
+<div class="eyebrow">Scenario summary${runName ? ` &middot; ${h(runName)}` : ""}${periodStart && periodEnd ? ` &middot; Simulated ${h(longDate(periodStart))} to ${h(longDate(periodEnd))}` : ""}</div>
 <h1>${h(headline)}</h1>
 <div class="sub">${h(sub)}</div>
 ${clockRows ? `<h2>Decision clock</h2><div class="sub">First customer shortage: <b>${h(firstShortage ? longDate(firstShortage) : "none")}</b>. Order-by date is the first shortage date minus the time the fix takes to arrive.</div>
