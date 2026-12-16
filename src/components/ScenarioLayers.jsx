@@ -297,7 +297,7 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined, onLoadNe
               {result.response.options?.length > 0 && (
                 <table className="w-full mt-2 text-[11px] text-slate-300">
                   <thead><tr className="text-slate-500 text-left"><th className="font-normal">Extra stock</th><th className="font-normal">{v.metric === "revenue" ? "Revenue at risk" : "Demand not met"}</th><th className="font-normal">Loss avoided</th>
-                    {result.response.priced && <><th className="font-normal">Carrying cost</th><th className="font-normal">Net gain</th></>}<th className="font-normal">Service</th></tr></thead>
+                    {result.response.priced && <><th className="font-normal">Carrying cost</th><th className="font-normal">Net gain</th></>}<th className="font-normal">On-time</th></tr></thead>
                   <tbody>
                     <tr><td>None</td><td>{fmt(v.together)}</td><td>-</td>{result.response.priced && <><td>-</td><td>-</td></>}<td>{result.together.service?.toFixed(1)}%</td></tr>
                     {result.response.options.map((o) => (
@@ -322,7 +322,7 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined, onLoadNe
               )}
             </div>
           )}
-          <p className="text-[11px] text-slate-500 mt-1">The combined run also loads into Verdict and Details. Service level: {result.solos.map((s) => `${s.label} ${s.service?.toFixed(1)}%`).join(", ")}; together {result.together.service?.toFixed(1)}%.</p>
+          <p className="text-[11px] text-slate-500 mt-1">The combined run also loads into Verdict and Details. On-time delivery: {result.solos.map((s) => `${s.label} ${s.service?.toFixed(1)}%`).join(", ")}; together {result.together.service?.toFixed(1)}%.</p>
         </div>
       )}
     </div>
