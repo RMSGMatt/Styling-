@@ -19,7 +19,9 @@ function fmtValue(v, unit, row) {
 export function allRows(scorecard, revenue) {
   const groups = (scorecard && scorecard.groups) || [];
   const out = [];
-  if (revenue > 0) {
+  // The scorecard carries its own revenue-at-risk row on newer runs: do not print the figure twice.
+  const hasRevenueRow = groups.some((g) => (g.rows || []).some((r) => r.key === "revenue"));
+  if (revenue > 0 && !hasRevenueRow) {
     out.push({ group: "Customer service", row: { key: "revenue", label: "Estimated revenue at risk", unit: "$", before: null, during: null, overall: revenue, worst: null, status: "info", hint: "Estimate based on unit values where provided." } });
   }
   groups.forEach((g) => g.rows.forEach((r) => out.push({ group: g.name, row: r })));
@@ -86,7 +88,10 @@ export function buildReportHtml({ runName, headline, sub, scorecard, clock, reve
       <td>${r.worst !== null && r.worst !== undefined ? h(fmtValue(r.worst, r.unit, r)) : "&ndash;"}</td>
       <td><span class="chip ${h(r.status)}">${h(STATUS_LABEL[r.status] || "")}</span></td>
     </tr>`).join("")}`).join("");
-  const clockRows = (clock || []).map((c) => `<tr><td>${h(c.label)}</td><td>${h(c.days)} days</td><td><b>${h(c.orderBy)}</b>${c.beforeDisruption ? " (before the disruption starts)" : ""}</td></tr>`).join("");
+  const longDate = (iso) => { const d = iso ? new Date(`${String(iso).slice(0, 10)}T00:00:00`) : null; return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : (iso || ""); };
+  const clockRows = (clock || []).map((c) => `<tr><td>${h(c.label)}</td><td>${h(c.days)} days</td><td>${c.isPast
+    ? `<s>${h(longDate(c.orderBy))}</s> <span style="color:#be123c">Already passed: too late unless it can arrive faster.</span>`
+    : `<b>${h(longDate(c.orderBy))}</b>`}${c.beforeDisruption ? " (before the disruption starts)" : ""}</td></tr>`).join("");
   return `<!doctype html><html><head><meta charset="utf-8"><title>FOR-C scenario summary</title>
 <style>
  body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;margin:32px;max-width:900px}
@@ -102,7 +107,7 @@ export function buildReportHtml({ runName, headline, sub, scorecard, clock, reve
 <div class="eyebrow">FOR-C scenario summary${runName ? ` &middot; ${h(runName)}` : ""}</div>
 <h1>${h(headline)}</h1>
 <div class="sub">${h(sub)}</div>
-${clockRows ? `<h2>Decision clock</h2><div class="sub">First customer shortage: <b>${h(firstShortage || "none")}</b>. Order-by date is the first shortage date minus the time the fix takes to arrive.</div>
+${clockRows ? `<h2>Decision clock</h2><div class="sub">First customer shortage: <b>${h(firstShortage ? longDate(firstShortage) : "none")}</b>. Order-by date is the first shortage date minus the time the fix takes to arrive.</div>
 <table style="margin-top:8px"><thead><tr><th>Response</th><th>Days to arrive</th><th>Order by</th></tr></thead><tbody>${clockRows}</tbody></table>` : ""}
 <h2>KPI scorecard</h2>
 <table><thead><tr><th>Measure</th><th>Before</th><th>During</th><th>Whole run</th><th>Worst point</th><th>Status</th></tr></thead><tbody>${tableRows}</tbody></table>
