@@ -12,7 +12,8 @@ const TEXT = "#E2E8F0";
 const LINE = "rgba(148,163,184,0.18)";
 const token = () => localStorage.getItem("token") || localStorage.getItem("access_token") || "";
 const FIELDS = [
-  ["expedite_premium_pct", "Expedite premium %", "Extra paid per unit to air-freight or spot-buy"],
+  ["expedite_premium_pct", "Air freight premium %", "Extra paid per unit to air-freight from your usual supplier"],
+  ["spot_premium_pct", "Spot or broker premium %", "Price over normal on a spot or broker buy (100 = twice the price)"],
   ["alt_price_premium_pct", "Alternate price premium %", "Extra paid per unit from a second source"],
   ["qualification_cost", "Qualification cost $", "One-off cost to qualify a second source"],
   ["qualification_weeks", "Qualification weeks", "Time before a second source can ship"],

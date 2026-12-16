@@ -184,7 +184,7 @@ export default function CostOfWaiting({ apiBase, outputUrls, simulationHistory, 
       .then((c) => {
         if (!on || !c || c.status !== "ok") return;
         setCosts({ ...c, gen: costsGen });
-        setLevers((ls) => ls.map((l) => (l.premium !== "" && !l.fromSettings ? l : { ...l, premium: String(l.id === "second" ? c.alt_price_premium_pct : c.expedite_premium_pct), fromSettings: true })));
+        setLevers((ls) => ls.map((l) => (l.premium !== "" && !l.fromSettings ? l : { ...l, premium: String(l.id === "second" ? c.alt_price_premium_pct : l.id === "broker" ? (c.spot_premium_pct ?? c.expedite_premium_pct) : c.expedite_premium_pct), fromSettings: true })));
         if (c.unit_cost) setUnitValue((v) => (v === "" || uvFromSettings ? String(c.unit_cost) : v));
         if (c.unit_cost) setUvFromSettings(true);
       })
@@ -261,7 +261,7 @@ export default function CostOfWaiting({ apiBase, outputUrls, simulationHistory, 
         );
         if (using) return (
           <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-950/30 px-3 py-2 text-[12.5px] text-amber-100">
-            <span><b>Using default figures</b> for {using.map((d) => ({ expedite_premium_pct: "expedite premium", alt_price_premium_pct: "second-source premium", qualification_cost: "qualification cost", qualification_weeks: "qualification time" }[d] || String(d).replace(/_/g, " "))).join(", ")}. Set your own so the costs below reflect your suppliers.</span>{btn}
+            <span><b>Using default figures</b> for {using.map((d) => ({ expedite_premium_pct: "air freight premium", spot_premium_pct: "spot premium", alt_price_premium_pct: "second-source premium", qualification_cost: "qualification cost", qualification_weeks: "qualification time" }[d] || String(d).replace(/_/g, " "))).join(", ")}. Set your own so the costs below reflect your suppliers.</span>{btn}
           </div>
         );
         return null;

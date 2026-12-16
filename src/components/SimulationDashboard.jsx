@@ -3023,6 +3023,8 @@ export default function SimulationDashboard({
     const hidden = lag !== null && lag > 7;
     const headline = isHealthy
       ? "Service holds through this scenario."
+      : !d0 && d1
+        ? `Your network runs short on ${fmt(d1)} without any disruption.`
       : hidden
         ? `The disruption starts ${fmt(d0)}, but customers do not feel it until ${fmt(d1)}.`
         : "This scenario puts customer service at risk.";

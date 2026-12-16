@@ -1146,7 +1146,9 @@ function LatestRunVerdict({ simulationHistory, switchView }) {
   const d0 = sc?.disruption_start;
   const d1 = sc?.first_shortage_date;
   const headline = state === "ready"
-    ? (d1 ? `The disruption starts ${vcLong(d0)}, but customers do not feel it until ${vcLong(d1)}.` : "No customer shortage in this scenario.")
+    ? (d1 && d0 ? `The disruption starts ${vcLong(d0)}, but customers do not feel it until ${vcLong(d1)}.`
+      : d1 ? `Customers first run short on ${vcLong(d1)}, with no disruption in this run.`
+      : "No customer shortage in this scenario.")
     : state === "loading" ? "Loading the latest scenario result." : "The latest scenario result is not available yet.";
   return (
     <section className={shell} style={shellStyle} data-testid="latest-run-verdict">
