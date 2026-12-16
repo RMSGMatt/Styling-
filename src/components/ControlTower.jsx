@@ -1255,7 +1255,16 @@ export default function ControlTower({
 
   // Re-read the name when someone signs in: this page can stay mounted across a logout and a new login.
   useEffect(() => {
-    const read = () => setUserName(localStorage.getItem("userName") || "");
+    // Fall back to the email inside the sign-in token: sessions from before this change stored no name.
+    const fromToken = () => {
+      try {
+        const t = localStorage.getItem("token") || localStorage.getItem("access_token") || "";
+        const p = JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+        const sub = String(p.sub || p.identity || p.email || "");
+        return sub.includes("@") ? (localStorage.getItem(`forc_name:${sub.toLowerCase()}`) || sub) : "";
+      } catch { return ""; }
+    };
+    const read = () => setUserName(localStorage.getItem("userName") || fromToken());
     read();
     window.addEventListener("forc-auth", read);
     window.addEventListener("storage", read);
