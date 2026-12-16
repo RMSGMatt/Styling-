@@ -210,7 +210,7 @@ export default function OptimizeRun({ apiBase, outputUrls, simulationHistory, ha
               </p>
               <p className="text-xs text-slate-300 mt-1">
                 Confirmed by running the plan over the same dates as this run (to {day(cf.through)}):
-                {cf.before.on_time_pct != null ? <> on-time service <b>{cf.before.on_time_pct}%</b> to <b>{cf.after.on_time_pct}%</b> (the Service level figure below),</> : null}
+                {cf.before.on_time_pct != null ? <> on-time delivery <b>{Number(cf.before.on_time_pct).toFixed(1)}%</b> to <b>{Number(cf.after.on_time_pct).toFixed(1)}%</b> (the same measure as the run's scorecard),</> : null}
                 {" "}peak backlog value {compact(cf.before.peak_backlog_value)} to {compact(cf.after.peak_backlog_value)}.
               </p>
               {cf.note && <p className="text-xs text-amber-300 mt-1">{cf.note}</p>}

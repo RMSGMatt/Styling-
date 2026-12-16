@@ -3029,8 +3029,8 @@ export default function SimulationDashboard({
         ? `The disruption starts ${fmt(d0)}, but customers do not feel it until ${fmt(d1)}.`
         : "This scenario puts customer service at risk.";
     const sub = isHealthy
-      ? `${Math.round(verdictPct)}% of demand is served in full.`
-      : `${hidden ? `That is ${lag} days of looking fine while exposure builds. ` : ""}Over the scenario, ${Math.round(verdictPct)}% of demand is served in full (fill rate).`;
+      ? `${Math.round(verdictPct)}% of demand ships on time.`
+      : `${hidden ? `That is ${lag} days of looking fine while exposure builds. ` : ""}Over the scenario, ${Math.round(verdictPct)}% of demand ships on time (on the day it is due).`;
     const revText = !isHealthy && execRevenueExposure > 0 ? ` About ${execRevenueExposure >= 1e6 ? `$${(execRevenueExposure / 1e6).toFixed(1)}M` : execRevenueExposure >= 1e3 ? `$${Math.round(execRevenueExposure / 1e3)}k` : `$${Math.round(execRevenueExposure)}`} of revenue is at risk.` : "";
     const subFull = sub + revText;
     const clock = computeClock(clockLevers, scorecard?.first_shortage_date, scorecard?.disruption_start);
