@@ -481,6 +481,19 @@ export default function App() {
   // with no way to tell that the user has since opened something else.
   const [currentlyViewedRunId, setCurrentlyViewedRunId] = useState(null);
 
+  // Save the browser's time zone so dates the server writes (briefs, run start) are the user's today, not UTC's.
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (!tz || sessionStorage.getItem("forc_tz_saved") === tz) return;
+      const token = localStorage.getItem("token") || localStorage.getItem("access_token") || "";
+      fetch(`${API_BASE}/api/account/timezone`, { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ tz }) })
+        .then((r) => { if (r.ok) sessionStorage.setItem("forc_tz_saved", tz); })
+        .catch(() => {});
+    } catch { /* no Intl or storage: the server uses Eastern */ }
+  }, [isAuthenticated]);
+
   // ===============================
   // BASELINE KPI SELECTION LOGIC
   // ===============================

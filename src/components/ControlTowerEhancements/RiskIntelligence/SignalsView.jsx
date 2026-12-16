@@ -510,13 +510,19 @@ function PartQuotes({ skus, apiBase, authHeader }) {
 
   const gaps = res.parts.filter((p) => p.status === "gap");
   const short = gaps.filter((p) => p.spot_covers_gap === false);
+  // Only a part with a live quote can be said to outlast a re-order; never claim it for parts with no quote.
+  const covered = res.parts.filter((p) => p.status === "covered");
+  const unmapped = res.parts.filter((p) => p.status === "unmapped");
   return (
     <div style={{ fontSize: 13, color: MUTED, display: "grid", gap: 8 }}>
       <div>
         {gaps.length
           ? <><b style={{ color: "#F87171" }}>{gaps.length}</b> of {res.parts.length} part{res.parts.length === 1 ? "" : "s"} run out before a re-order placed today would land at today's quoted lead time.
               {short.length > 0 && <> Distributor stock does not cover the gap on {short.length === gaps.length ? (gaps.length === 1 ? "it" : "any of them") : short.length}; the rest has to come from allocation, a broker, or a design change.</>}</>
-          : <>At today's quoted lead times, cover on these parts outlasts a re-order placed today.</>}
+          : covered.length === 0
+            ? <>No part here has a live quote to check yet{unmapped.length ? <> ({unmapped.length === res.parts.length ? "none has" : `${unmapped.length} have no`} manufacturer part number)</> : null}. Add part numbers below to compare cover with today's quoted lead times.</>
+            : <>At today's quoted lead times, cover on {covered.length === res.parts.length ? "these parts" : `the ${covered.length} quoted part${covered.length === 1 ? "" : "s"}`} outlasts a re-order placed today.
+                {covered.length < res.parts.length && <> The other {res.parts.length - covered.length} could not be checked{unmapped.length ? `; ${unmapped.length} ha${unmapped.length === 1 ? "s" : "ve"} no part number` : ""}.</>}</>}
       </div>
       <div style={{ overflowX: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12.5 }}>
