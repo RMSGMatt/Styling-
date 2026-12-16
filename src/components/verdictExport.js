@@ -104,6 +104,7 @@ export function buildReportHtml({ runName, headline, sub, scorecard, clock, reve
  .chip.good{border-color:#059669;color:#047857}.chip.watch{border-color:#d97706;color:#b45309}.chip.bad{border-color:#e11d48;color:#be123c}
  .names{font-size:11px;color:#0f172a;margin-top:3px;max-width:340px;font-weight:bold}
  .foot{margin-top:24px;font-size:10.5px;color:#64748b} @media print{body{margin:14mm}}
+ tr{break-inside:avoid;page-break-inside:avoid} tr.grp td{break-after:avoid;page-break-after:avoid} thead{display:table-header-group}
 </style></head><body>
 <div class="brand">${assetBase ? `<img src="${h(assetBase)}/eye-logo.png" alt="" style="height:30px"><img src="${h(assetBase)}/logo.png" alt="FOR-C" style="height:16px">` : "<b>FOR-C</b>"}</div>
 <div class="eyebrow">Scenario summary${runName ? ` &middot; ${h(runName)}` : ""}${periodStart && periodEnd ? ` &middot; Simulated ${h(longDate(periodStart))} to ${h(longDate(periodEnd))}` : ""}</div>
