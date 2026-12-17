@@ -3252,6 +3252,9 @@ export default function SimulationDashboard({
                 {statusLabel}
               </button>
               {!isSimulationReady && <p className="text-[11px] text-amber-300 mt-2">⚠ Upload all six required files before running the simulation.</p>}
+              {!isSimulationReady && sampleError && (
+                <p className="text-[11px] text-amber-300 mt-1">Your network could not be loaded into the simulator: {sampleError}</p>
+              )}
               {startInfo && <StartStateNote info={startInfo} busy={sampleLoading || isRunning}
                 onToggle={(on) => { setStartStateOn(on); loadNetwork({ keepScenario: true, noRun: true, startState: on, label: runName || undefined }); }} />}
             </div>
