@@ -11,6 +11,7 @@ const FILTERS = [
   { id: "pending", label: "Waiting" },
   { id: "approved", label: "Approved" },
   { id: "rejected", label: "Rejected" },
+  { id: "expired", label: "Expired" },
   { id: "all", label: "All" },
 ];
 
@@ -64,6 +65,9 @@ export default function IncidentQueue() {
   }
 
   const failing = Object.entries(sources).filter(([, v]) => v && v.ok === false);
+  const silent = Object.entries(sources).filter(([, v]) => v && v.ok && v.silent);
+  const [showHealth, setShowHealth] = useState(false);
+  const num = (v) => (v === undefined || v === null ? "" : v);
 
   return (
     <div className="bg-white border border-[#E5ECE7] rounded-3xl shadow-sm overflow-hidden">
@@ -77,6 +81,47 @@ export default function IncidentQueue() {
         {failing.length > 0 && (
           <div className="text-sm text-amber-700 mt-2">
             Feeds not responding: {failing.map(([k, v]) => `${k} (${v.error || "error"})`).join("; ")}
+          </div>
+        )}
+        {silent.length > 0 && (
+          <div className="text-sm text-amber-700 mt-1">
+            Feeds working but keeping nothing: {silent.map(([k, v]) => `${k} (${v.silent_reason || "nothing kept"})`).join("; ")}
+          </div>
+        )}
+        <button type="button" onClick={() => setShowHealth((x) => !x)} className="mt-2 text-xs text-[#1D625B] underline">
+          {showHealth ? "Hide source health" : "Show source health"}
+        </button>
+        {showHealth && (
+          <div className="mt-2 overflow-x-auto">
+            <table className="text-xs text-gray-700 w-full">
+              <thead>
+                <tr className="text-left text-gray-400">
+                  <th className="pr-3 py-1">Source</th><th className="pr-3">Last success</th><th className="pr-3">Raw</th>
+                  <th className="pr-3">In window</th><th className="pr-3">Kept</th><th className="pr-3">Newest item</th><th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(sources).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => (
+                  <tr key={k} className="border-t border-[#E5ECE7] align-top">
+                    <td className="pr-3 py-1 font-medium">{k}</td>
+                    <td className="pr-3">{v.last_success ? new Date(v.last_success).toLocaleString() : "never"}</td>
+                    <td className="pr-3">{num(v.raw)}</td>
+                    <td className="pr-3">{num(v.in_window)}</td>
+                    <td className="pr-3">{num(v.kept ?? v.items)}</td>
+                    <td className="pr-3">{v.newest_item ? shortDate(v.newest_item) : ""}</td>
+                    <td>
+                      {v.ok === false ? <span className="text-red-600">{v.error || "error"}</span>
+                        : v.ok === null ? <span className="text-gray-400">{v.error || "off"}</span>
+                        : v.silent ? <span className="text-amber-700">{v.silent_reason}</span> : "ok"}
+                      {(v.dropped_samples || []).length > 0 && (
+                        <div className="text-gray-400 mt-0.5">Dropped as not relevant: {v.dropped_samples.join(" | ")}</div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="text-xs text-gray-400 mt-1">Counts are from the last fetch and reset when the server restarts.</div>
           </div>
         )}
         {err && <div className="mt-2 text-sm text-red-600">{err}</div>}
@@ -101,7 +146,7 @@ export default function IncidentQueue() {
             <div key={c.id} className="border border-[#E5ECE7] rounded-2xl p-4">
               <div className="flex flex-wrap items-baseline gap-2">
                 <span className="text-xs font-semibold border rounded-lg px-2 py-0.5 bg-gray-50 text-gray-600 border-gray-200">
-                  {c.kind === "notice" ? "Notice" : "Headline"}
+                  {c.kind === "notice" ? "Notice" : c.kind === "official" ? "Official" : "Headline"}
                 </span>
                 {c.link ? <a href={c.link} target="_blank" rel="noopener noreferrer" className="font-semibold text-gray-900 hover:underline">{c.title}</a>
                   : <span className="font-semibold text-gray-900">{c.title}</span>}
@@ -133,7 +178,7 @@ export default function IncidentQueue() {
               <div className="flex flex-wrap items-center gap-2 mt-3">
                 {c.review ? (
                   <span className="text-xs text-gray-500">
-                    {c.review.action === "approve" ? "Approved" : "Rejected"} by {c.review.by} {shortDate(c.review.at)}{c.review.note ? `: ${c.review.note}` : ""}
+                    {c.review.action === "expire" ? "Expired automatically" : `${c.review.action === "approve" ? "Approved" : "Rejected"} by ${c.review.by}`} {shortDate(c.review.at)}{c.review.note ? `: ${c.review.note}` : ""}
                   </span>
                 ) : null}
                 <input disabled={locked} value={(edits[c.id] || {}).note || ""} onChange={(x) => setField(c.id, "note", x.target.value)}
