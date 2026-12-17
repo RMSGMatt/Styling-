@@ -49,6 +49,7 @@ export default function OnboardReview() {
   const [files, setFiles] = useState([]);
   const [preview, setPreview] = useState(null);
   const [codes, setCodes] = useState({});
+  const [networkType, setNetworkType] = useState("");
 
   const list = () => call("/api/admin/onboard").then((b) => setSessions(b.sessions || [])).catch((e) => setErr(e.message));
   useEffect(() => { list(); }, []);
@@ -67,6 +68,7 @@ export default function OnboardReview() {
     try {
       const fd = new FormData();
       fd.append("account", account.trim());
+      if (networkType) fd.append("network_type", networkType);
       files.forEach((f) => fd.append("files", f));
       const b = await call("/api/admin/onboard", { method: "POST", body: fd });
       setS(b.session); setCodes(b.session.sites?.codes || {}); setFiles([]); list();
@@ -101,10 +103,15 @@ export default function OnboardReview() {
       <div className="space-y-4">
         <div className="border border-[#E5ECE7] rounded-2xl p-5 bg-white">
           <div className="font-semibold text-gray-900">New onboarding</div>
-          <p className="text-sm text-gray-500 mt-1">Upload a customer's exports as CSV. The agent proposes how each column maps to FOR-C's files; you approve every mapping before anything loads.</p>
+          <p className="text-sm text-gray-500 mt-1">Upload a customer's exports as CSV or Excel (.xlsx). The agent proposes how each column maps to FOR-C's files; you approve every mapping before anything loads.</p>
           <div className="flex flex-wrap items-center gap-3 mt-4">
             <input value={account} onChange={(e) => setAccount(e.target.value)} placeholder="Customer account email" className="text-sm border border-[#E5ECE7] rounded-xl px-3 py-1.5 w-72" />
-            <input type="file" multiple accept=".csv,.txt,.tsv" onChange={(e) => setFiles([...e.target.files])} className="text-sm" />
+            <select value={networkType} onChange={(e) => setNetworkType(e.target.value)} className="text-sm border border-[#E5ECE7] rounded-xl px-3 py-1.5">
+              <option value="">Network type…</option>
+              <option value="manufacturer">Manufacturer</option>
+              <option value="distributor">Distributor</option>
+            </select>
+            <input type="file" multiple accept=".csv,.txt,.tsv,.xlsx,.xlsm" onChange={(e) => setFiles([...e.target.files])} className="text-sm" />
             <button type="button" className={primary} disabled={busy} onClick={start}>{busy ? "Reading files…" : "Start"}</button>
           </div>
           {err && <div className="text-sm text-red-600 mt-3">{err}</div>}
@@ -147,7 +154,27 @@ export default function OnboardReview() {
         <FileCard key={fname} fname={fname} f={f} busy={busy || loaded} update={update} col={col} />
       ))}
 
+      <NetworkCard s={s} busy={busy || loaded} update={update} model={preview?.model} />
+
       <div className="border border-[#E5ECE7] rounded-2xl p-5 bg-white space-y-4">
+        {s.sites?.codes_proposed && (
+          <div>
+            <div className="text-sm font-medium text-gray-800 mb-1">
+              Location IDs from {s.sites.codes_proposed.from} ({s.sites.codes_proposed.column})
+              <span className="ml-2 text-xs text-gray-500">
+                {s.sites.codes_proposed.approved === true ? "Approved" : s.sites.codes_proposed.approved === false ? "Rejected" : "Undecided"}
+              </span>
+            </div>
+            <div className="text-sm text-gray-600">
+              {Object.entries(s.sites.codes_proposed.codes).slice(0, 12).map(([k, v]) => `${k} → ${v}`).join("; ")}
+              {Object.keys(s.sites.codes_proposed.codes).length > 12 ? " …" : ""}
+            </div>
+            <div className="flex gap-2 mt-2">
+              <button type="button" className={primary} disabled={busy || loaded || s.sites.codes_proposed.approved === true} onClick={() => update({ sites: { codes_approved: true } })}>Use these names</button>
+              <button type="button" className={btn} disabled={busy || loaded || s.sites.codes_proposed.approved === false} onClick={() => update({ sites: { codes_approved: false } })}>Reject</button>
+            </div>
+          </div>
+        )}
         <div>
           <div className="font-semibold text-gray-900">Sites</div>
           <p className="text-sm text-gray-500">{s.sites?.count || 0} site and supplier names across the files. Codes need a site name; merges join spellings of one site.</p>
@@ -328,6 +355,11 @@ function Preview({ p }) {
       {Object.entries(r.files || {}).map(([name, f]) => (
         <div key={name}>
           <div className="text-sm text-gray-700"><b>{name}.csv</b>: {f.rows} rows{f.unusable_rows ? `, ${f.unusable_rows} unusable` : ""}</div>
+          {f.pins && (
+            <div className="text-xs text-gray-500 mt-0.5">
+              Map positions: {f.pins.map((pn) => `${pn.site} (${pn.how === "given" ? "from the file" : pn.how === "city" ? pn.label : pn.how === "country" ? "country level" : "none"})`).join("; ")}
+            </div>
+          )}
           <div className="overflow-x-auto mt-1">
             <table className="text-xs">
               <thead><tr>{f.columns.map((c) => <th key={c} className="text-left px-2 py-1 font-mono text-gray-500">{c}</th>)}</tr></thead>
@@ -336,6 +368,75 @@ function Preview({ p }) {
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+const NUM_FIELDS = [
+  ["capacity_headroom", "Vendor capacity headroom (x average daily volume)", 0.1],
+  ["transfer_days", "Sister-DC transfer days", 1],
+  ["transfer_keep_days", "Days of its own orders a DC keeps before sharing", 1],
+  ["broker_days", "Broker lead time (days)", 1],
+  ["broker_share", "Broker supply limit (share of a part's daily demand)", 0.05],
+  ["broker_price_multiple", "Broker price (x normal)", 0.1],
+];
+
+function NetworkCard({ s, busy, update, model }) {
+  const net = s.network;
+  const [st, setSt] = useState(net?.settings || {});
+  useEffect(() => { setSt(net?.settings || {}); }, [s.id, JSON.stringify(net?.settings || {})]);
+  if (!net) return null;   // sessions started before network types existed
+  const dist = net.type === "distributor";
+  const v = (k, d) => (st[k] === undefined || st[k] === null ? d : st[k]);
+  const sm = model && !model.error ? model.summary : null;
+  const fl = model && !model.error ? model.flags : null;
+  return (
+    <div className="border border-[#E5ECE7] rounded-2xl p-5 bg-white space-y-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="font-semibold text-gray-900">Network type</div>
+        <select value={net.type || ""} disabled={busy} onChange={(e) => update({ network: { type: e.target.value } })}
+          className="text-sm border border-[#E5ECE7] rounded-xl px-3 py-1.5">
+          <option value="" disabled>Choose…</option>
+          <option value="manufacturer">Manufacturer (bill of materials and plants)</option>
+          <option value="distributor">Distributor (buys and resells the same parts)</option>
+        </select>
+        {dist && <span className="text-xs text-gray-500">{net.approved ? "Model approved" : "Model not approved yet"}</span>}
+      </div>
+      {dist && (
+        <>
+          <p className="text-sm text-gray-500">
+            The simulation model is built from the account's own files on every run: each vendor supplies its parts at its PO lead time,
+            with capacity above the volume bought or sold. A DC that runs short draws on a sister DC, then on the broker market.
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
+            <label className="flex items-center gap-2"><input type="checkbox" disabled={busy} checked={!!v("transfers", true)}
+              onChange={(e) => setSt((x) => ({ ...x, transfers: e.target.checked }))} />DCs share stock (sister-DC transfers)</label>
+            <label className="flex items-center gap-2"><input type="checkbox" disabled={busy} checked={!!v("broker", true)}
+              onChange={(e) => setSt((x) => ({ ...x, broker: e.target.checked }))} />Broker market as a last resort</label>
+            {NUM_FIELDS.map(([k, label, step]) => (
+              <label key={k} className="flex items-center gap-2">
+                <input type="number" step={step} disabled={busy} value={v(k, "")} onChange={(e) => setSt((x) => ({ ...x, [k]: e.target.value }))}
+                  className="w-24 border border-[#E5ECE7] rounded-xl px-2 py-1" />
+                <span className="text-gray-700">{label}</span>
+              </label>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={btn} disabled={busy} onClick={() => update({ network: { settings: st } })}>Save settings</button>
+            <button type="button" className={primary} disabled={busy || net.approved} onClick={() => update({ network: { settings: st, approved: true } })}>Approve model</button>
+          </div>
+          {model?.error && <div className="text-sm text-red-600">Model preview failed: {model.error}</div>}
+          {sm ? (
+            <div className="text-sm text-gray-700">
+              From the converted files: {sm.dcs} DCs, {sm.vendors} vendors supplying {sm.vendor_parts} vendor parts,
+              {" "}{sm.transfer_lanes} sister-DC transfer lanes, {sm.broker_parts} parts with a broker source
+              {sm.vendor_lanes_added ? `, ${sm.vendor_lanes_added} DC-part lanes added from the part's main vendor` : ""}.
+              {fl?.no_vendor?.length > 0 && <div className="text-amber-700">No vendor in the data (stock and broker only): {fl.no_vendor.slice(0, 8).map((x) => `${x.sku} at ${x.facility}`).join(", ")}</div>}
+              {fl?.weak_lead_time?.length > 0 && <div className="text-amber-700">Lead time from fewer than 3 POs: {fl.weak_lead_time.slice(0, 8).map((x) => `${x.sku} from ${x.vendor}`).join(", ")}</div>}
+            </div>
+          ) : <div className="text-sm text-gray-500">Click Preview to see the model these settings build.</div>}
+        </>
+      )}
     </div>
   );
 }
