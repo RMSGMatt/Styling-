@@ -30,6 +30,14 @@ async function review(id, action, entry, note) {
   return b.candidate;
 }
 
+async function lookupPlace(q) {
+  const r = await fetch(`${getApiBase()}/api/admin/places?q=${encodeURIComponent(q || "")}`, { headers: headers() });
+  if (!r.ok) return { match: null, suggestions: [] };
+  return r.json();
+}
+
+const hasPin = (e) => e.lat !== undefined && e.lat !== null && e.lat !== "" && e.lon !== undefined && e.lon !== null && e.lon !== "";
+
 function shortDate(s) {
   if (!s) return "";
   const d = new Date(s);
@@ -43,6 +51,9 @@ export default function IncidentQueue() {
   const [edits, setEdits] = useState({});
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(null);
+  const [pins, setPins] = useState({});        // candidate id -> {label, how} or {missing: true}
+  const [adjust, setAdjust] = useState({});    // candidate id -> show the latitude and longitude fields
+  const [sugg, setSugg] = useState([]);
 
   const refresh = (f = filter) =>
     load(f).then((b) => { setRows(b.candidates || []); setSources(b.sources || {}); setErr(""); }).catch((e) => setErr(e.message));
@@ -50,6 +61,23 @@ export default function IncidentQueue() {
 
   const entryOf = (c) => ({ ...(c.final || c.proposed || {}), ...(edits[c.id] || {}) });
   const setField = (id, k, v) => setEdits((e) => ({ ...e, [id]: { ...(e[id] || {}), [k]: v } }));
+
+  // Typing a place fills the pin from FOR-C's place, airport and country lists; no coordinates to type.
+  async function placeTyped(c, value) {
+    setField(c.id, "place", value);
+    if ((value || "").trim().length >= 2) lookupPlace(value).then((b) => setSugg(b.suggestions || [])).catch(() => {});
+  }
+  async function placeDone(c) {
+    const e = entryOf(c);
+    const b = await lookupPlace(e.place).catch(() => ({ match: null }));
+    const m = b.match;
+    if (m) {
+      setEdits((x) => ({ ...x, [c.id]: { ...(x[c.id] || {}), lat: m.lat, lon: m.lon, ...(e.country ? {} : { country: m.country }) } }));
+      setPins((x) => ({ ...x, [c.id]: { label: m.label, how: m.how } }));
+    } else {
+      setPins((x) => ({ ...x, [c.id]: { missing: true } }));
+    }
+  }
 
   async function act(c, action) {
     setBusy(c.id);
@@ -150,6 +178,9 @@ export default function IncidentQueue() {
                 </span>
                 {c.link ? <a href={c.link} target="_blank" rel="noopener noreferrer" className="font-semibold text-gray-900 hover:underline">{c.title}</a>
                   : <span className="font-semibold text-gray-900">{c.title}</span>}
+                {!locked && !hasPin(e) && (
+                  <span className="text-xs font-semibold border rounded-lg px-2 py-0.5 bg-amber-50 text-amber-700 border-amber-200">Needs a place</span>
+                )}
                 <span className="ml-auto text-xs text-gray-500">{c.source} · {shortDate(c.pub_date || c.created_at)}</span>
               </div>
               <div className="text-xs text-gray-500 mt-1">
@@ -158,9 +189,29 @@ export default function IncidentQueue() {
               {m.description ? <div className="text-sm text-gray-600 mt-1 line-clamp-2">{m.description}</div> : null}
               <div className="grid grid-cols-2 md:grid-cols-6 gap-2 mt-3">
                 <input disabled={locked} className={inp + " md:col-span-2"} value={e.title || ""} onChange={(x) => setField(c.id, "title", x.target.value)} placeholder="Map title" />
-                <input disabled={locked} className={inp} value={e.place || ""} onChange={(x) => setField(c.id, "place", x.target.value)} placeholder="Place" />
-                <input disabled={locked} className={inp} value={e.lat ?? ""} onChange={(x) => setField(c.id, "lat", x.target.value)} placeholder="Latitude" />
-                <input disabled={locked} className={inp} value={e.lon ?? ""} onChange={(x) => setField(c.id, "lon", x.target.value)} placeholder="Longitude" />
+                <div className="md:col-span-2">
+                  <input disabled={locked} className={inp + " w-full"} value={e.place || ""} list={`places-${c.id}`}
+                    onChange={(x) => placeTyped(c, x.target.value)} onBlur={() => placeDone(c)}
+                    placeholder="Place: port, city, airport code or country" />
+                  <datalist id={`places-${c.id}`}>{sugg.map((g) => <option key={g.label} value={g.label} />)}</datalist>
+                  <div className="text-xs mt-0.5">
+                    {pins[c.id]?.missing ? <span className="text-amber-700">Place not found. Try a port, city, airport code or country.</span>
+                      : pins[c.id] ? <span className="text-gray-500">Pinned: {pins[c.id].label}{pins[c.id].how === "country" ? " (rough position)" : ""}</span>
+                      : hasPin(e) ? <span className="text-gray-500">Pinned</span>
+                      : !locked ? <span className="text-amber-700">Needs a place</span> : null}
+                    {!locked && (
+                      <button type="button" className="ml-2 text-[#1D625B] underline" onClick={() => setAdjust((x) => ({ ...x, [c.id]: !x[c.id] }))}>
+                        {adjust[c.id] ? "Hide pin" : "Adjust pin"}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {adjust[c.id] && (
+                  <>
+                    <input disabled={locked} className={inp} value={e.lat ?? ""} onChange={(x) => setField(c.id, "lat", x.target.value)} placeholder="Latitude" />
+                    <input disabled={locked} className={inp} value={e.lon ?? ""} onChange={(x) => setField(c.id, "lon", x.target.value)} placeholder="Longitude" />
+                  </>
+                )}
                 <select disabled={locked} className={inp} value={e.kind || "other"} onChange={(x) => setField(c.id, "kind", x.target.value)}>
                   {KINDS.map((k) => <option key={k} value={k}>{k.replace("_", " ")}</option>)}
                 </select>
