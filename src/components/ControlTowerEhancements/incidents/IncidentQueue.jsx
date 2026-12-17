@@ -140,7 +140,7 @@ export default function IncidentQueue() {
                     <td>
                       {v.ok === false ? <span className="text-red-600">{v.error || "error"}</span>
                         : v.ok === null ? <span className="text-gray-400">{v.error || "off"}</span>
-                        : v.silent ? <span className="text-amber-700">{v.silent_reason}</span> : "ok"}
+                        : v.silent ? <span className="text-amber-700">{v.silent_reason}</span> : (v.note || "ok")}
                       {(v.dropped_samples || []).length > 0 && (
                         <div className="text-gray-400 mt-0.5">Dropped as not relevant: {v.dropped_samples.join(" | ")}</div>
                       )}
