@@ -128,7 +128,57 @@ export default function KpiScorecard({ scorecard, loading, revenue }) {
           {showAll ? "Show headline measures only" : `Show all measures (${hiddenCount} more)`}
         </button>
       )}
+      {scorecard.distributor && <DistributorFallbacks d={scorecard.distributor} />}
       <p className="mt-3 text-[10px] text-slate-500">Standard definitions applied to the simulated run. Status uses common default targets (for example on-time delivery of 97% or more); your own targets can differ.</p>
+    </div>
+  );
+}
+
+// Distributor runs: what the sister DCs and the broker market covered, by part, so the scorecard totals can be traced.
+function DistributorFallbacks({ d }) {
+  const parts = d.broker_parts || [];
+  return (
+    <div className="mt-4 rounded-lg border border-slate-800 p-3" data-testid="distributor-fallbacks">
+      <p className="text-[11px] uppercase tracking-[0.18em] text-lime-400/80">Distributor fallbacks</p>
+      <p className="text-sm text-slate-300 mt-1">
+        {d.transfer_units > 0
+          ? `Sister DCs moved ${fmtNum(d.transfer_units)} units across ${fmtNum(d.transfer_parts)} part(s) in ${fmtNum(d.transfer_moves)} transfers.`
+          : "No sister-DC transfers were needed."}
+        {" "}
+        {d.broker_units > 0
+          ? `The broker market supplied ${fmtNum(d.broker_units)} units for $${fmtNum(d.broker_spend)} at ${d.price_multiple}x unit cost ($${fmtNum(d.broker_premium)} above normal cost).`
+          : "No broker buys were needed."}
+      </p>
+      {parts.length > 0 && (
+        <div className="overflow-x-auto mt-2">
+          <table className="w-full min-w-[520px] text-left text-sm">
+            <thead>
+              <tr className="text-[11px] uppercase tracking-[0.14em] text-slate-500">
+                <th className="py-1 pr-3 font-medium">Part</th>
+                <th className="py-1 pr-3 font-medium">Broker units</th>
+                <th className="py-1 pr-3 font-medium">Spend</th>
+                <th className="py-1 pr-3 font-medium">First buy</th>
+                <th className="py-1 font-medium">For DC</th>
+              </tr>
+            </thead>
+            <tbody>
+              {parts.slice(0, 12).map((p) => (
+                <tr key={p.sku} className="border-t border-slate-800/70">
+                  <td className="py-1.5 pr-3 text-slate-200">{p.sku}</td>
+                  <td className="py-1.5 pr-3 text-slate-300">{fmtNum(p.units)}</td>
+                  <td className="py-1.5 pr-3 text-slate-300">{p.spend === null || p.spend === undefined ? "not priced" : `$${fmtNum(p.spend)}`}</td>
+                  <td className="py-1.5 pr-3 text-slate-300">{p.first || "–"}</td>
+                  <td className="py-1.5 text-slate-400">{(p.dcs || []).join(", ")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {parts.length > 12 && <p className="text-[11px] text-slate-500 mt-1">and {parts.length - 12} more part(s).</p>}
+        </div>
+      )}
+      {(d.unpriced || []).length > 0 && (
+        <p className="text-[11px] text-amber-300 mt-2">No unit cost for {d.unpriced.join(", ")}: add unit_cost to the inventory file to price these.</p>
+      )}
     </div>
   );
 }
