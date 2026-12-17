@@ -123,7 +123,9 @@ export default function OnboardReview() {
             <button key={x.id} type="button" onClick={() => open(x.id)} className="w-full text-left px-5 py-3 border-b border-[#E5ECE7] last:border-0 hover:bg-[#F9FAF9]">
               <span className="font-medium text-gray-900">{x.account}</span>
               <span className="text-sm text-gray-500"> · {x.files.length} file(s) · {x.created_at?.slice(0, 16).replace("T", " ")} · {x.created_by}</span>
-              <span className={"ml-2 text-xs border rounded-lg px-2 py-0.5 " + (x.status === "loaded" ? CONF.high : CONF.medium)}>{x.status === "loaded" ? "Loaded" : "In review"}</span>
+              <span className={"ml-2 text-xs border rounded-lg px-2 py-0.5 " + (x.status === "loaded" ? CONF.high : x.status === "expired" ? CONF.none : CONF.medium)}>
+                {x.status === "loaded" ? "Loaded" : x.status === "expired" ? "Uploads removed after 14 days" : "In review"}
+              </span>
             </button>
           ))}
         </div>
