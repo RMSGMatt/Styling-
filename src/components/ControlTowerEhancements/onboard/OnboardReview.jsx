@@ -50,6 +50,7 @@ export default function OnboardReview() {
   const [preview, setPreview] = useState(null);
   const [codes, setCodes] = useState({});
   const [networkType, setNetworkType] = useState("");
+  const [mode, setMode] = useState("replace");
 
   const list = () => call("/api/admin/onboard").then((b) => setSessions(b.sessions || [])).catch((e) => setErr(e.message));
   useEffect(() => { list(); }, []);
@@ -69,6 +70,7 @@ export default function OnboardReview() {
       const fd = new FormData();
       fd.append("account", account.trim());
       if (networkType) fd.append("network_type", networkType);
+      fd.append("mode", mode);
       files.forEach((f) => fd.append("files", f));
       const b = await call("/api/admin/onboard", { method: "POST", body: fd });
       setS(b.session); setCodes(b.session.sites?.codes || {}); setFiles([]); list();
@@ -89,7 +91,10 @@ export default function OnboardReview() {
     try { setPreview(await call(`/api/admin/onboard/${s.id}/preview`, { method: "POST" })); } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
   const load = async () => {
-    if (!window.confirm(`Load the converted files into ${s.account}? This replaces that account's current network data.`)) return;
+    const msg = s.mode === "update"
+      ? `Update ${s.account}'s network with these files? Only the files in this session are replaced; the account's other files and its network settings are kept.`
+      : `Load the converted files into ${s.account}? This replaces that account's current network data.`;
+    if (!window.confirm(msg)) return;
     setBusy(true); setErr("");
     try {
       const b = await call(`/api/admin/onboard/${s.id}/load`, { method: "POST" });
@@ -110,6 +115,11 @@ export default function OnboardReview() {
               <option value="">Network type…</option>
               <option value="manufacturer">Manufacturer</option>
               <option value="distributor">Distributor</option>
+            </select>
+            <select value={mode} onChange={(e) => setMode(e.target.value)} className="text-sm border border-[#E5ECE7] rounded-xl px-3 py-1.5"
+              title="Update replaces only the files you upload and keeps the account's other files and network settings.">
+              <option value="replace">New network (replace all files)</option>
+              <option value="update">Update (replace only these files)</option>
             </select>
             <input type="file" multiple accept=".csv,.txt,.tsv,.xlsx,.xlsm" onChange={(e) => setFiles([...e.target.files])} className="text-sm" />
             <button type="button" className={primary} disabled={busy} onClick={start}>{busy ? "Reading files…" : "Start"}</button>
@@ -142,6 +152,7 @@ export default function OnboardReview() {
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className={btn} onClick={() => { setS(null); setPreview(null); list(); }}>All sessions</button>
         <div className="font-semibold text-gray-900">{s.account}</div>
+        {s.mode === "update" && <span className={"text-xs border rounded-lg px-2 py-0.5 " + CONF.manual}>Update: replaces only these files</span>}
         <span className={"text-xs border rounded-lg px-2 py-0.5 " + (loaded ? CONF.high : CONF.medium)}>
           {loaded ? `Loaded ${s.loaded_at?.slice(0, 16).replace("T", " ")} by ${s.loaded_by}` : `${blocking.length} decision(s) left`}
         </span>
@@ -233,6 +244,9 @@ export default function OnboardReview() {
 }
 
 function FileCard({ fname, f, busy, update, col }) {
+  if (f.error && f.simulator_file) {
+    return <div className="border border-amber-200 bg-amber-50 rounded-2xl p-4 text-sm text-amber-800"><b>{fname}</b>: {f.error}</div>;
+  }
   if (f.error) {
     return <div className="border border-red-200 bg-red-50 rounded-2xl p-4 text-sm text-red-700"><b>{fname}</b>: {f.error}</div>;
   }
@@ -301,8 +315,22 @@ function FileCard({ fname, f, busy, update, col }) {
                       {t.note && <div className="text-xs text-amber-700 mt-1">{t.note}</div>}
                     </td>
                     <td className="px-4 py-2">
-                      <span className={"text-xs border rounded-lg px-2 py-0.5 " + (CONF[c.confidence] || CONF.none)}>{c.confidence}</span>
-                      <div className="text-xs text-gray-500 mt-1">{c.reason}</div>
+                      {(() => {
+                        // Lat and Lon with no column of their own are filled from the address when City or Country is mapped.
+                        const fromAddr = !c.source && ["Lat", "Lon"].includes(c.target) && mp.target === "locations"
+                          && (mp.columns || []).some((x) => ["City", "Country"].includes(x.target) && x.source);
+                        return fromAddr ? (
+                          <>
+                            <span className={"text-xs border rounded-lg px-2 py-0.5 " + CONF.manual}>from city</span>
+                            <div className="text-xs text-gray-500 mt-1">Filled in from City, State and Country when the files are converted.</div>
+                          </>
+                        ) : (
+                          <>
+                            <span className={"text-xs border rounded-lg px-2 py-0.5 " + (CONF[c.confidence] || CONF.none)}>{c.confidence}</span>
+                            <div className="text-xs text-gray-500 mt-1">{c.reason}</div>
+                          </>
+                        );
+                      })()}
                     </td>
                     <td className="px-4 py-2">
                       {c.source ? (
@@ -354,6 +382,9 @@ function Preview({ p }) {
       <div className="font-semibold text-gray-900">Converted files</div>
       {(r.blocking || []).map((b) => <div key={b} className="text-sm text-red-600">{b}</div>)}
       {(r.warnings || []).map((w) => <div key={w} className="text-sm text-amber-700">{w}</div>)}
+      {Array.isArray(r.kept) && r.kept.length > 0 && (
+        <div className="text-sm text-gray-600">Kept from the account's current network: {r.kept.map((k) => `${k}.csv`).join(", ")}.</div>
+      )}
       {Object.entries(r.files || {}).map(([name, f]) => (
         <div key={name}>
           <div className="text-sm text-gray-700"><b>{name}.csv</b>: {f.rows} rows{f.unusable_rows ? `, ${f.unusable_rows} unusable` : ""}</div>

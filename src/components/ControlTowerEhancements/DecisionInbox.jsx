@@ -14,7 +14,8 @@ const DIM = "#64748B";
 const TEXT = "#E2E8F0";
 const ELECTRONICS = new Set(["semiconductors_mlcc"]);
 const token = () => localStorage.getItem("token") || localStorage.getItem("access_token") || "";
-const needsDecision = (b) => b.status === "done" && !b.decision && (b.outcome === "action" || b.outcome === "no_payback");
+// other_network: the brief is about parts the loaded network does not have (built on an earlier network).
+const needsDecision = (b) => b.status === "done" && !b.decision && !b.other_network && (b.outcome === "action" || b.outcome === "no_payback");
 
 function Tag({ label, color }) {
   return (

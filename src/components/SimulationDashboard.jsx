@@ -1590,6 +1590,8 @@ export default function SimulationDashboard({
   // Runs built from a loaded network start from today's stock and open POs (no warm-up). startInfo is the server's
   // summary of that starting state; null for samples and uploaded files.
   const [startInfo, setStartInfo] = useState(null);
+  // The loaded network's own notes from the server (distributor model, data gaps), shown by the Run button.
+  const [networkNotes, setNetworkNotes] = useState(null);
   const [startStateOn, setStartStateOn] = useState(true);
   const [healthIssues, setHealthIssues] = useState([]);
   const [runKpis, setRunKpis] = useState(null);
@@ -2888,6 +2890,7 @@ export default function SimulationDashboard({
     setSampleError("");
     handleFileChange("extraReceipts", null);
     setStartInfo(null);
+    setNetworkNotes(null);
     try {
       if (!opts.keepScenario) clearActiveScenario();
       const names = { demand: "demand", disruptions: "disruptions", locations: "locations", processes: "processes", bom: "bom", locationMaterials: "location_materials", lanes: "lanes" };
@@ -2958,6 +2961,7 @@ export default function SimulationDashboard({
       handleFileChange("unitPrices", typeof body.files?.unit_prices === "string" ? new File([body.files.unit_prices], "unit_prices.csv", { type: "text/csv" }) : null);
       handleFileChange("extraReceipts", typeof body.files?.extra_receipts === "string" ? new File([body.files.extra_receipts], "extra_receipts.csv", { type: "text/csv" }) : null);
       setStartInfo({ on: !!useState_, ...(body.summary?.start_state || {}) });
+      setNetworkNotes({ distributor: body.summary?.distributor || null, warnings: Array.isArray(body.warnings) ? body.warnings : [] });
       autoLoadedRef.current = true;
       const label = opts.label || "Your network: baseline";
       setRunName(label);
@@ -3038,7 +3042,12 @@ export default function SimulationDashboard({
     const lag = d0 && d1 ? Math.round((new Date(`${d1}T00:00:00`) - new Date(`${d0}T00:00:00`)) / 86400000) : null;
     const fmt = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
     const hidden = lag !== null && lag > 7;
-    const headline = isHealthy
+    // A run with no disruption that still buys from the broker is not simply healthy: say what holding service costs.
+    const dist = scorecard?.distributor;
+    const brokerOnly = !d0 && dist?.broker_units > 0;
+    const headline = isHealthy && brokerOnly
+      ? "Service holds, but only with broker buys."
+      : isHealthy
       ? "Service holds through this scenario."
       : vsCopy && !d1
         ? "This scenario adds no customer shortage to what your network already has."
@@ -3051,9 +3060,11 @@ export default function SimulationDashboard({
       ? `${Math.round(verdictPct)}% of demand ships on time.`
       : `${hidden ? `That is ${lag} days of looking fine while exposure builds. ` : ""}Over the scenario, ${Math.round(verdictPct)}% of demand ships on time (on the day it is due).`;
     const revText = !isHealthy && execRevenueExposure > 0 ? ` About ${execRevenueExposure >= 1e6 ? `$${(execRevenueExposure / 1e6).toFixed(1)}M` : execRevenueExposure >= 1e3 ? `$${Math.round(execRevenueExposure / 1e3)}k` : `$${Math.round(execRevenueExposure)}`} of revenue is at risk.` : "";
+    const fmtNumber = (v) => Number(v || 0).toLocaleString("en-US");
     const money = (v) => (Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : Math.abs(v) >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
     const baseText = baseShort ? ` Without the disruption your network already runs short on ${fmt(baseShort.date)} (${baseShort.sku} at ${baseShort.facility}); that is not counted against this scenario.` : "";
-    const brokerText = brokerAdded > 0 ? ` The disruption adds ${money(brokerAdded)} in broker buys.` : "";
+    const brokerText = brokerAdded > 0 ? ` The disruption adds ${money(brokerAdded)} in broker buys.`
+      : brokerOnly ? ` To get there the broker market supplies ${fmtNumber(dist.broker_units)} units for ${money(dist.broker_spend)} (${money(dist.broker_premium)} above normal cost), on ${dist.broker_parts?.length || 0} part(s).` : "";
     const subFull = sub + revText + brokerText + baseText;
     const clock = computeClock(clockLevers, scorecard?.first_shortage_date, scorecard?.disruption_start);
     const exportName = (runName || "scenario").replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "") || "scenario";
@@ -3072,7 +3083,9 @@ export default function SimulationDashboard({
           <p className="text-sm text-slate-300 mt-2 max-w-3xl leading-6">{subFull}</p>
         </div>
         {scorecard?.ok && (
-          <DecisionClock firstShortageDate={scorecard?.first_shortage_date} disruptionStart={scorecard?.disruption_start} sku={scorecard?.first_shortage_sku} facility={scorecard?.first_shortage_facility} levers={clockLevers} setLevers={setClockLevers} />
+          <DecisionClock firstShortageDate={scorecard?.first_shortage_date} disruptionStart={scorecard?.disruption_start} sku={scorecard?.first_shortage_sku} facility={scorecard?.first_shortage_facility} levers={clockLevers} setLevers={setClockLevers}
+            vsCopy={!!scorecard?.compared_to_copy}
+            broker={(() => { const p = (scorecard?.distributor?.broker_parts || []).find((x) => String(x.sku).toUpperCase() === String(scorecard?.first_shortage_sku || "").toUpperCase()); return p && p.first ? { first: p.first, units: p.units } : null; })()} />
         )}
         <KpiScorecard scorecard={scorecard} loading={!scorecard && hasNarrativeRun} revenue={execRevenueExposure} />
         <div className="flex flex-wrap gap-3 text-xs">
@@ -3272,6 +3285,7 @@ export default function SimulationDashboard({
               )}
               {startInfo && <StartStateNote info={startInfo} busy={sampleLoading || isRunning}
                 onToggle={(on) => { setStartStateOn(on); loadNetwork({ keepScenario: true, noRun: true, startState: on, label: runName || undefined }); }} />}
+              {startInfo && networkNotes && <NetworkNotes notes={networkNotes} />}
             </div>
           )}
         </section>
@@ -3286,6 +3300,31 @@ export default function SimulationDashboard({
   );
 }
 
+
+// How the simulator reads the loaded network: the distributor model in one line, then the data notes, folded.
+function NetworkNotes({ notes }) {
+  const d = notes.distributor;
+  const st = d?.settings || {};
+  const w = notes.warnings || [];
+  if (!d && !w.length) return null;
+  return (
+    <div className="mt-2 text-[11px] text-slate-400 space-y-1" data-testid="network-notes">
+      {d && (
+        <p className="text-slate-300">
+          Distributor network: {d.dcs} DC{d.dcs === 1 ? "" : "s"} buying from {d.vendors} vendor{d.vendors === 1 ? "" : "s"}.
+          {st.transfers !== false ? ` A DC that runs short draws on a sister DC (${st.transfer_days ?? 3} days, keeping ${st.transfer_keep_days ?? 14} days for its own customers).` : " Sister-DC transfers are off."}
+          {st.broker !== false ? ` Broker market as the last resort (${st.broker_days ?? 14} days, ${st.broker_price_multiple ?? 2}x unit cost).` : " Broker market off."}
+        </p>
+      )}
+      {w.length > 0 && (
+        <details>
+          <summary className="cursor-pointer">Data notes ({w.length})</summary>
+          <ul className="mt-1 ml-4 list-disc space-y-0.5">{w.map((x, i) => <li key={i}>{x}</li>)}</ul>
+        </details>
+      )}
+    </div>
+  );
+}
 
 // What the run starts from: today's stock plus open POs, or the assumed steady-state pipeline.
 function StartStateNote({ info, busy, onToggle }) {

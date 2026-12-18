@@ -45,12 +45,16 @@ export function computeClock(levers, firstShortageDate, disruptionStart) {
   });
 }
 
-export default function DecisionClock({ firstShortageDate, disruptionStart, sku, facility, levers, setLevers }) {
+// broker: a distributor run that already buys this part from the broker ({ first, units }), so the broker row is not a
+// deadline the planner still has to meet. vsCopy: compared with the network without the scenario.
+export default function DecisionClock({ firstShortageDate, disruptionStart, sku, facility, levers, setLevers, broker, vsCopy }) {
   if (!firstShortageDate) {
     return (
       <div className="rounded-xl border border-slate-800 bg-slate-950/45 p-4" data-testid="decision-clock">
         <p className="text-[11px] uppercase tracking-[0.18em] text-slate-400">Decision clock</p>
-        <p className="text-sm text-emerald-300 mt-2">No customer shortage in this scenario, so there is no decision deadline.</p>
+        <p className="text-sm text-emerald-300 mt-2">{vsCopy
+          ? "This scenario adds no customer shortage to what your network already has, so there is no decision deadline for it."
+          : "No customer shortage in this scenario, so there is no decision deadline."}</p>
       </div>
     );
   }
@@ -64,6 +68,11 @@ export default function DecisionClock({ firstShortageDate, disruptionStart, sku,
         Customers first run short on <span className="font-semibold text-slate-50">{fmtLong(firstShortageDate)}</span>
         {sku ? <> ({String(sku).replace(/_/g, " ")}{facility ? ` at ${String(facility).replace(/_/g, " ")}` : ""})</> : null}. A fix has to arrive before then, so the order has to be placed earlier by however long that fix takes.
       </p>
+      {broker && (
+        <p className="text-xs text-amber-200/90 mt-2 leading-5">
+          The simulation already buys {String(sku).replace(/_/g, " ")} from the broker market from {fmtLong(broker.first)} ({Number(broker.units).toLocaleString("en-US")} units) and customers still run short. The broker row below is for buying more, or sooner, than that.
+        </p>
+      )}
       <div className="mt-3 overflow-x-auto">
         <table className="w-full min-w-[480px] text-left text-sm">
           <thead>

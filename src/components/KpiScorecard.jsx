@@ -32,7 +32,8 @@ const REVENUE_ROW = (revenue) => ({
   status: "info", headline: true, hint: "Estimate based on unit values where provided; treat as indicative.",
 });
 
-function Row({ r }) {
+// A run with no disruption (a baseline) has no before and during: one value per measure, for the whole run.
+function Row({ r, single }) {
   const st = STATUS[r.status] || STATUS.na;
   return (
     <tr className="border-t border-slate-800 align-top">
@@ -47,9 +48,15 @@ function Row({ r }) {
           </span>
         )}
       </td>
-      <td className="py-2 pr-3 text-slate-300 whitespace-nowrap">{fmtValue(r.before, r.unit, r)}</td>
-      <td className="py-2 pr-3 font-semibold text-slate-50 whitespace-nowrap">{r.display_text ? r.display_text : fmtValue(r.during, r.unit, r)}</td>
-      <td className="py-2 pr-3 text-slate-300 whitespace-nowrap">{fmtValue(r.overall, r.unit, r)}</td>
+      {single ? (
+        <td className="py-2 pr-3 font-semibold text-slate-50 whitespace-nowrap">{r.display_text ? r.display_text : fmtValue(r.overall ?? r.during, r.unit, r)}</td>
+      ) : (
+        <>
+          <td className="py-2 pr-3 text-slate-300 whitespace-nowrap">{fmtValue(r.before, r.unit, r)}</td>
+          <td className="py-2 pr-3 font-semibold text-slate-50 whitespace-nowrap">{r.display_text ? r.display_text : fmtValue(r.during, r.unit, r)}</td>
+          <td className="py-2 pr-3 text-slate-300 whitespace-nowrap">{fmtValue(r.overall, r.unit, r)}</td>
+        </>
+      )}
       <td className="py-2 pr-3 text-slate-300 whitespace-nowrap">
         {r.worst !== null && r.worst !== undefined ? <>{fmtValue(r.worst, r.unit, r)}{r.worst_label ? <span className="text-[11px] text-slate-500"> {r.worst_label}</span> : null}</> : "–"}
       </td>
@@ -86,13 +93,18 @@ export default function KpiScorecard({ scorecard, loading, revenue }) {
     ...allRowsFlat.filter((r) => r.headline),
   ];
   const hiddenCount = allRowsFlat.filter((r) => !r.headline).length;
+  const single = !scorecard.disruption_start;
   const Head = (
     <thead>
       <tr className="text-[11px] uppercase tracking-[0.12em] text-slate-500">
         <th className="py-2 pr-3 font-medium">Measure</th>
-        <th className="py-2 pr-3 font-medium">Before</th>
-        <th className="py-2 pr-3 font-medium">During</th>
-        <th className="py-2 pr-3 font-medium">Whole run</th>
+        {single ? <th className="py-2 pr-3 font-medium">Whole run</th> : (
+          <>
+            <th className="py-2 pr-3 font-medium">Before</th>
+            <th className="py-2 pr-3 font-medium">During</th>
+            <th className="py-2 pr-3 font-medium">Whole run</th>
+          </>
+        )}
         <th className="py-2 pr-3 font-medium">Worst point</th>
         <th className="py-2 font-medium">Status</th>
       </tr>
@@ -110,14 +122,14 @@ export default function KpiScorecard({ scorecard, loading, revenue }) {
         <table className="w-full min-w-[640px] text-left text-sm">
           {Head}
           {!showAll ? (
-            <tbody>{headline.map((r) => <Row key={r.key} r={r} />)}</tbody>
+            <tbody>{headline.map((r) => <Row key={r.key} r={r} single={single} />)}</tbody>
           ) : (
             <>
-              {revenue > 0 && <tbody><Row r={REVENUE_ROW(revenue)} /></tbody>}
+              {revenue > 0 && <tbody><Row r={REVENUE_ROW(revenue)} single={single} /></tbody>}
               {scorecard.groups.map((g) => (
                 <tbody key={g.name}>
                   <tr><td colSpan={6} className="pt-4 pb-1 text-[11px] uppercase tracking-[0.18em] text-lime-400/80">{g.name}</td></tr>
-                  {g.rows.map((r) => <Row key={r.key} r={r} />)}
+                  {g.rows.map((r) => <Row key={r.key} r={r} single={single} />)}
                 </tbody>
               ))}
             </>

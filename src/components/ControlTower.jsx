@@ -1988,7 +1988,7 @@ export default function ControlTower({
                             return (
                               <details className="mt-1 text-xs" style={{ color: "#FCD34D" }}>
                                 <summary className="cursor-pointer">
-                                  Data check: daily usage in your inventory file differs from your orders and bill of materials for {c.length} part{c.length === 1 ? "" : "s"} (largest: {nm(top.sku)} at {nm(top.facility)}, file {Math.round(top.usage_file).toLocaleString("en-US")} a day, orders {Math.round(top.usage_orders).toLocaleString("en-US")}). Cover uses the order-based figure.
+                                  Data check: daily usage in your inventory file differs from your orders{snapshot.network_type === "distributor" ? "" : " and bill of materials"} for {c.length} part{c.length === 1 ? "" : "s"} (largest: {nm(top.sku)} at {nm(top.facility)}, file {Math.round(top.usage_file).toLocaleString("en-US")} a day, orders {Math.round(top.usage_orders).toLocaleString("en-US")}). Cover uses the order-based figure.
                                 </summary>
                                 <ul className="mt-1 ml-4 list-disc" style={{ color: "#CBD5E1" }}>
                                   {c.slice(0, 12).map((x) => (

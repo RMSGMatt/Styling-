@@ -80,7 +80,10 @@ export default function NetworkFlow({ snapshot, sites, apiBase }) {
       // Customers have no health of their own here: take the worst lane into them.
       if (b.col === "cust") { b.status = worse(b.status, l.status); if (l.status !== "good") b.reason = l.detail; }
     });
-    const cols = COLS.filter((c) => Object.values(nodes).some((n) => n.col === c.key));
+    // A distributor's own sites are DCs and its suppliers are vendors.
+    const dist = snapshot?.network_type === "distributor";
+    const cols = COLS.filter((c) => Object.values(nodes).some((n) => n.col === c.key))
+      .map((c) => (dist && c.key === "plant" ? { ...c, title: "Your DCs" } : dist && c.key === "sup" ? { ...c, title: "Vendors" } : c));
     const rank = (n) => -(WORST[n.status] || 0);
     const byCol = Object.fromEntries(cols.map((c) => [c.key, Object.values(nodes).filter((n) => n.col === c.key).sort((x, y) => rank(x) - rank(y) || x.name.localeCompare(y.name))]));
     const W = 1100, NW = 200, NH = 50, GAP = 18, TOP = 34;

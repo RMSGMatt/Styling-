@@ -29,11 +29,12 @@ function badge(b) {
   if (b.decision?.decision === "dismissed") return ["Dismissed", "#0B0F13", "#94A3B8"];
   if (b.outcome === "absorbed") return ["No action needed", "#86EFAC", "transparent"];
   if (b.outcome === "no_exposure") return ["Not exposed", DIM, "transparent"];
+  if (b.other_network) return ["Earlier network", DIM, "transparent"];
   return ["Needs decision", "#0B0F13", "#F4A742"];
 }
 
 // Briefs that ask for a decision: a response pays back, or none does and someone should say so.
-const needsDecision = (b) => b.status === "done" && !b.decision && (b.outcome === "action" || b.outcome === "no_payback");
+const needsDecision = (b) => b.status === "done" && !b.decision && !b.other_network && (b.outcome === "action" || b.outcome === "no_payback");
 
 export default function BriefsCard({ onOpenRun }) {
   const { briefs, usage, loaded } = useBriefs();
