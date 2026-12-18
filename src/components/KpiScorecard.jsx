@@ -13,6 +13,7 @@ function fmtValue(v, unit, row) {
     case "hours": return `${fmtNum(v)} hrs`;
     case "$": return `$${fmtNum(v)}`;
     case "x": return `${Number(v).toFixed(1)}x`;
+    case "pts": return `${Number(v) > 0 ? "+" : ""}${Number(v).toFixed(1)} pts`;
     case "count": return row?.of ? `${fmtNum(v)} of ${fmtNum(row.of)}` : fmtNum(v);
     default: return fmtNum(v);
   }
@@ -148,6 +149,9 @@ function DistributorFallbacks({ d }) {
         {d.broker_units > 0
           ? `The broker market supplied ${fmtNum(d.broker_units)} units for $${fmtNum(d.broker_spend)} at ${d.price_multiple}x unit cost ($${fmtNum(d.broker_premium)} above normal cost).`
           : "No broker buys were needed."}
+        {d.vs_copy && (d.broker_units > 0 || d.vs_copy.broker_units > 0)
+          ? ` Without the disruption the broker would have supplied ${fmtNum(d.vs_copy.broker_units)} units for $${fmtNum(d.vs_copy.broker_spend)}, so the disruption adds $${fmtNum(d.vs_copy.added_spend)}.`
+          : ""}
       </p>
       {parts.length > 0 && (
         <div className="overflow-x-auto mt-2">

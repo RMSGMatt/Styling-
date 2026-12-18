@@ -2142,6 +2142,11 @@ export default function SimulationDashboard({
         overwriteCsvIfValid("disruptions", transformedDisruptions, files.disruptions?.name || "disruptions.csv");
         overwriteCsvIfValid("location_materials", transformedLocMaterials, files.locationMaterials?.name || "location_materials.csv");
         if (transformedLanes) overwriteCsvIfValid("lanes", transformedLanes, files.lanes?.name || "lanes.csv");
+        // The network's own files, where the scenario changed them: the server runs the network without the scenario
+        // and counts only the shortages the scenario adds.
+        if (isValidCsvText(transformedDemand) && transformedDemand !== originalDemandText) setFormFile(formData, "base_demand", files.demand, "base_demand.csv");
+        if (isValidCsvText(transformedLocMaterials) && transformedLocMaterials !== originalLocMaterialsText) setFormFile(formData, "base_location_materials", files.locationMaterials, "base_location_materials.csv");
+        if (transformedLanes && files.lanes) setFormFile(formData, "base_lanes", files.lanes, "base_lanes.csv");
         const effLabel = runLabel || (() => { try { const n = localStorage.getItem("currentScenarioName"); return n ? `${n} (${new Date().toISOString().slice(0, 10)})` : ""; } catch (e) { return ""; } })();
         if (effLabel) formData.append("run_name", effLabel);
         await handleSubmit(formData);
@@ -3021,7 +3026,12 @@ export default function SimulationDashboard({
   const renderVerdict = () => {
     // Same dates as the decision clock and the Dashboard card, so all three agree.
     const d0 = scorecard?.disruption_start ?? runKpis?.disruptionStartDate ?? kpis?.disruptionStartDate;
-    const d1 = scorecard?.first_shortage_date ?? runKpis?.firstServiceImpactDate ?? kpis?.firstServiceImpactDate;
+    // compared_to_copy: the server ran this network without the scenario, so first_shortage_date is the first shortage the
+    // scenario adds (null when it adds none) and baseline_shortage is what the network already has.
+    const vsCopy = !!scorecard?.compared_to_copy;
+    const d1 = vsCopy ? scorecard?.first_shortage_date : (scorecard?.first_shortage_date ?? runKpis?.firstServiceImpactDate ?? kpis?.firstServiceImpactDate);
+    const baseShort = vsCopy ? scorecard?.baseline_shortage : null;
+    const brokerAdded = vsCopy ? scorecard?.distributor?.vs_copy?.added_spend : null;
     const fcLoaded = runKpis != null || (kpis?.disruptionStartDate != null && kpis?.falseConfidenceDays !== undefined);
     const fcDays = Number(runKpis?.falseConfidenceDays ?? execFalseConfidenceDays ?? 0);
     const worstPct = Number(runKpis?.worstWeeklyServicePct ?? execWorstWeeklyPct ?? 0);
@@ -3030,6 +3040,8 @@ export default function SimulationDashboard({
     const hidden = lag !== null && lag > 7;
     const headline = isHealthy
       ? "Service holds through this scenario."
+      : vsCopy && !d1
+        ? "This scenario adds no customer shortage to what your network already has."
       : !d0 && d1
         ? `Your network runs short on ${fmt(d1)} without any disruption.`
       : hidden
@@ -3039,7 +3051,10 @@ export default function SimulationDashboard({
       ? `${Math.round(verdictPct)}% of demand ships on time.`
       : `${hidden ? `That is ${lag} days of looking fine while exposure builds. ` : ""}Over the scenario, ${Math.round(verdictPct)}% of demand ships on time (on the day it is due).`;
     const revText = !isHealthy && execRevenueExposure > 0 ? ` About ${execRevenueExposure >= 1e6 ? `$${(execRevenueExposure / 1e6).toFixed(1)}M` : execRevenueExposure >= 1e3 ? `$${Math.round(execRevenueExposure / 1e3)}k` : `$${Math.round(execRevenueExposure)}`} of revenue is at risk.` : "";
-    const subFull = sub + revText;
+    const money = (v) => (Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : Math.abs(v) >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
+    const baseText = baseShort ? ` Without the disruption your network already runs short on ${fmt(baseShort.date)} (${baseShort.sku} at ${baseShort.facility}); that is not counted against this scenario.` : "";
+    const brokerText = brokerAdded > 0 ? ` The disruption adds ${money(brokerAdded)} in broker buys.` : "";
+    const subFull = sub + revText + brokerText + baseText;
     const clock = computeClock(clockLevers, scorecard?.first_shortage_date, scorecard?.disruption_start);
     const exportName = (runName || "scenario").replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "") || "scenario";
     const onCsv = () => downloadText(`forc_${exportName}_summary.csv`, buildCsv({ runName, headline, sub: subFull, scorecard, clock, revenue: execRevenueExposure }));
