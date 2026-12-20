@@ -1959,15 +1959,20 @@ export default function SimulationDashboard({
   }, [isRunning]);
   // The scenario the next run will apply. handleRunSimulationWithScenario falls back to the copy kept in storage, so read
   // that too: a scenario must never be applied without showing here (Dec 19, 2026 UI pass, item 51).
+  // The run also merges the scenario stored under forc_active_scenario when the one in hand has no disruption rows, so
+  // that copy counts too.
+  const [scenarioStoreTick, setScenarioStoreTick] = useState(0);
   const nextRunScenario = useMemo(() => {
-    if (scenarioData && typeof scenarioData === "object" && Object.keys(scenarioData).length > 0) return scenarioData;
-    try {
-      const raw = localStorage.getItem("currentScenarioJSON");
-      const parsed = raw ? JSON.parse(raw) : null;
-      if (parsed && typeof parsed === "object" && Object.keys(parsed).length > 0) return parsed;
-    } catch { /* storage unavailable or not JSON */ }
-    return null;
-  }, [scenarioData, simulationStatus]);
+    const read = (k) => {
+      try { const raw = localStorage.getItem(k); const v = raw ? JSON.parse(raw) : null; return v && typeof v === "object" && Object.keys(v).length > 0 ? v : null; }
+      catch { return null; }
+    };
+    const base = scenarioData && typeof scenarioData === "object" && Object.keys(scenarioData).length > 0 ? scenarioData : read("currentScenarioJSON");
+    const stored = read("forc_active_scenario");
+    if (base && (base.disruptionScenarios?.length || !stored)) return base;
+    if (stored && stored.disruptionScenarios?.length) return base ? { ...stored, ...base, name: base.name || stored.name } : stored;
+    return base;
+  }, [scenarioData, simulationStatus, scenarioStoreTick]);
   const nextRunScenarioName = nextRunScenario ? (nextRunScenario.name || "Custom scenario") : "";
   const statusLabel = simulationStatus === "running" ? "Running..." : simulationStatus === "error" ? "Error, retry" : nextRunScenario ? "Run with this scenario" : "Simulate my network";
   // A name we filled in that does not fit the run: a baseline name on a scenario run, or the reverse, is replaced.
@@ -3134,7 +3139,7 @@ export default function SimulationDashboard({
             const t = shown.timestamp || shown.created_at || "";
             const d = t ? (/(Z|[+-]\d{2}:?\d{2})$/.test(String(t)) ? new Date(t) : new Date(String(t).replace(" ", "T") + "Z")) : null;
             const when = d && !Number.isNaN(d.getTime()) ? d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
-            const nm = shown.run_name || shown.scenario_name || "";
+            const nm = shown.name || shown.run_name || shown.scenario_name || "";
             return (nm || when) ? <p className="text-xs text-slate-500 -mt-1 mb-2" data-testid="verdict-run">Showing run: {nm || "Unnamed run"}{when ? `, ${when}` : ""}</p> : null;
           })()}
           <h3 className="text-2xl font-semibold tracking-tight text-slate-50">{headline}</h3>
@@ -3331,7 +3336,7 @@ export default function SimulationDashboard({
                 {nextRunScenario ? (
                   <>
                     <span className="text-amber-200 min-w-0" style={{ overflowWrap: "anywhere" }}>Scenario on: <b>{nextRunScenarioName}</b>. The next run applies it.</span>
-                    <button type="button" onClick={() => { clearActiveScenario(); if (runName === autoRunNameRef.current || !runName) { const b = baselineLabel_(); setRunName(b); autoRunNameRef.current = b; } }}
+                    <button type="button" onClick={() => { clearActiveScenario(); setScenarioStoreTick((n) => n + 1); if (runName === autoRunNameRef.current || !runName) { const b = baselineLabel_(); setRunName(b); autoRunNameRef.current = b; } }}
                       className="shrink-0 px-2 py-1 rounded-md border text-[11px] font-semibold text-slate-200 hover:text-white" style={{ borderColor: "#475569" }}>Clear</button>
                   </>
                 ) : (
