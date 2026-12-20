@@ -68,7 +68,7 @@ export function useDecisionItems(apiBase, commodities = [], recommended = null, 
 }
 
 /** The first thing on the dashboard: how urgent things are right now, one chip per item. */
-export function AlertBand({ items, recommended, onOpenChain, onOpenCommodity, onReview, onOpenSafetyStock }) {
+export function AlertBand({ items, recommended, onOpenChain, onOpenCommodity, onReview, onOpenSafetyStock, onOpenKpi }) {
   const { waiting, hotChains, hotCommodities, total, ready, act, buffers } = items;
   if (!ready) return null;
   const color = !total ? "#2EC4A6" : act ? "#F87171" : "#F4A742";
@@ -93,7 +93,7 @@ export function AlertBand({ items, recommended, onOpenChain, onOpenCommodity, on
         })}
         {hotCommodities.map((c) => <Chip key={c.key} label={c.label} tag={`${c.level || "High"} ${c.score}`} tagColor={c.color || "#F4A742"} onClick={() => onOpenCommodity(c.key)} />)}
         {waiting.length > 0 && <Chip label={`${waiting.length} brief${waiting.length === 1 ? "" : "s"}`} tag="Decide" tagColor="#F4A742" onClick={onReview} />}
-        {recommended && <Chip label={recommended.short} tag="KPI" tagColor={recommended.status === "bad" ? "#F87171" : "#F4A742"} onClick={onReview} />}
+        {recommended && <Chip label={recommended.short} tag="KPI" tagColor={recommended.status === "bad" ? "#F87171" : "#F4A742"} onClick={onOpenKpi || onReview} />}
         {buffers?.targets > 0 && (
           <Chip label={`Buffers on ${buffers.targets} part${buffers.targets === 1 ? "" : "s"}`}
                 tag={buffers.protects ? `$${buffers.protects >= 1e6 ? `${(buffers.protects / 1e6).toFixed(1)}M` : `${Math.round(buffers.protects / 1e3)}k`} protected` : "In place"}

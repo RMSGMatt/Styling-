@@ -41,6 +41,12 @@ function RunTogetherBar({ commodityKeys, switchView }) {
 
 export function EarlyWarningView({ switchView, focus, preferredEdition, hideEditions, commodityKeys }) {
   const [touring, startTour, endTour] = usePageTour("early_warning");
+  // Opened from a chip or inbox row for one chain: bring that chain's card into view (Dec 19, 2026 UI pass, item 9).
+  useEffect(() => {
+    if (!focus?.chain) return undefined;
+    const t = setTimeout(() => document.getElementById("tour-ew-chains")?.scrollIntoView({ behavior: "smooth", block: "start" }), 250);
+    return () => clearTimeout(t);
+  }, [focus?.chain, focus?.at]);
   return (
     <div>
       <div style={{ marginBottom: 16 }}>

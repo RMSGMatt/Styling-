@@ -472,6 +472,8 @@ export default function ScenarioLibrary({ userPlan, getCurrentScenario, onApplyS
   const btnPrimary = `${btnBase} text-white hover:brightness-110`;
   const btnGhost = `${btnBase} bg-[#020617] text-slate-100 border border-emerald-900/40 hover:bg-[#04120e]`;
   const btnDanger = `${btnBase} bg-red-950/40 text-red-200 border border-red-900/40 hover:bg-red-950/60`;
+  // Row buttons are smaller so Apply, Edit and Del fit on one line (Dec 19, 2026 UI pass).
+  const rowBase = "inline-flex items-center justify-center rounded-lg px-2.5 py-1.5 text-xs font-semibold transition active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed";
 
   const activeScenarioLoaded = (() => {
     try {
@@ -653,9 +655,9 @@ export default function ScenarioLibrary({ userPlan, getCurrentScenario, onApplyS
                   </div>
 
                   {/* Actions */}
-                  <div className="col-span-3 flex flex-wrap items-center justify-end gap-2">
+                  <div className="col-span-3 flex flex-nowrap items-center justify-end gap-1.5">
                     <button
-                      className={btnPrimary}
+                      className={`${rowBase} text-white hover:brightness-110`}
                       style={{ background: BRAND }}
                       onClick={() => onApply(s)}
                       title="Apply this scenario"
@@ -664,7 +666,7 @@ export default function ScenarioLibrary({ userPlan, getCurrentScenario, onApplyS
                     </button>
 
                     <button
-                      className={btnGhost}
+                      className={`${rowBase} bg-[#020617] text-slate-100 border border-emerald-900/40 hover:bg-[#04120e]`}
                       onClick={() => openEdit(s)}
                       disabled={!isPro}
                       title={!isPro ? "Upgrade to edit scenarios" : "Edit scenario"}
@@ -673,7 +675,7 @@ export default function ScenarioLibrary({ userPlan, getCurrentScenario, onApplyS
                     </button>
 
                     <button
-                      className={btnDanger}
+                      className={`${rowBase} bg-red-950/40 text-red-200 border border-red-900/40 hover:bg-red-950/60`}
                       disabled={!isPro}
                       onClick={() => {
                         if (!isPro) return;

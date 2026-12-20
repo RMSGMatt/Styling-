@@ -12,7 +12,7 @@ const visible = (id) => {
 };
 
 /** [active, start, finish] for the tour of one screen. Starts by itself once, after the screen has had time to load. */
-export function usePageTour(key, { auto = true, delay = 1200 } = {}) {
+export function usePageTour(key, { auto = false, delay = 1200 } = {}) {
   const [active, setActive] = useState(false);
   useEffect(() => {
     if (!auto) return undefined;

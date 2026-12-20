@@ -1850,7 +1850,7 @@ export default function ControlTower({
         {/* Sticky header */}
         <div className="sticky top-0 z-10 border-b backdrop-blur" style={{ background: "rgba(2,6,23,0.85)", borderColor: "#123528" }}>
           <div className="flex items-center justify-between px-6 py-3">
-            <h1 className="text-2xl font-bold" style={{ color: "#9FD63A" }}>Control Tower</h1>
+            <h1 className="text-2xl font-bold" style={{ color: "#9FD63A" }}>{({ early: "Early Warning", risk: "Risk Intelligence", safetystock: "Safety Stock", simulations: "Simulation History", scenario: "Scenario Library", reports: "Reports", billing: "Billing", admin: "Admin" })[activeView] || "Control Tower"}</h1>
             <button
               onClick={onLogout || (() => {})}
               className="inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-sm font-medium transition"
@@ -1962,6 +1962,18 @@ export default function ControlTower({
               {snapshot && <AlertBand items={decisionItems} recommended={recommended} onOpenChain={openEarlyWarning}
                          onOpenCommodity={(commodity) => { setRiskIntelFocus({ commodity }); setActiveView("risk"); }}
                          onReview={() => document.getElementById("decision-inbox")?.scrollIntoView({ behavior: "smooth", block: "center" })}
+                         onOpenKpi={worst ? () => {
+                           // The card may sit under "Show more metrics": open that first, then scroll and outline it briefly.
+                           const inHead = snapshot.kpis.filter((k) => k.headline).slice(0, 6).some((k) => k.key === worst.key);
+                           if (!inHead) setMoreMetrics(true);
+                           setTimeout(() => {
+                             const el = document.getElementById(`kpi-${worst.key}`);
+                             if (!el) return;
+                             el.scrollIntoView({ behavior: "smooth", block: "center" });
+                             el.style.outline = "2px solid #F87171"; el.style.outlineOffset = "3px"; el.style.borderRadius = "14px";
+                             setTimeout(() => { el.style.outline = ""; }, 2500);
+                           }, 150);
+                         } : undefined}
                          onOpenSafetyStock={() => setActiveView("safetystock")} />}
 
               {/* 0. What the network is: suppliers, plants, customers and the lanes between them */}
@@ -1973,9 +1985,11 @@ export default function ControlTower({
                 const rest = snapshot.kpis.filter((k) => !head.includes(k));
                 const trendMap = { better: "up", worse: "down", flat: "neutral" };
                 const card = (k) => (
-                  <KpiCard key={k.key} value={snapFmt(k.value, k.unit)} label={k.label}
-                    trend={trendMap[k.trend]} risk={k.status === "bad" ? "high" : k.status === "watch" ? "medium" : undefined}
-                    deltaText={snapDelta(k, snapshot.window_days)} />
+                  <div key={k.key} id={`kpi-${k.key}`}>
+                    <KpiCard value={snapFmt(k.value, k.unit)} label={k.label}
+                      trend={trendMap[k.trend]} risk={k.status === "bad" ? "high" : k.status === "watch" ? "medium" : undefined}
+                      deltaText={snapDelta(k, snapshot.window_days)} />
+                  </div>
                 );
                 return (
                     <section className="mb-5" id="tour-health">

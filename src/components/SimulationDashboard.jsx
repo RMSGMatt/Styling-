@@ -325,10 +325,10 @@ const TABS = [
   { id: "verdict", label: "Verdict" },
   { id: "actions", label: "Options" },
   { id: "impact", label: "Details" },
+  { id: "warroom", label: "Scenario Builder" },
   { id: "layered", label: "Layered disruptions", alwaysOn: true, badge: "New" },
   { id: "intelligence", label: "Intelligence", advanced: true },
   { id: "analysis", label: "Analysis", advanced: true },
-  { id: "warroom", label: "War Room", advanced: true },
 ];
 
 function TabNav({ activeTab, setActiveTab, hasRun, showAdvanced, setShowAdvanced }) {
@@ -1603,6 +1603,16 @@ export default function SimulationDashboard({
   const [baselineRunIndex, setBaselineRunIndex] = useState(null);
   const [compareRunIndex, setCompareRunIndex] = useState(null);
   const [runName, setRunName] = useState("");
+  // The run name we filled in ourselves; a typed name replaces it (Dec 19, 2026 UI pass).
+  const autoRunNameRef = useRef("");
+  const baselineLabel_ = () => `Baseline ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+  // Seconds since the current run started, shown beside the Run button.
+  const [runElapsed, setRunElapsed] = useState(0);
+  // Scroll the results card (tabs) into view: used after a run and by "See response options".
+  const scrollToResults = () => setTimeout(() => {
+    const el = document.getElementById("sim-results");
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, 120);
   const [folderDrag, setFolderDrag] = useState(false);
   const [folderDropSummary, setFolderDropSummary] = useState(null);
   const runsPerPage = 5;
@@ -1783,10 +1793,7 @@ export default function SimulationDashboard({
     if (simulationStatus === "done") {
       if (stayOnLayeredRef.current) { stayOnLayeredRef.current = false; return; }
       setActiveTab("verdict");
-      setTimeout(() => {
-        window.scrollTo({ top: 0, behavior: "smooth" });
-        document.documentElement.scrollTo({ top: 0, behavior: "smooth" });
-      }, 100);
+      scrollToResults();
     }
   }, [simulationStatus]);
 
@@ -1943,7 +1950,32 @@ export default function SimulationDashboard({
   }, []);
 
   const isRunning = simulationStatus === "running";
-  const statusLabel = simulationStatus === "idle" ? "Run Simulation" : simulationStatus === "running" ? "Running..." : simulationStatus === "done" ? "Run Again" : "Error, Retry";
+  useEffect(() => {
+    if (!isRunning) return undefined;
+    setRunElapsed(0);
+    const t0 = Date.now();
+    const id = setInterval(() => setRunElapsed(Math.round((Date.now() - t0) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [isRunning]);
+  // The scenario the next run will apply. handleRunSimulationWithScenario falls back to the copy kept in storage, so read
+  // that too: a scenario must never be applied without showing here (Dec 19, 2026 UI pass, item 51).
+  const nextRunScenario = useMemo(() => {
+    if (scenarioData && typeof scenarioData === "object" && Object.keys(scenarioData).length > 0) return scenarioData;
+    try {
+      const raw = localStorage.getItem("currentScenarioJSON");
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (parsed && typeof parsed === "object" && Object.keys(parsed).length > 0) return parsed;
+    } catch { /* storage unavailable or not JSON */ }
+    return null;
+  }, [scenarioData, simulationStatus]);
+  const nextRunScenarioName = nextRunScenario ? (nextRunScenario.name || "Custom scenario") : "";
+  const statusLabel = simulationStatus === "running" ? "Running..." : simulationStatus === "error" ? "Error, retry" : nextRunScenario ? "Run with this scenario" : "Simulate my network";
+  // A name we filled in that does not fit the run: a baseline name on a scenario run, or the reverse, is replaced.
+  const effectiveRunName = () => {
+    if (runName && runName !== autoRunNameRef.current) return runName;
+    const day = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    return nextRunScenario ? `${nextRunScenarioName} ${day}` : (runName || baselineLabel_());
+  };
 
   const outputTypes = [
     { value: "inventory", label: "Inventory Levels" },
@@ -2637,7 +2669,7 @@ export default function SimulationDashboard({
           </div>
         )}
         {scenarioData?.name && (
-          <button onClick={() => { if (!window.confirm("Clear the active scenario? This run will go back to your uploaded files with no War Game scenario applied.")) return; clearActiveScenario(); alert("🔄 Active scenario cleared."); }} className="mb-3 text-[11px] text-slate-300 hover:text-slate-100 underline">
+          <button onClick={() => clearActiveScenario()} className="mb-3 text-[11px] text-slate-300 hover:text-slate-100 underline">
             🔄 Clear Active Scenario
           </button>
         )}
@@ -2745,10 +2777,15 @@ export default function SimulationDashboard({
           </div>
 
 
+          <div className="mb-3">
+            <label htmlFor="builder-run-name" className="text-xs text-slate-400 mb-1 block">Name this run (used by Apply &amp; Run)</label>
+            <input id="builder-run-name" type="text" value={runName} onChange={(e) => setRunName(e.target.value)} placeholder="e.g. FAB Taiwan down 60 days"
+              className="w-full px-3 py-2 rounded-lg text-sm bg-slate-800 border border-slate-600 text-slate-200 placeholder-slate-500 focus:outline-none focus:border-lime-400" />
+          </div>
           <ScenarioBuilder
             scenarioData={scenarioData}
             setScenarioData={setScenarioData}
-            onRun={() => handleRunSimulationWithScenario(null, runName)}
+            onRun={() => { const nm = effectiveRunName(); if (nm !== runName) setRunName(nm); handleRunSimulationWithScenario(null, nm); }}
             onRunReplay={(label) => loadNetwork({ keepScenario: true, label })}
             locationsFile={files.locations}
             apiBase={API_BASE}
@@ -2928,6 +2965,7 @@ export default function SimulationDashboard({
       autoLoadedRef.current = true;
       const sampleLabel = opts.label || "Sample: Taiwan fab disruption";
       setRunName(sampleLabel);
+      autoRunNameRef.current = "";
       setPendingSampleLabel(sampleLabel);
       setPendingSample(true);
     } catch (e) {
@@ -2965,8 +3003,9 @@ export default function SimulationDashboard({
       setStartInfo({ on: !!useState_, ...(body.summary?.start_state || {}) });
       setNetworkNotes({ distributor: body.summary?.distributor || null, warnings: Array.isArray(body.warnings) ? body.warnings : [] });
       autoLoadedRef.current = true;
-      const label = opts.label || "Your network: baseline";
+      const label = opts.label || baselineLabel_();
       setRunName(label);
+      autoRunNameRef.current = opts.label ? "" : label;
       if (!opts.noRun) {
         setPendingSampleLabel(label);
         setPendingSample(true);
@@ -3089,6 +3128,15 @@ export default function SimulationDashboard({
       <div className="space-y-5" data-testid="verdict">
         <div>
           <p className="text-[11px] uppercase tracking-[0.22em] text-slate-400 mb-2">Verdict</p>
+          {(() => {
+            const shown = (simulationHistory || []).find((r) => (r?.run_id || r?.runId) === viewedRunId) || simulationHistory?.[0];
+            if (!shown) return null;
+            const t = shown.timestamp || shown.created_at || "";
+            const d = t ? (/(Z|[+-]\d{2}:?\d{2})$/.test(String(t)) ? new Date(t) : new Date(String(t).replace(" ", "T") + "Z")) : null;
+            const when = d && !Number.isNaN(d.getTime()) ? d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+            const nm = shown.run_name || shown.scenario_name || "";
+            return (nm || when) ? <p className="text-xs text-slate-500 -mt-1 mb-2" data-testid="verdict-run">Showing run: {nm || "Unnamed run"}{when ? `, ${when}` : ""}</p> : null;
+          })()}
           <h3 className="text-2xl font-semibold tracking-tight text-slate-50">{headline}</h3>
           <p className="text-sm text-slate-300 mt-2 max-w-3xl leading-6">{subFull}</p>
         </div>
@@ -3101,7 +3149,7 @@ export default function SimulationDashboard({
         <div className="flex flex-wrap gap-3 text-xs">
           <button type="button" onClick={onCsv} disabled={!scorecard?.ok} className="rounded-md border border-slate-700 px-3 py-2 text-slate-200 hover:border-slate-500 disabled:opacity-40">Download CSV</button>
           <button type="button" onClick={onReport} disabled={!scorecard?.ok} className="rounded-md border border-slate-700 px-3 py-2 text-slate-200 hover:border-slate-500 disabled:opacity-40">Printable report (PDF)</button>
-          <button type="button" onClick={() => setActiveTab("actions")} className="rounded-md border border-slate-700 px-3 py-2 text-slate-200 hover:border-slate-500">See response options</button>
+          <button type="button" onClick={() => { setActiveTab("actions"); scrollToResults(); }} className="rounded-md border border-slate-700 px-3 py-2 text-slate-200 hover:border-slate-500">See response options</button>
           <button type="button" onClick={() => setActiveTab("impact")} className="rounded-md border border-slate-700 px-3 py-2 text-slate-200 hover:border-slate-500">Full details</button>
         </div>
         {layerInfo ? layeredCallout() : (
@@ -3278,17 +3326,27 @@ export default function SimulationDashboard({
                 <label htmlFor="run-name-input" className="text-xs text-slate-400 mb-1 block">Run Name (optional)</label>
                 <input id="run-name-input" type="text" value={runName} onChange={(e) => setRunName(e.target.value)} placeholder="Name this run (e.g. Taiwan Blockade July)" className="w-full px-3 py-2 rounded-lg text-sm bg-slate-800 border border-slate-600 text-slate-200 placeholder-slate-500 focus:outline-none focus:border-lime-400" />
               </div>
-              <button type="button" onClick={() => { clearActiveScenario(); alert("✅ Reset, next run will use uploaded files only, no War Game scenario applied."); }} className="mt-3 w-full py-2 rounded-xl text-xs font-semibold border transition" style={{ borderColor: "#2A3542", color: "#94a3b8", background: "rgba(2,6,23,0.45)" }}>
-                🔄 Reset to Uploaded Files
-              </button>
+              <div className="mt-3 rounded-lg border px-3 py-2 text-xs flex items-center justify-between gap-2" data-testid="next-run-scenario"
+                style={nextRunScenario ? { borderColor: "rgba(251,191,36,0.55)", background: "rgba(120,53,15,0.18)" } : { borderColor: "#2A3542", background: "rgba(2,6,23,0.45)" }}>
+                {nextRunScenario ? (
+                  <>
+                    <span className="text-amber-200 min-w-0" style={{ overflowWrap: "anywhere" }}>Scenario on: <b>{nextRunScenarioName}</b>. The next run applies it.</span>
+                    <button type="button" onClick={() => { clearActiveScenario(); if (runName === autoRunNameRef.current || !runName) { const b = baselineLabel_(); setRunName(b); autoRunNameRef.current = b; } }}
+                      className="shrink-0 px-2 py-1 rounded-md border text-[11px] font-semibold text-slate-200 hover:text-white" style={{ borderColor: "#475569" }}>Clear</button>
+                  </>
+                ) : (
+                  <span className="text-slate-400">No scenario: the next run is a baseline of your network as it is.</span>
+                )}
+              </div>
               <button
-                onClick={() => { const activeScenario = scenarioData && Object.keys(scenarioData).length > 0 ? scenarioData : null; handleRunSimulationWithScenario(activeScenario, runName); }}
+                onClick={() => { const activeScenario = scenarioData && Object.keys(scenarioData).length > 0 ? scenarioData : null; const nm = effectiveRunName(); if (nm !== runName) setRunName(nm); handleRunSimulationWithScenario(activeScenario, nm); }}
                 disabled={isSimulateDisabled}
                 className="mt-4 w-full py-2.5 rounded-xl text-sm font-semibold transition active:scale-[0.98]"
                 style={isSimulateDisabled ? { backgroundColor: "rgba(15,23,42,0.8)", color: "#64748b", cursor: "not-allowed" } : { background: "linear-gradient(90deg,#9CF700,#22c55e)", color: "#020617" }}
               >
                 {statusLabel}
               </button>
+              {isRunning && <p className="text-[11px] text-slate-400 mt-2" data-testid="run-progress">Running: usually 40 to 60 seconds ({Math.floor(runElapsed / 60)}:{String(runElapsed % 60).padStart(2, "0")}). The results open below when it finishes.</p>}
               {!isSimulationReady && <p className="text-[11px] text-amber-300 mt-2">⚠ Upload all six required files before running the simulation.</p>}
               {!isSimulationReady && sampleError && (
                 <p className="text-[11px] text-amber-300 mt-1">Your network could not be loaded into the simulator: {sampleError}</p>
@@ -3300,7 +3358,7 @@ export default function SimulationDashboard({
           )}
         </section>
 
-        <div className="rounded-2xl border p-5 shadow-xl" style={{ background: "linear-gradient(160deg, rgba(16,20,26,0.99), rgba(10,13,17,0.99))", borderColor: "#1E2733" }}>
+        <div id="sim-results" className="rounded-2xl border p-5 shadow-xl scroll-mt-4" style={{ background: "linear-gradient(160deg, rgba(16,20,26,0.99), rgba(10,13,17,0.99))", borderColor: "#1E2733" }}>
           <TabNav activeTab={activeTab} setActiveTab={setActiveTab} hasRun={hasNarrativeRun} showAdvanced={showAdvanced} setShowAdvanced={setShowAdvanced} />
           {renderTabContent()}
         </div>
