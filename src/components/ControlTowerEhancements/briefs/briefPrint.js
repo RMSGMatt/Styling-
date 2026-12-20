@@ -14,6 +14,7 @@ const localIso = (iso) => {
 };
 const day = (raw) => { const iso = localIso(raw); return (iso && iso.length >= 10 ? `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}, ${iso.slice(0, 4)}` : iso || ""); };
 const pretty = (s) => String(s || "").replace(/_/g, " ");
+const nameOf = (s) => String(s || "");   // site and part names as in the data
 const STATUS = { does_not_help: "Does not help", not_tested: "Not tested" };
 
 export function printBrief(b) {
@@ -60,7 +61,7 @@ export function printBrief(b) {
 <h1>${esc(t.headline || b.headline)}</h1>
 <div class="meta">${esc(tr.label || pretty(tr.scenario))} · ${esc(day(b.created_at))}${b.auto ? " · automatic" : ""}${b.simulations ? ` · ${b.simulations} simulations` : ""}</div>
 ${sec("Situation", p(t.situation))}
-${sec("If nothing is done", p(t.impact) + (dn.revenue_at_risk != null ? `<p class="sub">Revenue at risk ${money(dn.revenue_at_risk)} · first shortage ${dn.first_shortage_date ? esc(day(dn.first_shortage_date)) : "none"}${dn.first_shortage_part ? `, ${esc(pretty(dn.first_shortage_part))}` : ""}${dn.first_shortage_at ? ` at ${esc(pretty(dn.first_shortage_at))}` : ""}</p>` : ""))}
+${sec("If nothing is done", p(t.impact) + (dn.revenue_at_risk != null ? `<p class="sub">Revenue at risk ${money(dn.revenue_at_risk)} · first shortage ${dn.first_shortage_date ? esc(day(dn.first_shortage_date)) : "none"}${dn.first_shortage_part ? `, ${esc(nameOf(dn.first_shortage_part))}` : ""}${dn.first_shortage_at ? ` at ${esc(nameOf(dn.first_shortage_at))}` : ""}</p>` : ""))}
 ${sec("Recommendation", p(t.recommendation))}
 ${opts.length ? sec("Responses tested", `<table><thead><tr><th>Response</th><th>Revenue protected</th><th>Cost</th><th>Net</th><th>Act by</th><th>First shortage</th></tr></thead><tbody>${rows}</tbody></table>
 <p class="sub" style="margin-top:4px">${opts.some((o) => o.margin_protected != null) ? "Margin protected is revenue at risk avoided times the account's gross margin. Net is margin protected less the cost of the response." : "Revenue protected is revenue at risk avoided, not margin. Net is revenue protected less the cost of the response."}</p>`) : ""}

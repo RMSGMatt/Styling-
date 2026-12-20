@@ -5,7 +5,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { getApiBase } from "../config/apiBase";
 
 /**
- * ScenarioLibrary.jsx — Live (edit + search + tag filters + PATCHED EDIT SAVE + debounce + a11y)
+ * ScenarioLibrary.jsx, Live (edit + search + tag filters + PATCHED EDIT SAVE + debounce + a11y)
  * - Lists scenarios from /scenario/list (Pro/Enterprise only)
  * - Save current scenario by name via /scenario/save
  * - Edit (rename/notes/tags) existing via /scenario/save with { id, name, data, notes, tags }

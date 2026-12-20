@@ -269,7 +269,7 @@ export default function CostOfWaiting({ apiBase, outputUrls, simulationHistory, 
       {editCosts && <BriefCostSettings onClose={() => { setEditCosts(false); setCostsGen((g) => g + 1); }} />}
       {costs && (
         <p className="mt-2 text-[11px] text-slate-500">
-          Premiums{costs.unit_cost ? " and value per unit" : ""} for {String(costs.sku).replace(/_/g, " ")} come from your Cost settings ({costs.class_label}{costs.defaults?.length ? ", defaults where you have not set a figure" : ""}){costs.unit_cost ? `; value per unit is the ${costs.value_basis || "unit cost from your inventory file"}` : ""}; a second source adds ${fmtInt(costs.qualification_cost)} to qualify. Edit any field to override.
+          Premiums{costs.unit_cost ? " and value per unit" : ""} for {String(costs.sku)} come from your Cost settings ({costs.class_label}{costs.defaults?.length ? ", defaults where you have not set a figure" : ""}){costs.unit_cost ? `; value per unit is the ${costs.value_basis || "unit cost from your inventory file"}` : ""}; a second source adds ${fmtInt(costs.qualification_cost)} to qualify. Edit any field to override.
         </p>
       )}
 

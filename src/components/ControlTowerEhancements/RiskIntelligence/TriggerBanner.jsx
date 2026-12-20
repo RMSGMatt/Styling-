@@ -3,7 +3,7 @@
 // FOR-C v3 · Control Tower surfacing for Risk Intelligence's trigger engine
 //
 // evaluateTriggers() (riskScoreEngine.js) and TriggerQueue.jsx already do the
-// real work here — multi-signal convergence detection, pre-populated
+// real work here, multi-signal convergence detection, pre-populated
 // simulation parameters, human-approval-gated launch. That engine is sound.
 // The gap this component closes is visibility: a "Triggered" scenario is
 // invisible today unless a user happens to open Risk Intelligence -> the
@@ -12,7 +12,7 @@
 //
 // Deliberately does NOT duplicate TriggerQueue's full expand/param/launch UI.
 // Clicking through here takes the user to Risk Intelligence to review and
-// launch there — preserving the "procurement directors must approve" design
+// launch there, preserving the "procurement directors must approve" design
 // intent already built into TriggerQueue, rather than encouraging a launch
 // straight from a compact banner glance.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -31,7 +31,7 @@ import { SCENARIO_CONFIG } from "./scenarioConfig";
 
 // Known commodity groups this banner checks. Each has its own weights/trigger
 // config in riskScoreEngine.js. If a third commodity group is added there in
-// the future, it needs a matching entry here too — not auto-discovered.
+// the future, it needs a matching entry here too, not auto-discovered.
 const COMMODITY_GROUPS = [
   {
     key: "semiconductors_mlcc",
@@ -47,12 +47,12 @@ const COMMODITY_GROUPS = [
   },
 ];
 
-const POLL_INTERVAL_MS = 15 * 60 * 1000; // matches RiskIntelligenceView's cadence — same underlying signals, no reason to poll tighter here
+const POLL_INTERVAL_MS = 15 * 60 * 1000; // matches RiskIntelligenceView's cadence, same underlying signals, no reason to poll tighter here
 
 export default function TriggerBanner({ onOpenRiskIntelligence }) {
   const [triggers, setTriggers] = useState([]); // merged, non-nominal, across both commodity groups
   const [dismissed, setDismissed] = useState([]);
-  // Collapsed by default — with both commodity groups active this can easily
+  // Collapsed by default, with both commodity groups active this can easily
   // be 5-6 full cards, which would push the map (the actual point of this
   // page) below the fold. Summary row always visible; full list on demand.
   const [expanded, setExpanded] = useState(false);
@@ -89,7 +89,7 @@ export default function TriggerBanner({ onOpenRiskIntelligence }) {
 
       setTriggers(merged);
     } catch (e) {
-      // Fail quiet — this is a supplementary surface, not the primary Risk
+      // Fail quiet, this is a supplementary surface, not the primary Risk
       // Intelligence view. A fetch failure here shouldn't put anything
       // misleading in front of the user; it just means the banner stays
       // empty until the next poll succeeds.
@@ -113,7 +113,7 @@ export default function TriggerBanner({ onOpenRiskIntelligence }) {
 
   return (
     <div className="mb-3">
-      {/* Summary row — always visible, cheap on vertical space regardless of
+      {/* Summary row, always visible, cheap on vertical space regardless of
           how many triggers are active. This is the primary state; the full
           card list below is opt-in via the toggle. */}
       <button
@@ -142,7 +142,7 @@ export default function TriggerBanner({ onOpenRiskIntelligence }) {
           )}
           <span className="text-sm font-semibold truncate" style={{ color: "#F1F5F9" }}>
             {triggeredCount > 0 && buildingCount > 0
-              ? `${triggeredCount} triggered · ${buildingCount} building — supply signals need review`
+              ? `${triggeredCount} triggered · ${buildingCount} building, supply signals need review`
               : triggeredCount > 0
               ? `${triggeredCount} triggered scenario${triggeredCount > 1 ? "s" : ""} awaiting review`
               : `${buildingCount} scenario${buildingCount > 1 ? "s" : ""} approaching threshold`}
@@ -153,7 +153,7 @@ export default function TriggerBanner({ onOpenRiskIntelligence }) {
         </span>
       </button>
 
-      {/* Full card list — only takes space once the user asks for it */}
+      {/* Full card list, only takes space once the user asks for it */}
       {expanded && (
         <div className="flex flex-col gap-2 mt-2">
           {visible.map((t) => {

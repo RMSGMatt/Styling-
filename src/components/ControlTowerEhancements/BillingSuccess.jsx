@@ -38,7 +38,7 @@ export default function BillingSuccess() {
           });
           const me = await res.json();
           if (res.ok && (me?.plan === "pro" || me?.plan === "enterprise")) {
-            setStatus(`✅ Upgrade complete — your plan is now ${me.plan.toUpperCase()}. Redirecting…`);
+            setStatus(`✅ Upgrade complete, your plan is now ${me.plan.toUpperCase()}. Redirecting…`);
             await sleep(1000);
             // Force a full page reload so App.jsx re-runs boot() and picks
             // up the new plan from /api/me rather than the stale JWT token.

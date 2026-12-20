@@ -5,7 +5,7 @@ import { getApiBase } from "../../../config/apiBase";
 // Accepting one raises the safety-stock floor of each part and site by its buffer days in the table below.
 const token = () => { try { return localStorage.getItem("token") || localStorage.getItem("access_token") || ""; } catch { return ""; } };
 const money = (v) => (v == null ? "n/a" : Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : Math.abs(v) >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
-const nice = (s) => String(s || "").replace(/_/g, " ");
+const nice = (s) => String(s || "");   // names as in the data
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "");
 
 export default function ProposedTargets({ onChanged }) {

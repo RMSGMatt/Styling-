@@ -66,11 +66,11 @@ export default function DecisionClock({ firstShortageDate, disruptionStart, sku,
       <p className="text-[11px] uppercase tracking-[0.18em] text-amber-300/90">Decision clock</p>
       <p className="text-sm text-slate-200 mt-2 leading-6">
         Customers first run short on <span className="font-semibold text-slate-50">{fmtLong(firstShortageDate)}</span>
-        {sku ? <> ({String(sku).replace(/_/g, " ")}{facility ? ` at ${String(facility).replace(/_/g, " ")}` : ""})</> : null}. A fix has to arrive before then, so the order has to be placed earlier by however long that fix takes.
+        {sku ? <> ({String(sku)}{facility ? ` at ${String(facility)}` : ""})</> : null}. A fix has to arrive before then, so the order has to be placed earlier by however long that fix takes.
       </p>
       {broker && (
         <p className="text-xs text-amber-200/90 mt-2 leading-5">
-          The simulation already buys {String(sku).replace(/_/g, " ")} from the broker market from {fmtLong(broker.first)} ({Number(broker.units).toLocaleString("en-US")} units) and customers still run short. The broker row below is for buying more, or sooner, than that.
+          The simulation already buys {String(sku)} from the broker market from {fmtLong(broker.first)} ({Number(broker.units).toLocaleString("en-US")} units) and customers still run short. The broker row below is for buying more, or sooner, than that.
         </p>
       )}
       <div className="mt-3 overflow-x-auto">

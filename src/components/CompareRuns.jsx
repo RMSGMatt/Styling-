@@ -33,7 +33,7 @@ function metricsOf(sc) {
 
 // metric definitions: label, key, format, direction (1 = higher is better, -1 = lower is better, 0 = no ranking)
 const METRICS = [
-  { label: "Fill rate", key: "fill", fmt: pct, dir: 1 },
+  { label: "On-time delivery", key: "fill", fmt: pct, dir: 1 },
   { label: "Peak backorder (units)", key: "peak", fmt: units, dir: -1 },
   { label: "Revenue at risk", key: "revenue", fmt: money, dir: -1 },
   { label: "Time to recover", key: "ttr", fmt: days, dir: -1 },
@@ -56,8 +56,8 @@ function summary(cols) {
   if (withFill.length < 2) return "";
   const best = [...withFill].sort((a, b) => b.m.fill - a.m.fill)[0];
   const worst = [...withFill].sort((a, b) => a.m.fill - b.m.fill)[0];
-  if (best === worst || Math.abs(best.m.fill - worst.m.fill) < 0.05) return "These runs have the same fill rate.";
-  let s = `${best.label} holds fill rate ${(best.m.fill - worst.m.fill).toFixed(1)} points higher than ${worst.label}`;
+  if (best === worst || Math.abs(best.m.fill - worst.m.fill) < 0.05) return "These runs have the same on-time delivery.";
+  let s = `${best.label} holds on-time delivery ${(best.m.fill - worst.m.fill).toFixed(1)} points higher than ${worst.label}`;
   if (typeof best.m.revenue === "number" && typeof worst.m.revenue === "number" && worst.m.revenue > best.m.revenue) {
     s += ` and carries ${money(worst.m.revenue - best.m.revenue)} less revenue at risk`;
   }

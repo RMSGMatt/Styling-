@@ -14,7 +14,7 @@ const BRAND = {
 };
 
 // Roll a raw runout-risk time series up to ONE classification per
-// (facility, sku) for the whole analysis window — must match the same
+// (facility, sku) for the whole analysis window, must match the same
 // logic used in SimulationDashboard.jsx (Severity Mix / High-Risk SKUs) and
 // SupplierNetworkGraph.jsx, or the Cascade View's node colors will disagree
 // with the dashboard cards.
@@ -73,11 +73,11 @@ function buildCascade(lanesData, scenarioData, runoutRiskData, disruptionsData) 
       .filter(Boolean)
   );
   // scenarioData.disruptionScenarios only gets populated when a run is built
-  // through the War Room's scenario builder — a run created by directly
+  // through the War Room's scenario builder, a run created by directly
   // uploading disruptions.csv (the normal path for most runs) never
   // populates it. Since the cascade's whole hop structure is seeded via a
   // BFS starting from this set, an empty set here doesn't just mean the
-  // disruption marker is missing — it means the cascade has no correct
+  // disruption marker is missing, it means the cascade has no correct
   // starting point at all. Fold in the raw uploaded disruptions.csv rows too.
   for (const row of (disruptionsData || [])) {
     const facility = String(row.facility || row.Facility || "").trim();
@@ -155,7 +155,7 @@ function buildCascade(lanesData, scenarioData, runoutRiskData, disruptionsData) 
 
   // Facilities never reached by the BFS have no path from the disruption
   // at all (e.g. sibling Tier 3 suppliers that don't feed into this
-  // particular chain) — they used to get dumped into a synthetic
+  // particular chain), they used to get dumped into a synthetic
   // "maxHop + 1" bucket, which visually implied they were downstream-
   // impacted when they're simply unrelated. The cascade should only show
   // the actual reachable subgraph, so unreached facilities are correctly
@@ -285,7 +285,7 @@ export default function CascadeView({ lanesData, scenarioData, runoutRiskData, d
   }
 
   function shortLabel(id) {
-    return id.replace(/_/g, " ");
+    return id;
   }
 
   // Layout: columns by hop
@@ -309,7 +309,7 @@ export default function CascadeView({ lanesData, scenarioData, runoutRiskData, d
 
   const hopLabel = currentHop === 0
     ? disruptedFacilities.size > 0 ? "⚡ Disruption Origin" : "🔴 Tier 3 Suppliers"
-    : `📡 Hop ${currentHop} — Downstream Impact`;
+    : `📡 Hop ${currentHop}, Downstream Impact`;
 
   const impactCount = hops.slice(1, currentHop + 1).flat().length;
 

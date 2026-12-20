@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // BestPlaceToBuyPanel.jsx
-// FOR-C Risk Intelligence — Best Place to Buy
+// FOR-C Risk Intelligence, Best Place to Buy
 //
 // Inverts CorridorRiskPanel's single-country lookup into a ranked sourcing
 // recommendation: filters origins to those with REAL production presence for
@@ -70,7 +70,7 @@ const COMMODITY_TYPES = [
     weights: { geopolitical: 0.25, political_stability: 0.15, natural_disaster: 0.10, chokepoint: 0.15, infrastructure: 0.10, tariff: 0.15, substitutability: 0.10 } },
 ];
 
-// riskColor/riskLabel now imported from riskScoreEngine.js — see
+// riskColor/riskLabel now imported from riskScoreEngine.js, see
 // CorridorRiskPanel.jsx for why this was consolidated.
 
 const tierBadge = (tier) => {
@@ -120,11 +120,11 @@ export default function BestPlaceToBuyPanel({ onLaunchScenario }) {
         commodity_label: commodity.label,
         commodity_id:    commodity.id,
         weights:         commodity.weights,
-        is_bulk:         true,  // signals Enterprise gate — bulk scan, not a single ad-hoc lookup
+        is_bulk:         true,  // signals Enterprise gate, bulk scan, not a single ad-hoc lookup
       }),
     });
 
-    // 402 means plan gate — throw a special sentinel so runAnalysis
+    // 402 means plan gate, throw a special sentinel so runAnalysis
     // can catch it and show an upgrade prompt instead of N individual
     // "scoring unavailable" rows which give no useful signal to the user.
     if (res.status === 402) {
@@ -171,7 +171,7 @@ export default function BestPlaceToBuyPanel({ onLaunchScenario }) {
           scored[i] = { origin, result, compositeScore };
         } catch (e) {
           if (e.isUpgradeRequired) {
-            // Plan gate fired — stop all workers and show upgrade prompt
+            // Plan gate fired, stop all workers and show upgrade prompt
             setUpgradeRequired(true);
             setLoading(false);
             return;
@@ -223,7 +223,7 @@ export default function BestPlaceToBuyPanel({ onLaunchScenario }) {
     const win = disruptionWindow(network.start, 60);
     if (!facility || !win) return;
     const severity = entry.compositeScore >= 80 ? 1.0 : entry.compositeScore >= 60 ? 0.7 : entry.compositeScore >= 35 ? 0.5 : 0.3;
-    const scenarioName = `${entry.origin.name} Corridor Risk — ${selectedCommodity.label}`;
+    const scenarioName = `${entry.origin.name} Corridor Risk, ${selectedCommodity.label}`;
     onLaunchScenario({
       scenario: scenarioName,
       params: {
@@ -265,7 +265,7 @@ export default function BestPlaceToBuyPanel({ onLaunchScenario }) {
     <div style={S.wrap}>
       <div style={S.header}>
         <div style={{ fontSize: 15, color: "#94A3B8", lineHeight: 1.6, marginBottom: 4 }}>
-          Ranks viable sourcing origins for a commodity by corridor risk — lowest risk first.
+          Ranks viable sourcing origins for a commodity by corridor risk, lowest risk first.
           Countries with no meaningful production presence for the selected commodity are
           excluded automatically, not just scored low.
         </div>
@@ -296,7 +296,7 @@ export default function BestPlaceToBuyPanel({ onLaunchScenario }) {
           </div>
         </div>
 
-        {/* Data provenance disclaimer — production tiers are reference data,
+        {/* Data provenance disclaimer, production tiers are reference data,
             not licensed trade statistics. Flagging this clearly avoids a
             customer mistaking this for audit-grade sourcing data. */}
         <div style={{
@@ -317,7 +317,7 @@ export default function BestPlaceToBuyPanel({ onLaunchScenario }) {
             {viableOrigins.length} viable origin{viableOrigins.length !== 1 ? "s" : ""}
           </div>
           <div style={{ fontSize: 14, padding: "6px 12px", borderRadius: 20, background: "rgba(148,163,184,0.1)", color: "#94A3B8" }}>
-            {excludedOrigins.length} excluded — no production presence
+            {excludedOrigins.length} excluded, no production presence
           </div>
         </div>
 
@@ -366,7 +366,7 @@ export default function BestPlaceToBuyPanel({ onLaunchScenario }) {
               🔒 Enterprise plan required
             </div>
             <div style={{ fontSize: 14, color: "#555", lineHeight: 1.5 }}>
-              Best Place to Buy performs a bulk scan across all viable sourcing origins — this feature requires an Enterprise plan. Upgrade to access unlimited bulk corridor scoring, Country Watch List scanning, and Supplier Screening.
+              Best Place to Buy performs a bulk scan across all viable sourcing origins, this feature requires an Enterprise plan. Upgrade to access unlimited bulk corridor scoring, Country Watch List scanning, and Supplier Screening.
             </div>
             <button
               onClick={() => window.location.href = "/billing"}
@@ -485,7 +485,7 @@ export default function BestPlaceToBuyPanel({ onLaunchScenario }) {
         {hasRun && excludedOrigins.length > 0 && (
           <details style={{ marginTop: 20 }}>
             <summary style={{ fontSize: 13, color: "#94A3B8", cursor: "pointer", userSelect: "none" }}>
-              {excludedOrigins.length} countries excluded — no {selectedCommodity.label.toLowerCase()} production
+              {excludedOrigins.length} countries excluded, no {selectedCommodity.label.toLowerCase()} production
             </summary>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
               {excludedOrigins.map((o) => (

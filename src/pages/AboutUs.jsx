@@ -6,12 +6,12 @@ const features = [
     icon: '🔄',
     title: 'Supply Chain War Gaming',
     desc: 'Simulate any disruption across your network and see exactly what breaks, when, and how far the damage spreads.',
-    details: 'Run proactive scenarios — supplier shutdowns, port congestion, demand spikes, lane delays — and watch the cascade propagate hop by hop through your network. FOR-C shows you the downstream impact before it hits the line.'
+    details: 'Run proactive scenarios, supplier shutdowns, port congestion, demand spikes, lane delays, and watch the cascade propagate hop by hop through your network. FOR-C shows you the downstream impact before it hits the line.'
   },
   {
     icon: '⚡',
     title: 'Cascade Impact Visualization',
-    desc: 'See disruptions propagate through your supply network in real time — facility by facility, hop by hop.',
+    desc: 'See disruptions propagate through your supply network in real time, facility by facility, hop by hop.',
     details: "FOR-C's cascade view animates how a disruption at a Tier 3 supplier travels through distributors, Tier 1 assemblers, and OEM plants. Identify which facilities are hit, in what order, and which SKUs are most exposed."
   },
   {
@@ -23,19 +23,19 @@ const features = [
   {
     icon: '🛡️',
     title: 'Network Resilience Score',
-    desc: 'A single 0-100 score that tells you how resilient your network is right now — and what\'s dragging it down.',
+    desc: 'A single 0-100 score that tells you how resilient your network is right now, and what\'s dragging it down.',
     details: 'Derived from service level, backlog severity, missed service days, and time to recover. The Network Resilience Score gives executives a single number to track over time and a clear signal for when to act.'
   },
   {
     icon: '📂',
     title: 'Zero-Integration Setup',
-    desc: 'Upload your BOM, demand, locations, and lanes files. FOR-C builds your digital twin instantly — no IT project required.',
+    desc: 'Upload your BOM, demand, locations, and lanes files. FOR-C builds your digital twin instantly, no IT project required.',
     details: 'No ERP integration. No consultants. No 6-month implementation. Upload your CSV files and FOR-C builds a live digital twin of your supply network in minutes. Start simulating the same day.'
   },
   {
     icon: '📄',
     title: 'Executive PDF Reports',
-    desc: 'Generate board-ready simulation reports with one click — KPI scorecard, countermeasures, and AI narrative included.',
+    desc: 'Generate board-ready simulation reports with one click, KPI scorecard, countermeasures, and AI narrative included.',
     details: 'Every simulation run produces a branded PDF report with cover page, KPI scorecard, disruption signals, countermeasures, and an AI-generated executive narrative. Share with leadership without building a deck.'
   }
 ];
@@ -92,7 +92,7 @@ export default function AboutUs() {
             </h1>
             <p className="text-lg mb-8" style={{ color: '#A8BFB0', lineHeight: '1.7' }}>
               FOR-C is a supply chain war gaming engine. Simulate any disruption, quantify the exposure,
-              and find the exact inventory strategy that keeps your network resilient — before the line stops.
+              and find the exact inventory strategy that keeps your network resilient, before the line stops.
             </p>
             <div className="flex flex-wrap gap-3">
               <a
@@ -148,7 +148,7 @@ export default function AboutUs() {
             </h2>
             <p className="text-lg" style={{ color: '#4B6358', lineHeight: '1.7' }}>
               Everstream flags a port closure. Resilinc alerts you to a supplier event.
-              By then you're already reacting — expediting freight at 3x cost, calling customers to explain delays,
+              By then you're already reacting, expediting freight at 3x cost, calling customers to explain delays,
               scrambling for alternate sources with zero leverage.
             </p>
             <p className="text-lg mt-4 font-semibold" style={{ color: '#1D625B' }}>
@@ -211,9 +211,9 @@ export default function AboutUs() {
                 ].map(([label, erp, risk, forc], i) => (
                   <tr key={label} style={{ background: i % 2 === 0 ? 'white' : '#F4F7F4' }}>
                     <td className="px-5 py-3 font-medium" style={{ color: '#1A2E22' }}>{label}</td>
-                    <td className="px-5 py-3 text-center" style={{ color: erp ? '#16a34a' : '#9CA3AF' }}>{erp ? '✓' : '—'}</td>
-                    <td className="px-5 py-3 text-center" style={{ color: risk ? '#16a34a' : '#9CA3AF' }}>{risk ? '✓' : '—'}</td>
-                    <td className="px-5 py-3 text-center font-bold" style={{ background: '#EAF7E0', color: '#166534' }}>{forc ? '✓' : '—'}</td>
+                    <td className="px-5 py-3 text-center" style={{ color: erp ? '#16a34a' : '#9CA3AF' }}>{erp ? '✓' : '-'}</td>
+                    <td className="px-5 py-3 text-center" style={{ color: risk ? '#16a34a' : '#9CA3AF' }}>{risk ? '✓' : '-'}</td>
+                    <td className="px-5 py-3 text-center font-bold" style={{ background: '#EAF7E0', color: '#166534' }}>{forc ? '✓' : '-'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -228,7 +228,7 @@ export default function AboutUs() {
           <h2 className="text-3xl font-bold text-white mb-4">Ready to see your network's breaking points?</h2>
           <p className="mb-8" style={{ color: '#A8BFB0' }}>
             Book a 20-minute demo. We'll run a live simulation on a network that looks like yours.
-            You'll leave knowing exactly where your supply chain breaks — and what it would cost to fix it.
+            You'll leave knowing exactly where your supply chain breaks, and what it would cost to fix it.
           </p>
           <a
             href="https://FOR-C.com"

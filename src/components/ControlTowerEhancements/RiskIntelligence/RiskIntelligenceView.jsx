@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // RiskIntelligenceView.jsx
-// FOR-C v3 · Risk Intelligence — parent view
+// FOR-C v3 · Risk Intelligence, parent view
 // Assembles ForwardPressurePanel, RegimeIndexPanel, TriggerQueue,
 // and CorridorRiskPanel into a tabbed layout.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -22,7 +22,7 @@ import { buildSnapshotRawSignals } from "./liveSignals";
 import { fetchServerProfiles, signalSetsFromProfile } from "./serverProfiles";
 
 // ── Tab config ────────────────────────────────────────────────────────────────
-// Three real, distinct kinds of tab, grouped for a two-level nav —
+// Three real, distinct kinds of tab, grouped for a two-level nav -
 // flat single-row tabs overflowed the screen width once Trends was
 // added as the sixth+ item. "analysis" and "tools" get a sub-tab bar;
 // "trends" is a single standalone view with nothing to sub-select.
@@ -78,7 +78,7 @@ const TABS = [
     badgeColor:  "#185FA5",
     badgeBg:     "#E6F1FB",
     badgeBorder: "#85B7EB",
-    description: "Ranked sourcing recommendation — risk-scored, availability-gated",
+    description: "Ranked sourcing recommendation, risk-scored, availability-gated",
     group:       "tools",
   },
   {
@@ -118,10 +118,10 @@ function SummaryBar({ scoreResult, lastUpdated }) {
 
   return (
     <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 20 }}>
-      {/* Risk score — real headline, grid-derived from Current x Future,
+      {/* Risk score, real headline, grid-derived from Current x Future,
           replacing the old opaque 1.0x/1.3x/1.6x multiplier (removed
           2026-08-18, see computeGridRiskScore's own comment for why). Both
-          real inputs are shown directly underneath — nothing hidden. */}
+          real inputs are shown directly underneath, nothing hidden. */}
       <div style={{
         flex: 2, minWidth: 260,
         background: "rgba(2,6,23,0.5)",
@@ -156,7 +156,7 @@ function SummaryBar({ scoreResult, lastUpdated }) {
         </div>
       </div>
 
-      {/* Confirming evidence — real supporting detail, demoted below the
+      {/* Confirming evidence, real supporting detail, demoted below the
           headline rather than competing with it for attention. */}
       <div style={{
         flex: 1, minWidth: 220,
@@ -262,12 +262,12 @@ function LoadingState() {
 // they came here to look at.
 export default function RiskIntelligenceView({ switchView, initialTab, initialCommodity }) {
     const [activeTab,         setActiveTab]         = useState(initialTab || "forward");
-  // Derived, not separately stored — the active tab's own `group` field
+  // Derived, not separately stored, the active tab's own `group` field
   // is the single source of truth, so group and tab can never fall out
   // of sync with each other.
   const activeGroup = TABS.find((t) => t.key === activeTab)?.group || "analysis";
   // Switching groups jumps straight to that group's first tab, so
-  // there's never a moment where a group is selected but no tab is —
+  // there's never a moment where a group is selected but no tab is -
   // avoids needing a separate "which tab was last active in this
   // group" memory just to handle that edge case.
   const handleGroupChange = (groupKey) => {
@@ -277,7 +277,7 @@ export default function RiskIntelligenceView({ switchView, initialTab, initialCo
   const [forwardSignals,    setForwardSignals]    = useState(null);
 
   const [liveSignalKeys,    setLiveSignalKeys]    = useState([]);
-  // No reliable free live source exists for this signal — Murata, TDK,
+  // No reliable free live source exists for this signal, Murata, TDK,
   // Taiyo Yuden, and Samsung Electro-Mechanics are all foreign filers
   // with no meaningful US SEC presence (Murata's only US listing is an
   // unsponsored OTC ADR, carrying no SEC reporting obligation), and
@@ -286,34 +286,34 @@ export default function RiskIntelligenceView({ switchView, initialTab, initialCo
   // concern: a topic this ambiently hot right now would likely saturate
   // near the ceiling regardless of whether anything specific changed.
   // Reviewed quarterly against real earnings calls / investor
-  // commentary from these companies instead — update this date each
+  // commentary from these companies instead, update this date each
   // time it's actually reviewed, don't just leave it stale.
   const ANALYST_REVIEWED_KEYS = {
     capacity_allocation_mix_shift: "2026-11-16",
     china_refinery_concentration: "2026-11-16",
     // Both reframed 2026-08-16 based on real evidence that contradicted
     // each signal's original assumption (CATL-squeeze / demand-outpacing-
-    // supply) — real story for a US-client-facing platform is Western
+    // supply), real story for a US-client-facing platform is Western
     // battery JV instability (Ford/LGES, GM/Ultium, Stellantis/Samsung
     // SDI, Porsche), not allocation scarcity. See signalSources.js for
     // full sourcing on each.
     cell_capacity_allocation_nlp: "2026-11-16",
     ev_production_forecast_delta: "2026-11-16",
     // Genuinely different direction from every other correction tonight
-    // — real evidence pointed toward LESS risk, not more. Confirmed via
+    //, real evidence pointed toward LESS risk, not more. Confirmed via
     // two independent sources (LME forward curve analysis + real spot
     // pricing) before changing, given how unusual a downward correction
     // was relative to everything else found tonight.
     lithium_futures_curve: "2026-11-16",
-    // The first REGIME (not forward) signal in this list — confirmed
+    // The first REGIME (not forward) signal in this list, confirmed
     // Freightos FBX's free tier is chart/widget-only, no machine-readable
     // API exists without a paid account. Real data (Drewry WCI) shows
     // rates at 2.5-3.5x the old mock baseline, near a genuine 2026 peak
-    // — but with real, credible analyst disagreement about whether it
+    //, but with real, credible analyst disagreement about whether it
     // holds. Volatile enough to warrant monthly review, not quarterly.
     freight_rates: "2026-11-16",
     // All three major automotive cell makers (CATL, LG Energy Solution,
-    // Panasonic) confirmed to have no SEC reporting obligation — LGES has
+    // Panasonic) confirmed to have no SEC reporting obligation, LGES has
     // no US listing of any kind (not even an unsponsored ADR), CATL has
     // no US ADR, Panasonic voluntarily filed Form 15F to terminate SEC
     // reporting back in 2016. No live source exists.
@@ -321,40 +321,40 @@ export default function RiskIntelligenceView({ switchView, initialTab, initialCo
     // Both lithium spot price signals: same paid-access wall as
     // lithium_futures_curve (LME, CME, Fastmarkets, BMI, Trading
     // Economics all confirmed paid-only for structured commodity data).
-    // Old mock values were stale by ~1,300x in dollar terms — corrected
+    // Old mock values were stale by ~1,300x in dollar terms, corrected
     // using real BMI figures plus the same recent-easing evidence
     // (declining spot prices, 3 real mine restarts) already confirmed
     // for lithium_futures_curve.
     lithium_carbonate_spot: "2026-11-16",
     lithium_hydroxide_spot: "2026-11-16",
-    // Real, severe finding — DRC export quota (73-75% of global cobalt
+    // Real, severe finding, DRC export quota (73-75% of global cobalt
     // supply) caps 2026-2027 exports at less than half of 2024's actual
     // production, described by analysts as comparable in severity to
     // OPEC-coordinated production cuts. Mock's "flat, stable" framing
-    // was dramatically wrong, not just stale — genuinely different kind
+    // was dramatically wrong, not just stale, genuinely different kind
     // of correction from most other signals tonight.
     cobalt_spot_price: "2026-11-16",
-    // Rare Earth Metals — real, confirmed via IEA/S&P Global: China
+    // Rare Earth Metals, real, confirmed via IEA/S&P Global: China
     // controls ~91% of global rare earth refining/separation capacity,
     // even more concentrated than lithium's ~65% refining equivalent.
-    // Same conclusion as the lithium version — a slow-moving structural
+    // Same conclusion as the lithium version, a slow-moving structural
     // reality, no reliable live feed exists.
     china_refining_concentration: "2026-11-16",
-    // NdPr: real, moderate — China domestic benchmark has fallen below
+    // NdPr: real, moderate, China domestic benchmark has fallen below
     // the real $110/kg DoD-backed price floor (Aug 2026). Heavy REE
-    // (Dy/Tb): real, severe two-tier market — confirmed 3.6-4.5x price
+    // (Dy/Tb): real, severe two-tier market, confirmed 3.6-4.5x price
     // divergence between China domestic and ex-China pricing. Same
-    // paid-data wall as every other spot-pricing signal tonight — no
+    // paid-data wall as every other spot-pricing signal tonight, no
     // reliable live feed exists across LME, CME, Fastmarkets, BMI,
     // Trading Economics, or SMM.
     ndpr_oxide_spot_price: "2026-11-16",
     heavy_ree_spot_price: "2026-11-16",
-    // No formal lead-time figure exists anywhere for NdFeB magnets —
+    // No formal lead-time figure exists anywhere for NdFeB magnets -
     // the ex-China industry is too early-stage for that kind of
     // trade-press tracking. Real capacity-ramp data used as a proxy:
     // MP Materials' next major facility doesn't commission until 2028.
     magnet_lead_times: "2026-11-16",
-    // Final rare earth signal — real DoD offtake terms turned out more
+    // Final rare earth signal, real DoD offtake terms turned out more
     // nuanced than expected: a revenue/EBITDA guarantee mechanism, not a
     // literal defense-only lockout. Commercial buyers retain access with
     // DoD consent. All 9 rare earth signals now resolved: 4 live, 5
@@ -365,30 +365,30 @@ export default function RiskIntelligenceView({ switchView, initialTab, initialCo
     // activity is high-volume, routine regulatory business (dozens of
     // continuous product-specific proceedings), poorly suited to a
     // count-based signal. Real severity instead confirmed via the OECD
-    // itself — global excess capacity, record Chinese exports.
+    // itself, global excess capacity, record Chinese exports.
     china_steel_overcapacity_dumping: "2026-11-16",
     // Real, current CME contract data found directly (no free API
-    // exists) — HRC futures declined ~6.5% from a Jan 2026 peak,
+    // exists), HRC futures declined ~6.5% from a Jan 2026 peak,
     // consistent with the severe global oversupply confirmed via OECD.
     hrc_spot_price: "2026-11-16",
     // Real, stable: US auto production flat at ~10.2M units in 2026, no
-    // crisis signal — a market-forecast topic, not government/SEC data.
+    // crisis signal, a market-forecast topic, not government/SEC data.
     automotive_sheet_demand: "2026-11-16",
     // Real, moderate with a tilt toward tightness: prime/busheling scrap
     // running below historical availability, the grade most relevant to
     // automotive-grade flat-rolled production specifically.
     scrap_eaf_dynamics: "2026-11-16",
-    // Real, severe, currently escalating — LME aluminum climbing on real
+    // Real, severe, currently escalating, LME aluminum climbing on real
     // tariff effects plus a genuine Middle East supply crisis.
     aluminum_spot_price: "2026-11-16",
-    // Real, honest divergence between the two materials — steel imports
+    // Real, honest divergence between the two materials, steel imports
     // down 30% (de-risking), aluminum still ~60% import-dependent. Live
     // tracking is genuinely possible (real Census/ITC monitors exist for
-    // both materials) but deferred pending free API key registration —
+    // both materials) but deferred pending free API key registration -
     // a deliberate decision, not a dead end. Completes all 10 Steel &
     // Aluminum signals: 3 live, 7 analyst-reviewed.
     import_penetration: "2026-11-16",
-    // Real, elevated with genuine legal uncertainty — SCOTUS invalidated
+    // Real, elevated with genuine legal uncertainty, SCOTUS invalidated
     // IEEPA emergency tariffs (Feb 2026), Section 122 stop-gap capped at
     // 150 days, cumulative China polymer duties often exceed 47%.
     // Federal Register document-count deliberately not tested, based on
@@ -396,7 +396,7 @@ export default function RiskIntelligenceView({ switchView, initialTab, initialCo
     // AD/CVD activity spans an even broader product category than steel
     // and would likely hit the same high-volume noise problem.
     trade_policy_pipeline: "2026-09-30",
-    // Real, severe — same US-Iran/Middle East conflict already confirmed
+    // Real, severe, same US-Iran/Middle East conflict already confirmed
     // driving the aluminum_spot_price spike. Real "costs doubled in 30
     // days" industry headline, naphtha +16.78% QoQ. EIA live build
     // deferred pending free API key registration, same decision as
@@ -405,24 +405,24 @@ export default function RiskIntelligenceView({ switchView, initialTab, initialCo
     // Real, stable US production (same figure as automotive_sheet_demand)
     // with a modest structural tilt for growing plastics content per
     // vehicle. Honest note: evidence quality here was weaker than most
-    // other signals — mostly generic market research, not dated news.
+    // other signals, mostly generic market research, not dated news.
     automotive_resin_demand: "2026-11-16",
-    // Real, severe — confirmed via CIEL, Argus Media, and ICIS
+    // Real, severe, confirmed via CIEL, Argus Media, and ICIS
     // independently: China PP margins collapsed >95%, exports surging
     // 54-122% YoY, global oversupply forecast tripling. Third
     // confirmation tonight that the same Middle East conflict is
     // rippling across multiple, otherwise-unrelated commodities.
     china_polymer_capacity: "2026-11-16",
-    // PP and ABS: real, current, well-evidenced downward corrections —
+    // PP and ABS: real, current, well-evidenced downward corrections -
     // the same Chinese oversupply and faded Middle East geopolitical
     // premium confirmed elsewhere are pulling US spot prices down, not
     // up. Nylon: honest gap, no direct pricing data found, inferred from
-    // Celanese's real capex pullback instead — weaker evidence than the
+    // Celanese's real capex pullback instead, weaker evidence than the
     // other two, reflected in less confident scoring.
     pp_resin_spot_price: "2026-11-16",
     abs_resin_spot_price: "2026-11-16",
     nylon_resin_spot_price: "2026-11-16",
-    // Final resins signal — real, direct confirmation of the OPPOSITE of
+    // Final resins signal, real, direct confirmation of the OPPOSITE of
     // a squeeze: real ACC inventory/production/export data, trade press
     // explicitly states "this isn't a tight market." Completes all 10
     // Automotive Resins & Plastics signals: 1 live, 9 analyst-reviewed.
@@ -444,12 +444,12 @@ export default function RiskIntelligenceView({ switchView, initialTab, initialCo
     // a real April 2026 record high, credit-driven not scarcity-driven,
     // but still relevant to forward buffer-stock risk.
     china_rubber_stockpiling: "2026-11-16",
-    // Real, severe — fifth confirmation tonight of the same Middle East
+    // Real, severe, fifth confirmation tonight of the same Middle East
     // conflict rippling across otherwise-unrelated commodities. NBR
     // prices doubled, real confirmed substitution toward natural rubber
     // (MARGMA urgent statement, Mar 2026).
     synthetic_rubber_substitution: "2026-11-16",
-    // Final three rubber signals — real, differentiated evidence: RSS3
+    // Final three rubber signals, real, differentiated evidence: RSS3
     // stable, TSR20 confirmed +7% MoM tied to the same synthetic
     // substitution dynamic already confirmed severe, tire_grade_premium
     // inferred from that real divergence. Completes all 10 Natural
@@ -486,22 +486,22 @@ export default function RiskIntelligenceView({ switchView, initialTab, initialCo
   const [error,             setError]             = useState(null);
   const [selectedCommodity, setSelectedCommodity] = useState(initialCommodity || "semiconductors_mlcc");
   // Signals whose live infrastructure is confirmed correct and tested
-  // against real data — the only reason they sometimes show as mock is a
+  // against real data, the only reason they sometimes show as mock is a
   // third-party source's own reliability, not a gap in what's been built
   // or reviewed here. Kept separate from ANALYST_REVIEWED_KEYS (which
   // means "no live source exists at all") and from liveSignalKeys (which
   // only reflects THIS page load). Without this, the coverage badge
   // flickers between 90% and 100% purely based on whether GDELT happened
-  // to rate-limit us on a given load — confirmed real behavior
+  // to rate-limit us on a given load, confirmed real behavior
   // (2026-08-16), not what the badge should be measuring. The individual
   // SignalCard's own LIVE badge still correctly reflects per-load status
-  // — this only affects the aggregate coverage number.
+  //, this only affects the aggregate coverage number.
   const CONFIRMED_LIVE_BUT_FLAKY_SOURCE_KEYS = {
-    geopolitical_policy_pipeline: "GDELT rate-limits intermittently — confirmed working with real data multiple times, source itself is the unreliable part, not our implementation.",
+    geopolitical_policy_pipeline: "GDELT rate-limits intermittently, confirmed working with real data multiple times, source itself is the unreliable part, not our implementation.",
   };
   // Real coverage: every signal currently shown for this commodity/tab,
   // checked against what's actually live OR genuinely analyst-reviewed
-  // (dated, sourced — not an untouched mock value). Only what's left
+  // (dated, sourced, not an untouched mock value). Only what's left
   // over after both of those counts as a genuine gap worth flagging.
   const allVisibleSignalKeys = [
     ...Object.keys(forwardSignals || {}),
@@ -537,7 +537,7 @@ export default function RiskIntelligenceView({ switchView, initialTab, initialCo
         // Forward and regime signal key namespaces never overlap (checked:
         // no shared key names between FORWARD_WEIGHTS/LITHIUM_FORWARD_WEIGHTS
         // and REGIME_WEIGHTS/LITHIUM_REGIME_WEIGHTS in riskScoreEngine.js),
-        // so merging into one array is safe — ForwardPressurePanel and
+        // so merging into one array is safe, ForwardPressurePanel and
         // RegimeIndexPanel each only ever look up keys relevant to their
         // own signal set anyway.
         setLiveSignalKeys([...(fwd.liveKeys || []), ...(reg.liveKeys || [])]);
@@ -587,13 +587,13 @@ export default function RiskIntelligenceView({ switchView, initialTab, initialCo
                   border: "1px solid rgba(234,179,8,0.4)",
                   letterSpacing: "0.03em",
                 }}
-                title={`${coveragePct}% of signals shown here are either live or analyst-reviewed (real, dated, sourced judgment — not an untouched placeholder). ${uncoveredSignalKeys.length} signal${uncoveredSignalKeys.length === 1 ? "" : "s"} still ${uncoveredSignalKeys.length === 1 ? "is" : "are"} unreviewed sample data: ${uncoveredSignalKeys.join(", ")}.`}
+                title={`${coveragePct}% of signals shown here are either live or analyst-reviewed (real, dated, sourced judgment, not an untouched placeholder). ${uncoveredSignalKeys.length} signal${uncoveredSignalKeys.length === 1 ? "" : "s"} still ${uncoveredSignalKeys.length === 1 ? "is" : "are"} unreviewed sample data: ${uncoveredSignalKeys.join(", ")}.`}
               >
                 {coveragePct}% LIVE/REVIEWED
               </span>
             )}
           </h2>
-          {/* Commodity selector — hidden on corridor, bestplace, and watchlist tabs */}
+          {/* Commodity selector, hidden on corridor, bestplace, and watchlist tabs */}
           {activeTab !== "corridor" && activeTab !== "bestplace" && activeTab !== "watchlist" && activeTab !== "supplierlist" && (
             <CommoditySelector
               selected={selectedCommodity}
@@ -603,11 +603,11 @@ export default function RiskIntelligenceView({ switchView, initialTab, initialCo
         </div>
         <p style={{ fontSize: 15, color: "#94A3B8", margin: 0, lineHeight: 1.6 }}>
           {activeTab === "corridor"
-            ? "AI-scored geopolitical risk for trade corridors into the United States. Select a country and commodity — score 7 risk variables and simulate the downstream impact in one click."
+            ? "AI-scored geopolitical risk for trade corridors into the United States. Select a country and commodity, score 7 risk variables and simulate the downstream impact in one click."
             : activeTab === "bestplace"
-            ? "Ranks every country that actually produces the selected commodity by corridor risk, lowest first. Countries with no production presence are excluded — not just scored low."
+            ? "Ranks every country that actually produces the selected commodity by corridor risk, lowest first. Countries with no production presence are excluded, not just scored low."
             : activeTab === "watchlist"
-            ? "A standing, commodity-agnostic risk ranking of every tracked country — geopolitical, political, disaster, and chokepoint exposure only."
+            ? "A standing, commodity-agnostic risk ranking of every tracked country, geopolitical, political, disaster, and chokepoint exposure only."
             : activeTab === "chokepoints"
             ? "Common components traced to the process steps and materials they share, scored on market structure, current supply and policy risk. Mapped to your own parts, with the day each one runs dry if a chokepoint is cut."
             : "Two-layer predictive risk model. Forward signals identify what's building upstream 3–18 months ahead. Current conditions confirm the regime your network is operating in today."}
@@ -624,12 +624,12 @@ export default function RiskIntelligenceView({ switchView, initialTab, initialCo
           <div style={{ fontSize: 13, color: "#854F0B", marginTop: 4 }}>{error}</div>
         )}
       </div>
-      {/* Summary bar — hidden on corridor tab */}
+      {/* Summary bar, hidden on corridor tab */}
       {activeTab !== "corridor" && activeTab !== "bestplace" && activeTab !== "watchlist" && activeTab !== "supplierlist" && !loading && (
         <SummaryBar scoreResult={scoreResult} lastUpdated={lastUpdated} />
       )}
 
-            {/* Group navigation — top level */}
+            {/* Group navigation, top level */}
       <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
         {GROUPS.map((g) => {
           const isActive = activeGroup === g.key;
@@ -654,7 +654,7 @@ export default function RiskIntelligenceView({ switchView, initialTab, initialCo
           );
         })}
       </div>
-      {/* Tab navigation — second level, hidden for the Trends group,
+      {/* Tab navigation, second level, hidden for the Trends group,
           which has only one view and nothing to sub-select. */}
       {activeGroup !== "trends" && activeGroup !== "chokepoints" && (
         <TabBar

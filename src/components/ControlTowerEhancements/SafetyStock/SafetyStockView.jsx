@@ -1,10 +1,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // SafetyStockView.jsx
-// FOR-C v3 · Control Tower — Safety Stock Monitor
+// FOR-C v3 · Control Tower, Safety Stock Monitor
 //
 // Real-data-intent monitor (per direction: Control Tower = real data,
 // Simulation Dashboard = simulated data). v1 data source is manual CSV
-// upload, clearly disclosed as such — the loadLatestSnapshot()/saveSnapshot()
+// upload, clearly disclosed as such, the loadLatestSnapshot()/saveSnapshot()
 // seam in safetyStockStore.js is where a future live ERP feed plugs in
 // without this component needing to change.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -170,7 +170,7 @@ export default function SafetyStockView() {
   const alertByKey = {};
   alerts.forEach((a) => { alertByKey[`${a.facility}::${a.sku}`] = a; });
 
-  // Independent of alerts — a row can have a previous value worth showing
+  // Independent of alerts, a row can have a previous value worth showing
   // even when it didn't trigger anything (e.g. a small drop, or a rise).
   const prevByKey = {};
   (previous?.rows || []).forEach((r) => { prevByKey[`${r.facility}::${r.sku}`] = r; });
@@ -180,7 +180,7 @@ export default function SafetyStockView() {
     const alert = alertByKey[key];
     const floor = row.doh_floor ?? DEFAULT_DOH_FLOOR;
     const prevRow = prevByKey[key];
-    // Signed change for display (can be positive) — distinct from dropPct,
+    // Signed change for display (can be positive), distinct from dropPct,
     // which only exists on the alert object for drops (that's what drives
     // severity). A rise like PMIC-500's +29% doesn't trigger anything in
     // v1, but hiding it now that Previous DOH is visible would just make
@@ -275,7 +275,7 @@ export default function SafetyStockView() {
       {uploadSummary && !parseError && (
         <div className="rounded-xl px-4 py-2.5 mb-4 text-sm" style={{ background: "rgba(34,197,94,0.1)", border: "1px solid rgba(34,197,94,0.3)", color: "#86efac" }}>
           Loaded {uploadSummary.added} row{uploadSummary.added !== 1 ? "s" : ""}
-          {uploadSummary.skipped > 0 && ` (${uploadSummary.skipped} skipped — missing facility/sku/DOH)`}.
+          {uploadSummary.skipped > 0 && ` (${uploadSummary.skipped} skipped, missing facility/sku/DOH)`}.
         </div>
       )}
 
@@ -309,14 +309,14 @@ export default function SafetyStockView() {
                     <td className="px-4 py-2.5" style={{ color: "#E2E8F0" }}>{row.facility}</td>
                     <td className="px-4 py-2.5" style={{ color: "#E2E8F0" }}>{row.sku}</td>
                     <td className="px-4 py-2.5 text-right" style={{ color: "#64748B" }}>
-                      {row.previousDoh != null ? row.previousDoh.toFixed(1) : "—"}
+                      {row.previousDoh != null ? row.previousDoh.toFixed(1) : "-"}
                     </td>
                     <td className="px-4 py-2.5 text-right" style={{ color: "#E2E8F0" }}>{row.current_doh.toFixed(1)}</td>
                     <td className="px-4 py-2.5 text-right" style={{ color: row.target_add_days ? "#9FD63A" : "#64748B" }} title={row.target_add_days ? `Raised by ${row.target_add_days} days from ${row.target_source}${row.target_until ? `, until ${row.target_until}; then it steps back down` : ""}` : undefined}>
                       {Math.abs(Number(row.floor) - Math.round(Number(row.floor))) < 0.05 ? Math.round(Number(row.floor)) : Number(row.floor).toFixed(1)}{row.target_add_days ? ` (+${row.target_add_days})` : ""}
                     </td>
                     <td className="px-4 py-2.5 text-right" style={{ color: changeColor }}>
-                      {row.pctChange == null ? "—" : `${row.pctChange > 0 ? "+" : ""}${row.pctChange.toFixed(0)}%`}
+                      {row.pctChange == null ? "-" : `${row.pctChange > 0 ? "+" : ""}${row.pctChange.toFixed(0)}%`}
                     </td>
                     <td className="px-4 py-2.5 text-right">
                       <span
@@ -382,7 +382,7 @@ export default function SafetyStockView() {
 
       <p className="text-[11px] mt-4" style={{ color: "#475569" }}>
         Thresholds: WATCH at &gt;{WATCH_DROP_PCT}% DOH drop, ACT at &gt;{ACT_DROP_PCT}% drop or below floor, ESCALATE at both.
-        Single-snapshot comparison in v1 — no multi-snapshot confirmation yet, so a single unusual delta (e.g. a large receipt or consumption day) can trigger an alert on its own.
+        Single-snapshot comparison in v1, no multi-snapshot confirmation yet, so a single unusual delta (e.g. a large receipt or consumption day) can trigger an alert on its own.
       </p>
       {ssTouring && <PageTour steps={TOUR_SAFETY_STOCK} onFinish={endSsTour} onSkip={endSsTour} />}
     </div>

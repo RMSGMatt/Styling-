@@ -4,7 +4,7 @@
 //
 // Deliberately separate from safety_stock_engine.py / SimulationDashboard's
 // optimizer. That's a heavyweight POST-based recommendation engine tied to a
-// specific simulation run's uploaded CSVs (lanes/demand/bom/etc.) — this is
+// specific simulation run's uploaded CSVs (lanes/demand/bom/etc.), this is
 // meant to be Control Tower's real, ground-truth "where do things actually
 // stand right now" monitor. Per direction: Control Tower = real data,
 // Simulation Dashboard = simulated data. These should never feed each other.
@@ -12,7 +12,7 @@
 // PLACEHOLDER PERSISTENCE: snapshots live in localStorage for now. This is
 // explicitly a stand-in until either (a) users upload periodic CSVs against
 // a real backend endpoint, or (b) a live ERP feed exists. The adapter seam
-// is loadLatestSnapshot()/saveSnapshot() below — when real persistence
+// is loadLatestSnapshot()/saveSnapshot() below, when real persistence
 // exists, only the internals of those two functions need to change. Nothing
 // in the alert-derivation logic or the UI layer needs to know or care where
 // a snapshot actually came from.
@@ -21,15 +21,15 @@
 import { getApiBase } from "../../../config/apiBase";
 
 const STORAGE_KEY = "forc_safety_stock_snapshots";
-const MAX_SNAPSHOTS_KEPT = 2; // current + previous, for % change comparison. v1 is intentionally simple — see note below on why this isn't more.
+const MAX_SNAPSHOTS_KEPT = 2; // current + previous, for % change comparison. v1 is intentionally simple, see note below on why this isn't more.
 
 export const DEFAULT_DOH_FLOOR = 8; // matches the default used in SimulationDashboard's optimizer for consistency, though this monitor computes independently
 
-// v1 alert thresholds — single-snapshot comparison, no multi-snapshot
+// v1 alert thresholds, single-snapshot comparison, no multi-snapshot
 // confirmation. This means a single noisy delta (e.g. a big PO receipt or a
 // heavy consumption day) can trigger WATCH/ACT on its own. Deliberately
 // accepted for v1 rather than adding multi-snapshot confirmation logic
-// up front — revisit once real data shows what's actually noisy vs.
+// up front, revisit once real data shows what's actually noisy vs.
 // meaningful. Percentages tightened once already (15/25 -> 20/30) before
 // any real data existed to calibrate against; treat these as a starting
 // point, not a calibrated constant.
@@ -57,8 +57,8 @@ export function loadPreviousSnapshot() {
 }
 
 // Persists a new snapshot, keeping only the most recent MAX_SNAPSHOTS_KEPT.
-// `source` is always disclosed alongside the data it produces — "csv_upload"
-// today, "erp_live" reserved for when that integration exists — so the UI
+// `source` is always disclosed alongside the data it produces, "csv_upload"
+// today, "erp_live" reserved for when that integration exists, so the UI
 // never has to guess whether a number is real-time or a manual upload.
 export function saveSnapshot({ rows, source = "csv_upload" }) {
   const snapshots = loadSnapshots();
@@ -79,7 +79,7 @@ export function clearSnapshots() {
 
 // ── CSV parsing ──────────────────────────────────────────────────────────────
 // Mirrors the case-insensitive field lookup already used in
-// SimulationDashboard.jsx's buildSafetyStockPayload — different CSV exports
+// SimulationDashboard.jsx's buildSafetyStockPayload, different CSV exports
 // use inconsistent header casing/naming, so match defensively rather than
 // assume one fixed schema.
 const pickField = (row, candidates) => {
@@ -92,7 +92,7 @@ const pickField = (row, candidates) => {
 };
 
 // Converts parsed CSV rows (from Papa.parse) into the internal snapshot row
-// shape. Returns { rows, skipped } — skipped rows (missing facility/sku/DOH)
+// shape. Returns { rows, skipped }, skipped rows (missing facility/sku/DOH)
 // are reported so the upload UI can tell the user something didn't parse
 // instead of silently dropping rows.
 // Days on hand derived from the network loaded in Control Tower (inventory / average daily usage).
@@ -147,10 +147,10 @@ export function normalizeCsvRows(parsedRows) {
 // ── Alert derivation ─────────────────────────────────────────────────────────
 // v1 only alerts on DROPS. A DOH rise is a different problem (excess
 // inventory / tied-up working capital), not a shortage risk, and
-// deliberately doesn't share ACT/ESCALATE urgency with shortage alerts —
+// deliberately doesn't share ACT/ESCALATE urgency with shortage alerts -
 // explicitly out of scope for v1 rather than silently ignored.
 //
-// Floor breach is evaluated independent of trend — being currently below
+// Floor breach is evaluated independent of trend, being currently below
 // floor is actionable on its own even on a first upload with no previous
 // snapshot to compare against. The % drop check requires a previous
 // snapshot; without one, only floor-breach alerts are possible.

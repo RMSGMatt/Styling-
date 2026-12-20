@@ -34,7 +34,7 @@ export const SCENARIO_CONFIG = {
     },
   },
   export_control_discrete_semis: {
-    label:       "Export control — discrete semiconductors",
+    label:       "Export control, discrete semiconductors",
     description: "Gallium & germanium export suspension until Nov 27, 2026. Nexperia supply chain partially restored but structurally fragile. Simulate impact on discrete component availability.",
     icon:        "🚫",
     defaultParams: {

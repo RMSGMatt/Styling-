@@ -15,7 +15,8 @@ const CONF = { high: ["High confidence", "#22C55E"], medium: ["Medium confidence
 const money = (v) => (v == null ? null : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const day = (iso) => (iso && iso.length >= 10 ? `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}` : iso || "");
-const pretty = (s) => String(s || "").replace(/_/g, " ");
+// Site and part names exactly as in the data, the same as every other screen (Dec 19, 2026).
+const pretty = (s) => String(s || "");
 
 function measure(result, key) {
   return (result?.measures || []).find((m) => m.key === key) || null;

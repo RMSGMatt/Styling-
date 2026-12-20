@@ -94,10 +94,10 @@ function normalize(s = "") {
 }
 function formatDate(iso) {
   try {
-    if (!iso) return "—";
+    if (!iso) return "-";
     return new Date(iso).toLocaleString();
   } catch {
-    return "—";
+    return "-";
   }
 }
 
@@ -492,7 +492,7 @@ export default function ScenarioLibrary({ userPlan, getCurrentScenario, onApplyS
               <h2 className={`text-xl font-bold ${titleText}`}>Scenario Library</h2>
 
               <span className="text-[11px] px-2 py-1 rounded-full border border-emerald-900/40 bg-[#04120e] text-emerald-100">
-                Plan: {isPro ? "Pro" : "Free"}
+                Plan: {userPlan ? userPlan.charAt(0).toUpperCase() + userPlan.slice(1).toLowerCase() : "Free"}
               </span>
 
               {accountSync !== "idle" && (
@@ -644,7 +644,7 @@ export default function ScenarioLibrary({ userPlan, getCurrentScenario, onApplyS
                     {(s.tags || []).length > 3 && (
                       <span className="text-[11px] text-slate-400">+{(s.tags || []).length - 3}</span>
                     )}
-                    {(s.tags || []).length === 0 && <span className="text-[11px] text-slate-500">—</span>}
+                    {(s.tags || []).length === 0 && <span className="text-[11px] text-slate-500">-</span>}
                   </div>
 
                   {/* Updated */}

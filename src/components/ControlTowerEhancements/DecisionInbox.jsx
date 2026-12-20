@@ -28,7 +28,7 @@ function Tag({ label, color }) {
 function Row({ tag, tagColor, title, sub, action, onClick }) {
   return (
     <button type="button" onClick={onClick}
-            style={{ textAlign: "left", cursor: "pointer", background: "rgba(2,6,23,0.45)", border: "1px solid rgba(148,163,184,0.18)", borderRadius: 10, padding: "8px 12px", display: "flex", gap: 10, alignItems: "center", width: "100%" }}>
+            style={{ textAlign: "left", cursor: "pointer", background: "rgba(2,6,23,0.45)", border: "1px solid rgba(148,163,184,0.18)", borderRadius: 10, padding: "8px 12px", display: "flex", gap: 10, alignItems: "center", width: "100%", minWidth: 0 }}>
       <Tag label={tag} color={tagColor} />
       <span style={{ minWidth: 0, flex: 1 }}>
         <span style={{ display: "block", fontSize: 13, color: TEXT, overflowWrap: "anywhere" }}>{title}</span>
@@ -128,7 +128,8 @@ export default function DecisionInbox({ items, onOpenChain, onOpenCommodity, rec
           {!ready ? "Checking…" : "Nothing needs a decision. FOR-C checks your network, commodities and the news every 4 hours."}
         </div>
       )}
-      <div style={{ display: "grid", gap: 6 }}>
+      {/* minmax(0, 1fr): the one-line subtitles are nowrap, and an auto track grew to their full width, pushing rows past the card. */}
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6 }}>
         {waiting.map((b) => {
           const tr = b.trigger || {};
           return <Row key={b.id} tag="Brief" tagColor="#F4A742" title={b.headline} sub={`${tr.label || String(tr.scenario || "").replace(/_/g, " ")}${b.auto ? " · started automatically" : ""}`} action="Decide" onClick={() => setOpen(b.id)} />;

@@ -57,7 +57,7 @@ const LOCAL_RUNS_KEY = "forc_local_runs_v1";
 // don't consistently share one field name (created_at vs createdAt vs
 // timestamp), so try the explicit fields first, then fall back to parsing
 // the date-time prefix baked into the run's own id/run_id (format:
-// YYYYMMDD_HHMMSS_hash) — every run id already has this, so it's a
+// YYYYMMDD_HHMMSS_hash), every run id already has this, so it's a
 // reliable last resort even when nothing else is present. Module-level
 // (not inside the component) so both loadLocalRunsSafe and
 // fetchSimulationHistory share one implementation instead of two that
@@ -104,7 +104,7 @@ function getRunTimestamp(run) {
     const t = new Date(iso).getTime();
     if (Number.isFinite(t)) return t;
   }
-  return 0; // unparseable — sorts last rather than crashing or throwing off the rest of the sort
+  return 0; // unparseable, sorts last rather than crashing or throwing off the rest of the sort
 }
 
 // Browser storage that belongs to one account: run history, the scenario in progress and one-shot hand-offs between
@@ -261,8 +261,8 @@ function pickFirstKey(obj, candidates) {
 
 // TODO(Matthew): replace these with real per-unit dollar values before this
 // feeds any customer-facing report. Previously this map only had entries for
-// "FG1"/"C1" — SKU codes that don't exist anywhere in the actual network data
-// (real SKUs are ECU_MODULE, TRANSMISSION_ECU, MCU, etc.) — so every SKU in
+// "FG1"/"C1", SKU codes that don't exist anywhere in the actual network data
+// (real SKUs are ECU_MODULE, TRANSMISSION_ECU, MCU, etc.), so every SKU in
 // every run silently fell through to DEFAULT_SKU_VALUE ($75), meaning every
 // revenue exposure figure ever shown was (missed units) * $75, regardless of
 // which component actually failed. The keys below now at least match real
@@ -435,7 +435,7 @@ function buildScenarioImpactSummary(flowRows = [], occurrenceRows = [], producti
 
 async function fetchCsvRows(url) {
   if (!url) return [];
-  // Use the local `api` instance (defined above) so the JWT is attached —
+  // Use the local `api` instance (defined above) so the JWT is attached -
   // /api/files/* now requires auth (see backend fix), and the bare
   // `axios` import used here previously sent no Authorization header,
   // which is why simulation output stopped loading with 401s.
@@ -745,11 +745,11 @@ export default function App() {
     setSelectedFacility(facilityName);
   };
 
-  // Remote history (Pro+) — merge with local
+  // Remote history (Pro+), merge with local
   // The /api/simulations endpoint returns flat field names (flow_url,
   // disruption_impact_url, countermeasures_url, etc.). Everywhere else in
-  // the app — the download links in SimulationDashboard.jsx and
-  // onReloadRun below — expects a nested outputUrls.{name}_output_file_url
+  // the app, the download links in SimulationDashboard.jsx and
+  // onReloadRun below, expects a nested outputUrls.{name}_output_file_url
   // shape instead. Without this translation, every download link/button
   // sourced from remote history silently renders href={undefined}.
   const normalizeRemoteRunUrls = (r) => ({
@@ -785,7 +785,7 @@ export default function App() {
           .map((r) => ({ ...r, _source: "local" })),
       ];
 
-      // Newest first — simulationHistory[0] is relied on elsewhere (e.g.
+      // Newest first, simulationHistory[0] is relied on elsewhere (e.g.
       // Control Tower's map, baselineOptions' slice(1)) as "the current
       // run." The backend's own ordering isn't guaranteed to be newest-
       // first, so this can't just trust whatever order the API returned.
@@ -793,27 +793,27 @@ export default function App() {
       unique.sort((a, b) => getRunTimestamp(b) - getRunTimestamp(a));
 
       setSimulationHistory(unique);
-      // Merge backend kpis_json fields into kpis state — but only when the
+      // Merge backend kpis_json fields into kpis state, but only when the
       // user isn't actively viewing a specific older run (currentlyViewedRunId
       // unset, or it matches the latest run anyway). Without this guard, any
-      // background refresh of this list — page load, login/token refresh,
-      // periodic refetch — silently overwrites a deliberately-opened run's
+      // background refresh of this list, page load, login/token refresh,
+      // periodic refetch, silently overwrites a deliberately-opened run's
       // KPIs with whatever is now most recent, discarding what "Open" loaded.
       try {
         const latest = unique?.[0];
         const latestId = latest?.run_id || latest?.id || null;
         const shouldBackfill = opts.forceBackfill === true || !currentlyViewedRunId || currentlyViewedRunId === latestId;
-        console.log("[FORC-DEBUG] history-refresh kpis guard — currentlyViewedRunId:", currentlyViewedRunId, "latestId:", latestId, "shouldBackfill:", shouldBackfill);
+        console.log("[FORC-DEBUG] history-refresh kpis guard, currentlyViewedRunId:", currentlyViewedRunId, "latestId:", latestId, "shouldBackfill:", shouldBackfill);
 
         // Keep locationsUrl (used by Control Tower's map) pointed at
-        // whatever run is actually current, on every history refresh — not
+        // whatever run is actually current, on every history refresh, not
         // only right after a brand-new run finishes (the only place this
         // was previously set). A returning user who logs in without
         // running anything new this session would otherwise have
         // locationsUrl stuck at null, falling through to the far less
         // reliable simulationHistory[0]?.locations_url lookup in
         // ControlTower.jsx. Same shouldBackfill guard as the KPI backfill
-        // above — don't silently redirect the map to a different run's
+        // above, don't silently redirect the map to a different run's
         // facilities while the user is deliberately viewing an older one.
         if (shouldBackfill) {
           const latestLocUrl =
@@ -822,7 +822,7 @@ export default function App() {
             latest?.locations_url ||
             null;
           console.log(
-            "[FORC-DEBUG] locationsUrl backfill —",
+            "[FORC-DEBUG] locationsUrl backfill -",
             "outputUrls.locations_output_file_url:", latest?.outputUrls?.locations_output_file_url,
             "| locations_output_file_url:", latest?.locations_output_file_url,
             "| locations_url:", latest?.locations_url,
@@ -858,7 +858,7 @@ export default function App() {
     }
   };
 
-  // Robust chart data loader — single source of truth
+  // Robust chart data loader, single source of truth
   const loadFilteredChart = async (urls, outputType, skuFilterRaw) => {
     try {
 
@@ -1004,7 +1004,7 @@ export default function App() {
     }
   };
 
-  // ✅ KPI aggregation — FIXED source of truth for service KPIs
+  // ✅ KPI aggregation, FIXED source of truth for service KPIs
   const runAllKpiUpdates = async (urlsOverride, skuOverride) => {
     const urls = urlsOverride || outputUrls;
     if (!urls) return;
@@ -1024,7 +1024,7 @@ export default function App() {
     let invUnitsBySkuDate = {}; // sku -> {date -> units}, populated in the inventory block below, used later for Days on Hand once demand rates are available
     let invUnitsBySkuDateByScope = { CLIENT_SITE: {}, OUR_FACILITIES: {} }; // same shape, split by whether the facility is the OEM/client site or one of our own upstream facilities
 
-    // Facility scope — distinguishes component stock physically sitting at
+    // Facility scope, distinguishes component stock physically sitting at
     // the client's (OEM's) own site from stock at our own upstream
     // facilities. If the client is running thin, that's real exposure even
     // when our own facilities look perfectly healthy, so this needs to be
@@ -1097,7 +1097,7 @@ export default function App() {
         // back to the same $30/unit default the backend Safety Stock engine
         // uses when it isn't. Category-level carrying-cost rates reflect
         // that different part types genuinely cost different amounts to
-        // hold — a semiconductor's small reeled-tape storage footprint
+        // hold, a semiconductor's small reeled-tape storage footprint
         // largely offsets its real obsolescence/EOL risk against a bulkier
         // finished assembly's lower obsolescence but higher shelf-space
         // cost, landing both in a similar overall range, while mature
@@ -1176,7 +1176,7 @@ export default function App() {
 
           // Carrying cost over the actual simulated window: for each SKU,
           // its own average daily inventory value * its category rate *
-          // (days this simulation actually covers / 365) — the real dollar
+          // (days this simulation actually covers / 365), the real dollar
           // cost of holding that SKU's typical level for this run's own
           // horizon, not an arbitrary annualized projection.
           const simulationDays = allInvDates.size || 1;
@@ -1198,7 +1198,7 @@ export default function App() {
           allKpis.totalCarryingCostUsd = Math.round(totalCarryingCost);
           allKpis.inventoryValueUsedRealCosts = Object.keys(unitCostBySku).length > 0;
 
-          // Same figures, segmented by facility scope — component stock
+          // Same figures, segmented by facility scope, component stock
           // physically at the client's (OEM's) own site vs our own
           // upstream facilities. Only populated if locations.csv provided
           // real facility-tier data to classify against.
@@ -1324,7 +1324,7 @@ export default function App() {
 
         // ----- DAYS ON HAND -----
         // Descriptive (what's actually being carried right now, from real
-        // simulated inventory levels) — distinct from Safety Stock's
+        // simulated inventory levels), distinct from Safety Stock's
         // days_coverage, which is prescriptive (what SHOULD be carried
         // against demand/lead-time variability). Uses the RAW, unfiltered
         // demand.csv (not scopedDemandRows, which reflects whatever
@@ -1390,11 +1390,11 @@ export default function App() {
 
           // Per-SKU breakdown, so the UI can let someone drill into a
           // specific component instead of only seeing the network-wide
-          // blend — a single SKU running dangerously low can be completely
+          // blend, a single SKU running dangerously low can be completely
           // hidden inside a healthy-looking network average.
           allKpis.daysOnHandBySku = dohAll.bySku;
 
-          // Same breakdown, segmented by facility scope — Days on Hand at
+          // Same breakdown, segmented by facility scope, Days on Hand at
           // the client's own site vs our own upstream facilities. Only
           // populated if locations.csv provided real facility-tier data.
           if (Object.keys(facilityTierMap).length > 0) {
@@ -1660,7 +1660,7 @@ export default function App() {
         // separate from the Safety Stock Optimizer: Safety Stock reflects
         // steady-state statistical variability and is identical whether or
         // not a disruption is loaded, while this reflects what THIS specific
-        // simulated run actually showed — a calm baseline naturally produces
+        // simulated run actually showed, a calm baseline naturally produces
         // ~zero bridge inventory, a real disruption produces a real, non-zero
         // number, and the two will no longer look confusingly identical.
         try {
@@ -1713,7 +1713,7 @@ export default function App() {
 
           allKpis.bridgeInventoryBySku = bridgeInventoryBySku;
 
-          // Revenue Exposure — previously a flat $100 per late-fulfilled
+          // Revenue Exposure, previously a flat $100 per late-fulfilled
           // unit network-wide, regardless of which SKU those units actually
           // were (a $5 connector and a $95 assembled ECU were valued
           // identically). If the optional unit_costs.csv was uploaded,
@@ -1774,7 +1774,7 @@ export default function App() {
         allKpis.peakBacklog = Number(serviceTruth?.peakBacklogUnits || 0);
         // ----- DEMAND AT RISK (true exposure metric) -----
         // Sum of that day's NEW demand (not backlog level) across every
-        // facility/SKU/day that ended with any standing unmet demand —
+        // facility/SKU/day that ended with any standing unmet demand -
         // i.e., total units of customer commitment touched by the
         // disruption, whether eventually shipped on time, late, or still
         // outstanding. This accumulates across every degraded day rather
@@ -2076,7 +2076,7 @@ export default function App() {
       }
 
       
-      // 🔥 FINAL OVERRIDE — force correct service KPIs
+      // 🔥 FINAL OVERRIDE, force correct service KPIs
       kpis.lateFulfilledUnits = Number(serviceTruth?.lateFulfilledUnits || 0);
       kpis.unitsAtRisk = Number(serviceTruth?.lateFulfilledUnits || 0);
       kpis.peakBacklog = Number(serviceTruth?.peakBacklogUnits || 0);
@@ -2089,7 +2089,7 @@ export default function App() {
       // include fields that only live in the backend's persisted kpis_json
       // (worstWeeklyServicePct, falseConfidenceDays, and the Run Context date
       // fields). A full replace here wipes those until the fetchSimulationHistory()
-      // call below re-merges them back in — and that only fires for Pro/Enterprise
+      // call below re-merges them back in, and that only fires for Pro/Enterprise
       // plans, so free-tier sessions would lose them with no recovery at all.
       // A brand-new run must never inherit the previous run's backend-only
       // KPIs (worst week, false confidence, run window). Clear them here; the
@@ -2109,7 +2109,7 @@ export default function App() {
 
       // worstWeeklyServicePct and falseConfidenceDays are only ever sourced
       // from simulationHistory[0]'s persisted kpis_json (see executiveKpis
-      // construction below) — they are never recomputed in the client-side
+      // construction below), they are never recomputed in the client-side
       // allKpis/finalKpis pipeline above. Without this refresh, those two
       // cards stay frozen on whatever run was newest at page load, even
       // after running fresh simulations in the same session.
@@ -2182,7 +2182,7 @@ export default function App() {
       // CSV-loading awaits that follow it. setPostRunPhase("primed") triggers
       // the KPI-recompute useEffect, and there's a real async gap (the
       // Promise.all + parseSimulationPanels awaits) between that phase
-      // transition and where this flag used to get set — enough time for
+      // transition and where this flag used to get set, enough time for
       // React to run that effect while backendKpisRef.current was still
       // false, triggering a redundant raw-CSV recompute (runAllKpiUpdates)
       // that could race with and overwrite the correct payload.kpis-derived
@@ -2241,14 +2241,14 @@ export default function App() {
 
       if (locUrl) {
         // NOTE: do NOT append a cache-busting query param (e.g. "&v=...")
-        // to this URL. It's an S3 presigned URL — AWS SigV4 validates the
+        // to this URL. It's an S3 presigned URL, AWS SigV4 validates the
         // signature by recomputing it over whatever query parameters are
         // actually present in the request. Adding ANY extra param, however
         // cleanly formatted, changes that query string and invalidates the
         // signature, producing a 403 regardless of the URL otherwise being
         // well-formed. (Previously this stripped-and-re-appended "&v=",
         // which fixed a double-"?" malformation but not the underlying
-        // signature break — the 403s persisted either way.)
+        // signature break, the 403s persisted either way.)
         // Cache-busting for repeated fetches of this same URL is handled
         // instead via `fetch(url, { cache: "no-store" })` in MapView.jsx,
         // which forces a fresh network request without touching the URL.
@@ -2346,7 +2346,7 @@ setSimulationHistory((prev) => {
         ];
         // Same fix as fetchSimulationHistory: don't trust the concatenation
         // order above to already put the newest run (which should be the
-        // one just completed) at index 0 — if any remote entries exist,
+        // one just completed) at index 0, if any remote entries exist,
         // they'd otherwise sit ahead of the run that just finished.
         const unique = dedupeRuns(merged);
         unique.sort((a, b) => getRunTimestamp(b) - getRunTimestamp(a));
@@ -2395,7 +2395,7 @@ setSimulationHistory((prev) => {
         // kpis_json. This is why "Run Context" would show real dates, then
         // go blank again the next time a run completed.
         setKpis((prev) => ({ ...prev, ...payload.kpis }));
-        // A freshly-completed run becomes the currently-viewed run too —
+        // A freshly-completed run becomes the currently-viewed run too -
         // otherwise a stale currentlyViewedRunId from a previously-opened
         // historical run would incorrectly block this new run's own data
         // from being backfileld by the history-refresh guards elsewhere.
@@ -2444,17 +2444,17 @@ setSimulationHistory((prev) => {
       }
 
       if (status === 409) {
-        // RUN_SIM_LOCK is a single global lock in app.py — this means either
+        // RUN_SIM_LOCK is a single global lock in app.py, this means either
         // a previous request from this session is still actively processing
         // (most likely if you just clicked Run Simulation again quickly), or
         // in rare cases a prior request hung without releasing the lock. This
         // is NOT the same as a real simulation error, so it shouldn't look
-        // like one — the generic "Simulation failed" alert below was showing
+        // like one, the generic "Simulation failed" alert below was showing
         // for this case even when the underlying run went on to succeed
         // moments later.
         alert(
           "Another simulation request is still processing. This usually " +
-          "clears within a few seconds — please wait a moment and try again. " +
+          "clears within a few seconds, please wait a moment and try again. " +
           "If this keeps happening after a fresh page load, the server may " +
           "need a restart."
         );
@@ -2537,11 +2537,11 @@ setSimulationHistory((prev) => {
       return;
     }
 
-    // Normal interactive recompute — but never overwrite already-correct
+    // Normal interactive recompute, but never overwrite already-correct
     // backend-sourced KPIs. This branch previously had no guard at all, so
-    // ANY re-fire of this effect after the initial "primed" pass — a second
+    // ANY re-fire of this effect after the initial "primed" pass, a second
     // render, a dependency changing, React StrictMode's extra dev-mode
-    // invocation — would unconditionally re-derive onTimeFulfillment/etc.
+    // invocation, would unconditionally re-derive onTimeFulfillment/etc.
     // from raw CSV fetches and silently overwrite the correct values,
     // even on a freshly-completed run where they were already right.
     if (!backendKpisRef.current) {
@@ -2561,7 +2561,7 @@ setSimulationHistory((prev) => {
     // Without this, the KPI-recompute useEffect (which watches outputUrls/
     // postRunPhase) sees backendKpisRef.current as falsy and redundantly
     // re-derives onTimeFulfillment/demandAtRiskUnits/timeToRecoverDays from
-    // raw CSV fetches via runAllKpiUpdates — a completely separate
+    // raw CSV fetches via runAllKpiUpdates, a completely separate
     // computation from the correct kpis_json data just merged above, and one
     // that silently produces wrong results whenever those CSV fetches fail
     // (e.g. expired presigned S3 URLs on an older run, exactly as seen here).
@@ -2577,7 +2577,7 @@ setSimulationHistory((prev) => {
     // live-run flow (payload.kpis can legitimately be partial across
     // different stages), but wrong for reopening a historical run: kpis_json
     // never contains fields like peakBacklogUnits/demandAtRiskUnits/
-    // timeToRecoverDays (confirmed via direct DB query — they're simply not
+    // timeToRecoverDays (confirmed via direct DB query, they're simply not
     // persisted), so a merge would correctly overwrite onTimeFulfillment
     // (which IS in kpis_json) while silently leaving those other fields as
     // stale leftovers from whatever run was previously being viewed. Opening
@@ -2592,7 +2592,7 @@ setSimulationHistory((prev) => {
         console.log("[FORC-DEBUG] setKpis full replace (not merge) with:", entryKpis);
         setKpis(entryKpis);
       } else {
-        console.log("[FORC-DEBUG] entryKpis was null/falsy — clearing kpis instead of leaving stale data");
+        console.log("[FORC-DEBUG] entryKpis was null/falsy, clearing kpis instead of leaving stale data");
         setKpis({});
       }
     } catch (e) {
@@ -2673,7 +2673,7 @@ setSimulationHistory((prev) => {
 
     try {
       const decoded = jwtDecode(token);
-      // Only use the JWT for role (fast, low-stakes) — never for plan,
+      // Only use the JWT for role (fast, low-stakes), never for plan,
       // since the JWT may be stale after a Stripe upgrade. Plan comes
       // exclusively from /api/me below, which reads the live DB value.
       setUserRole(decoded.role || "user");
@@ -2681,7 +2681,7 @@ setSimulationHistory((prev) => {
       if (isProPlusPlan(decoded.plan || "free")) {
         fetchSimulationHistory().then(() => {
           // After history loads, merge backend kpis_json into kpis state
-          // so worstWeeklyServicePct and falseConfidenceDays are available —
+          // so worstWeeklyServicePct and falseConfidenceDays are available -
           // but only if the user isn't actively viewing a specific older run.
           // This is the exact call site that was firing right after silent
           // token re-auth and clobbering a deliberately-opened run's KPIs
@@ -2690,7 +2690,7 @@ setSimulationHistory((prev) => {
             const latest = simulationHistory?.[0];
             const latestId = latest?.run_id || latest?.id || null;
             const shouldBackfill = !currentlyViewedRunId || currentlyViewedRunId === latestId;
-            console.log("[FORC-DEBUG] post-login kpis guard — currentlyViewedRunId:", currentlyViewedRunId, "latestId:", latestId, "shouldBackfill:", shouldBackfill);
+            console.log("[FORC-DEBUG] post-login kpis guard, currentlyViewedRunId:", currentlyViewedRunId, "latestId:", latestId, "shouldBackfill:", shouldBackfill);
             const backendKpis = shouldBackfill && latest?.kpis_json
               ? (typeof latest.kpis_json === "string" ? JSON.parse(latest.kpis_json) : latest.kpis_json)
               : null;

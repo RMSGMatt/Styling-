@@ -38,7 +38,7 @@ const COMMODITY_COLORS = {
   industrial_gases: "#38BDF8",
 };
 
-// Which detail object holds each commodity's signals — same mapping
+// Which detail object holds each commodity's signals, same mapping
 // RiskIntelligenceView.jsx uses to pick detailData per commodity.
 const DETAIL_BY_COMMODITY = {
   semiconductors_mlcc: MOCK_SIGNAL_DETAIL,
@@ -53,7 +53,7 @@ const DETAIL_BY_COMMODITY = {
 
 // Built 2026-09-30, alongside the signal accuracy pass and the Signal
 // Contribution Waterfall. This chart's spanGaps:true draws a straight
-// line across any day with no snapshot — which looks identical to a day
+// line across any day with no snapshot, which looks identical to a day
 // where a signal WAS checked and genuinely confirmed unchanged. Without
 // a marker, both read as "static." This pulls the distinct reviewedAt
 // dates out of each commodity's own detail objects so a reviewed point
@@ -82,7 +82,7 @@ export default function RiskScoreHistoryChart() {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  // All commodities visible by default — "combined" per the original
+  // All commodities visible by default, "combined" per the original
   // request. Individual toggle buttons below provide the "filtered by
   // each commodity" requirement.
   const [visibleCommodities, setVisibleCommodities] = useState(
@@ -128,7 +128,7 @@ export default function RiskScoreHistoryChart() {
 
   // One Chart.js dataset per currently-visible commodity, each aligned
   // to the shared date axis. A date with no snapshot for a given
-  // commodity becomes null (not zero) — spanGaps below tells Chart.js
+  // commodity becomes null (not zero), spanGaps below tells Chart.js
   // to draw a continuous line across those gaps rather than dropping
   // to zero, since a missing day of data isn't the same as a real
   // score of zero.
@@ -147,7 +147,7 @@ export default function RiskScoreHistoryChart() {
       spanGaps: true,
       tension: 0.2,
       // A reviewed date gets a bigger, ringed point so "confirmed
-      // unchanged" is visually distinct from "just unmeasured" — both
+      // unchanged" is visually distinct from "just unmeasured", both
       // would otherwise look like the same flat, interpolated stretch.
       pointRadius: allDates.map((d) => (reviewDates.has(d) && d in scoreByDate ? 7 : d in scoreByDate ? 3 : 0)),
       pointBackgroundColor: allDates.map((d) => (reviewDates.has(d) && d in scoreByDate ? "#0B0F14" : color)),
@@ -224,7 +224,7 @@ export default function RiskScoreHistoryChart() {
       {error && <div style={{ color: "#F87171" }}>{error}</div>}
       {!loading && !error && allDates.length === 0 && (
         <div style={{ color: "#94A3B8" }}>
-          No historical data yet — this chart builds up over time as each commodity's dashboard gets viewed
+          No historical data yet, this chart builds up over time as each commodity's dashboard gets viewed
           day to day.
         </div>
       )}

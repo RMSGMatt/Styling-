@@ -1,13 +1,13 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // ForwardPressurePanel.jsx
-// FOR-C v3 · Forward Pressure Index — predictive layer
+// FOR-C v3 · Forward Pressure Index, predictive layer
 // Signals 3–18 months ahead of downstream impact
 // ─────────────────────────────────────────────────────────────────────────────
 import React from "react";
 import SignalCard from "./SignalCard";
 
 // ── Composite score gauge ─────────────────────────────────────────────────────
-// Shows the forward composite on its own terms — no more amplification math
+// Shows the forward composite on its own terms, no more amplification math
 // to explain here. The combined Current x Future Risk Score (grid-derived,
 // replacing the old 1.0x/1.3x/1.6x multiplier, removed 2026-08-18) lives at
 // the top-level summary instead of being duplicated on this tab.
@@ -68,7 +68,7 @@ function ForwardScoreGauge({ score, band }) {
       </div>
 
       <p style={{ marginTop: 10, fontSize: 14, color: "#C7D0D9", lineHeight: 1.6 }}>
-        This reflects your leading indicators alone — what's building 3-18 months out. For the combined view that also accounts for current market conditions, see the Risk Score at the top of the page.
+        This reflects your leading indicators alone, what's building 3-18 months out. For the combined view that also accounts for current market conditions, see the Risk Score at the top of the page.
       </p>
     </div>
   );
@@ -178,7 +178,7 @@ export default function ForwardPressurePanel({ forwardSignals, scoreResult, deta
         color: "#C7D0D9",
         lineHeight: 1.6,
       }}>
-        <strong>Methodology:</strong> Forward score is a weighted composite of independent leading indicators. This is combined with current market conditions (Regime) via a Current x Future risk grid — see the Risk Score at the top of the page for the full combined view. Trigger queue fires only on signal convergence — a minimum of two signals above threshold — to avoid false positives from single-signal noise.
+        <strong>Methodology:</strong> Forward score is a weighted composite of independent leading indicators. This is combined with current market conditions (Regime) via a Current x Future risk grid, see the Risk Score at the top of the page for the full combined view. Trigger queue fires only on signal convergence, a minimum of two signals above threshold, to avoid false positives from single-signal noise.
       </div>
     </div>
   );

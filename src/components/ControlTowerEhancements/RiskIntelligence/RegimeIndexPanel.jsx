@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // RegimeIndexPanel.jsx
-// FOR-C v3 · Current Market Regime — confirmation layer
+// FOR-C v3 · Current Market Regime, confirmation layer
 // Classifies which disruption phase the market is in TODAY.
 // Used to calibrate simulation starting conditions, NOT to predict future events.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -8,7 +8,7 @@ import React from "react";
 import SignalCard from "./SignalCard";
 
 // ── Regime classification card ────────────────────────────────────────────────
-// currentInfo is riskScore.current from computeGridRiskScore — the same
+// currentInfo is riskScore.current from computeGridRiskScore, the same
 // Current axis shown on the top-level Risk Score card, kept consistent
 // rather than reusing the older, differently-thresholded getRiskBand bands.
 function RegimeCard({ regimeResult, currentInfo }) {
@@ -18,7 +18,7 @@ function RegimeCard({ regimeResult, currentInfo }) {
   const phaseText = {
     Low:      "Market conditions are within historical norms. Simulation engine initialises from a baseline state.",
     Moderate: "Conditions are mildly elevated but within normal operating range. Simulation engine initialises from a near-baseline state.",
-    Elevated: "The market is under measurable, confirmed stress. Simulation engine initialises from a stressed baseline — not nominal.",
+    Elevated: "The market is under measurable, confirmed stress. Simulation engine initialises from a stressed baseline, not nominal.",
     High:     "Multiple regime signals are running high. Simulation engine initialises from a significantly stressed baseline.",
     Critical: "Current conditions are severely stressed. Simulation engine initialises from a disrupted baseline. Countermeasure planning should already be underway.",
   }[label];
@@ -134,7 +134,7 @@ function PanelHeader() {
         </span>
       </div>
       <p style={{ fontSize: 14, color: "#C7D0D9", margin: 0, lineHeight: 1.6 }}>
-        These signals confirm which disruption phase the market is currently in. They are <em>not</em> predictive — the shortage is already underway. Their role is to calibrate the simulation engine's starting state and serve as the "Current" input to the combined Risk Score (see the top of the page).
+        These signals confirm which disruption phase the market is currently in. They are <em>not</em> predictive, the shortage is already underway. Their role is to calibrate the simulation engine's starting state and serve as the "Current" input to the combined Risk Score (see the top of the page).
       </p>
     </div>
   );

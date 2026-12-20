@@ -48,7 +48,7 @@ function TrendPip({ trend }) {
 // Shows how much an analyst-reviewed signal's score moved since its last
 // dated review, using the previousValue/reviewedAt fields on the detail
 // object. Deliberately absent (renders nothing) when previousValue isn't
-// set — most signals don't have review history yet, and a missing delta
+// set, most signals don't have review history yet, and a missing delta
 // should look like "no data" rather than "no change".
 function ScoreDeltaPip({ current, previous, reviewedAt }) {
   if (previous == null) return null;
@@ -157,7 +157,7 @@ export default function SignalCard({ signalKey, value, detailData, isLive = fals
                   border: "0.5px solid rgba(74,222,128,0.4)",
                   letterSpacing: "0.03em",
                 }}
-                title="This signal is pulled from a real, live public data source — not the sample/mock values the rest of this commodity currently uses."
+                title="This signal is pulled from a real, live public data source, not the sample/mock values the rest of this commodity currently uses."
               >
                 LIVE
               </span>
@@ -174,7 +174,7 @@ export default function SignalCard({ signalKey, value, detailData, isLive = fals
                   border: "0.5px solid rgba(96,165,250,0.4)",
                   letterSpacing: "0.03em",
                 }}
-                title={`No reliable free live source exists for this signal — investigated and confirmed (2026-08-15). Set from analyst judgment, reviewed periodically against real quarterly earnings/investor commentary${lastAnalystReview ? `, last reviewed ${lastAnalystReview}` : ""}. Not automated, not stale — a deliberate, periodically-checked estimate.`}
+                title={`No reliable free live source exists for this signal, investigated and confirmed (2026-08-15). Set from analyst judgment, reviewed periodically against real quarterly earnings/investor commentary${lastAnalystReview ? `, last reviewed ${lastAnalystReview}` : ""}. Not automated, not stale, a deliberate, periodically-checked estimate.`}
               >
                 ANALYST EST.
               </span>
@@ -280,7 +280,7 @@ export default function SignalCard({ signalKey, value, detailData, isLive = fals
 
       {/* Live signals: the hand-written narrative above (value/trend/
           keyFact) was written for the mock era and never wired to reflect
-          a live score changing — showing it next to a real number risked
+          a live score changing, showing it next to a real number risked
           the two visibly contradicting each other (confirmed in practice,
           2026-08-14: a LOW/20 live score sitting under static text saying
           "High divergence... Deteriorating"). Hidden for now rather than
@@ -289,7 +289,7 @@ export default function SignalCard({ signalKey, value, detailData, isLive = fals
       {expanded && isLive && (
         <div style={{ marginTop: 12, paddingTop: 12, borderTop: "0.5px solid rgba(148,163,184,0.15)" }}>
           <p style={{ fontSize: 13, color: "#94A3B8", lineHeight: 1.6, margin: 0, fontStyle: "italic" }}>
-            This signal is live — the score above reflects real, current data.
+            This signal is live, the score above reflects real, current data.
             Detailed narrative breakdown for live signals isn't built yet.
           </p>
         </div>

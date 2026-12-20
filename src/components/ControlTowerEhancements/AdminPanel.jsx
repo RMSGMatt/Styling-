@@ -295,9 +295,9 @@ export default function AdminPanelLive({ switchView }) {
                 </>
               ) : (
                 <>
-                  <Chip label="Users" value={totals.users ?? "—"} />
-                  <Chip label="Runs" value={totals.simulations ?? "—"} />
-                  <Chip label="Scenarios" value={totals.scenarios ?? "—"} />
+                  <Chip label="Users" value={totals.users ?? "-"} />
+                  <Chip label="Runs" value={totals.simulations ?? "-"} />
+                  <Chip label="Scenarios" value={totals.scenarios ?? "-"} />
                 </>
               )}
 
@@ -316,8 +316,8 @@ export default function AdminPanelLive({ switchView }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <SoftChip label="Stripe Linked" value={stripe?.linked ?? "—"} />
-            <SoftChip label="Unlinked" value={stripe?.unlinked ?? "—"} />
+            <SoftChip label="Stripe Linked" value={stripe?.linked ?? "-"} />
+            <SoftChip label="Unlinked" value={stripe?.unlinked ?? "-"} />
             <SecondaryButton
               onClick={() => switchView?.("control")}
               title="Back to Control Tower"
@@ -468,15 +468,15 @@ function StatsSection({ stats, loading, err, onRefreshStats }) {
         ) : (
           <>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <KpiCard title="Total Users" value={totals.users ?? "—"} icon="👥" />
+              <KpiCard title="Total Users" value={totals.users ?? "-"} icon="👥" />
               <KpiCard
                 title="Total Simulations"
-                value={totals.simulations ?? "—"}
+                value={totals.simulations ?? "-"}
                 icon="🧪"
               />
               <KpiCard
                 title="Total Scenarios"
-                value={totals.scenarios ?? "—"}
+                value={totals.scenarios ?? "-"}
                 icon="🧩"
               />
             </div>
@@ -495,13 +495,13 @@ function StatsSection({ stats, loading, err, onRefreshStats }) {
                   <div className="flex items-center justify-between">
                     <span className="text-gray-600">Linked</span>
                     <span className="font-semibold text-[#1D625B]">
-                      {stripe.linked ?? "—"}
+                      {stripe.linked ?? "-"}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-gray-600">Unlinked</span>
                     <span className="font-semibold text-[#1D625B]">
-                      {stripe.unlinked ?? "—"}
+                      {stripe.unlinked ?? "-"}
                     </span>
                   </div>
                   <div className="text-xs text-gray-500 pt-2">

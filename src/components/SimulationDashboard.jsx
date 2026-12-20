@@ -316,7 +316,7 @@ function buildOverlaySeriesFromCsvText(csvText, { outputType, selectedSkus, sele
   const labels = Array.from(dateSet).sort();
   const datasets = [];
   for (const [sku, skuMap] of map.entries()) {
-    datasets.push({ label: `${sku} — ${runLabelPrefix}`, data: labels.map((d) => skuMap.get(d) ?? 0), borderWidth: 2, pointRadius: 0, tension: 0.25, ...style });
+    datasets.push({ label: `${sku}, ${runLabelPrefix}`, data: labels.map((d) => skuMap.get(d) ?? 0), borderWidth: 2, pointRadius: 0, tension: 0.25, ...style });
   }
   return { labels, datasets };
 }
@@ -380,7 +380,7 @@ function TabNav({ activeTab, setActiveTab, hasRun, showAdvanced, setShowAdvanced
 // parsed by Papa.parse) into the exact shape /api/safety-stock/optimize
 // expects. Column names come straight from the app's own sample-data
 // template (lanes.csv: from_facility,to_facility,sku,lead_time_days,lane_type;
-// location_materials.csv: facility,sku,initial inventory) — filtered
+// location_materials.csv: facility,sku,initial inventory), filtered
 // defensively in case of blank trailing rows from CSV parsing.
 // Selling prices by SKU from the run's unit_prices file; the optimizer uses them to value what a buffer protects.
 let UNIT_PRICES_BY_SKU = {};
@@ -417,12 +417,12 @@ export function buildSafetyStockPayload(lanesRows, locationMaterialsRows, demand
     }))
     .filter((i) => i.facility && i.sku);
 
-  // demand.csv is a time series (Date, Facility, SKU, Quantity) — one row per
+  // demand.csv is a time series (Date, Facility, SKU, Quantity), one row per
   // day/facility/SKU. Build TWO views: a network-wide mean+sigma per SKU
   // (used as a fallback for upstream/BOM-derived SKUs that have no directly
-  // measured facility-level demand — e.g. raw components only ever
+  // measured facility-level demand, e.g. raw components only ever
   // appearing via BOM roll-up), and a facility-specific mean+sigma per
-  // (facility, SKU) pair — used preferentially wherever it exists. Without
+  // (facility, SKU) pair, used preferentially wherever it exists. Without
   // the facility-specific view, every facility carrying a given SKU was
   // silently sized against total network demand instead of its own share:
   // confirmed by two different facilities showing identical days_coverage
@@ -477,7 +477,7 @@ export function buildSafetyStockPayload(lanesRows, locationMaterialsRows, demand
     }))
     .filter((b) => b.parent && b.component);
 
-  // Unit Costs — genuinely optional. If not provided, unit_costs is left
+  // Unit Costs, genuinely optional. If not provided, unit_costs is left
   // empty and the backend falls through to its own generic default rather
   // than pretending to have real per-SKU pricing it doesn't have.
   const unit_costs = {};
@@ -558,7 +558,7 @@ function SafetyStockPanel({ kpis, apiBase, hasRun, lanesData, locationMaterialsD
           <p className="text-[10px] uppercase tracking-widest text-lime-400 mb-1">🛡️ Resilience Optimizer</p>
           <p className="text-sm font-semibold text-white">Safety Stock Optimization</p>
           <p className="text-[11px] text-slate-500 mt-1 leading-relaxed max-w-md">
-            Reflects the statistical buffer needed against normal demand and lead-time variability — independent of this run's specific outcome.
+            Reflects the statistical buffer needed against normal demand and lead-time variability, independent of this run's specific outcome.
           </p>
         </div>
         {rec && (
@@ -667,10 +667,10 @@ function SafetyStockPanel({ kpis, apiBase, hasRun, lanesData, locationMaterialsD
                 </div>
                 <p className="text-[9px] text-slate-500 mt-2 leading-relaxed">
                   {invScope === "CLIENT_SITE"
-                    ? "Component stock physically sitting at the client's own site — if this runs thin, that's real exposure even when our own facilities look healthy."
+                    ? "Component stock physically sitting at the client's own site, if this runs thin, that's real exposure even when our own facilities look healthy."
                     : invScope === "OUR_FACILITIES"
                     ? "Component stock at our own upstream facilities, excluding whatever is already at the client's site."
-                    : "What's actually being carried right now, from real simulated inventory — distinct from Safety Stock's coverage above, which is a statistical target, not an observed level."}
+                    : "What's actually being carried right now, from real simulated inventory, distinct from Safety Stock's coverage above, which is a statistical target, not an observed level."}
                 </p>
               </>
             );
@@ -705,7 +705,7 @@ function SafetyStockPanel({ kpis, apiBase, hasRun, lanesData, locationMaterialsD
           style={{ accentColor: "#9FD63A" }}
         />
         <p className="text-[9px] text-slate-500 mt-1 leading-relaxed">
-          Never recommends cutting below this many days of coverage, or below the statistical target above — whichever is higher.
+          Never recommends cutting below this many days of coverage, or below the statistical target above, whichever is higher.
         </p>
       </div>
       {loading && <div className="text-center py-4 text-slate-400 text-sm">Calculating optimal buffer positions...</div>}
@@ -872,7 +872,7 @@ function SafetyStockPanel({ kpis, apiBase, hasRun, lanesData, locationMaterialsD
           <div className="border-t mb-3" style={{ borderColor: "rgba(159,214,58,0.1)" }} />
           <p className="text-[10px] uppercase tracking-wide text-slate-400 mb-1">Actual Safety Stock by Component</p>
           <p className="text-[9px] text-slate-500 mb-2 leading-relaxed">
-            Of what's actually being carried right now, how much is genuine safety margin versus the statistical target — distinct from the buffer recommendations above.
+            Of what's actually being carried right now, how much is genuine safety margin versus the statistical target, distinct from the buffer recommendations above.
           </p>
 
           {/* Status summary strip -- click to filter */}
@@ -916,7 +916,7 @@ function SafetyStockPanel({ kpis, apiBase, hasRun, lanesData, locationMaterialsD
                   </div>
                 </div>
                 <p className="text-[9px] text-slate-500 leading-relaxed">
-                  Across {componentsWithExcess} component{componentsWithExcess === 1 ? "" : "s"} carrying inventory above both the {dohFloorDays}-day coverage floor and the statistical target — never below either. ⚠ Based on the disruption scenario tested in this run only. Validate against additional disruption types before committing to a reduction.
+                  Across {componentsWithExcess} component{componentsWithExcess === 1 ? "" : "s"} carrying inventory above both the {dohFloorDays}-day coverage floor and the statistical target, never below either. ⚠ Based on the disruption scenario tested in this run only. Validate against additional disruption types before committing to a reduction.
                 </p>
               </div>
             );
@@ -984,7 +984,7 @@ function SafetyStockPanel({ kpis, apiBase, hasRun, lanesData, locationMaterialsD
                       <td className="px-2 py-1.5 text-slate-400">
                         {s.worstFacility && s.by_facility.length > 1
                           ? `${s.worstFacility.facility} (${s.worstFacility.safety_margin_gap > 0 ? "+" : ""}${s.worstFacility.safety_margin_gap})`
-                          : "—"}
+                          : "-"}
                       </td>
                       <td className="px-2 py-1.5 text-right">
                         {(s.total_reducible_units || 0) > 0 ? (
@@ -993,7 +993,7 @@ function SafetyStockPanel({ kpis, apiBase, hasRun, lanesData, locationMaterialsD
                             <span className="text-slate-500"> / {formatCurrencyCompact(s.annual_carrying_savings_usd)}/yr</span>
                           </>
                         ) : (
-                          <span className="text-slate-600">—</span>
+                          <span className="text-slate-600">-</span>
                         )}
                       </td>
                     </tr>
@@ -1018,7 +1018,7 @@ function SafetyStockSummaryCard({ kpis, apiBase, hasRun, onNavigateToActions, la
     const { lanes, inventory, demand, demand_sigma, demand_by_facility, demand_sigma_by_facility, bom, unit_costs, unit_prices } = buildSafetyStockPayload(lanesData, locationMaterialsData, demandData, bomData, unitCostsData);
     if (lanes.length === 0 || inventory.length === 0 || Object.keys(demand).length === 0) {
       // Summary card silently stays empty if this run's network data isn't
-      // available yet — the Actions tab panel below surfaces the clear message.
+      // available yet, the Actions tab panel below surfaces the clear message.
       return;
     }
     setLoading(true);
@@ -1044,7 +1044,7 @@ function SafetyStockSummaryCard({ kpis, apiBase, hasRun, onNavigateToActions, la
         const data = await res.json();
         if (data.ok) setResult(data);
       } catch (e) {
-        // silent fail — summary card is non-critical
+        // silent fail, summary card is non-critical
       } finally {
         setLoading(false);
       }
@@ -1072,7 +1072,7 @@ function SafetyStockSummaryCard({ kpis, apiBase, hasRun, onNavigateToActions, la
         </span>
       </div>
       <p className="text-[11px] text-slate-500 mb-3 leading-relaxed">
-        Reflects the statistical buffer needed against normal demand and lead-time variability — independent of this run's specific outcome above.
+        Reflects the statistical buffer needed against normal demand and lead-time variability, independent of this run's specific outcome above.
       </p>
       {loading && <p className="text-xs text-slate-400">Calculating...</p>}
       {!loading && rec && (
@@ -1145,7 +1145,7 @@ function DisruptionSignalsPanel({ disruptionImpactData, runoutRiskData, executiv
           <div className="group relative inline-block">
             <p className="text-[10px] uppercase tracking-widest text-slate-400 cursor-help border-b border-dotted border-slate-600">Service Degradation</p>
             <div className="pointer-events-none invisible group-hover:visible opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute z-20 top-full left-0 mt-2 w-56 rounded-lg border border-lime-400/25 bg-[#0B0F13] px-3 py-2 text-[11px] leading-relaxed text-slate-200 shadow-xl shadow-black/40">
-              "pp" = percentage points below 100% on-time fulfillment — not a percent change. E.g. -6.3pp means service level is 6.3 points below full fulfillment.
+              "pp" = percentage points below 100% on-time fulfillment, not a percent change. E.g. -6.3pp means service level is 6.3 points below full fulfillment.
             </div>
           </div>
           <p className="text-3xl font-bold tracking-tight">
@@ -1153,7 +1153,7 @@ function DisruptionSignalsPanel({ disruptionImpactData, runoutRiskData, executiv
               const isDegraded = execOnTimePct < 97;
               const hasEarlyRisk = riskDistribution.high > 0 || riskDistribution.medium > 0;
               if (!hasNarrativeRun) {
-                return <span className="text-slate-400"><span className="opacity-40">—</span></span>;
+                return <span className="text-slate-400"><span className="opacity-40">-</span></span>;
               }
               if (isDegraded) {
                 return (
@@ -1181,7 +1181,7 @@ function DisruptionSignalsPanel({ disruptionImpactData, runoutRiskData, executiv
           <div className="group relative inline-block">
             <p className="text-[10px] uppercase tracking-widest text-slate-400 cursor-help border-b border-dotted border-slate-600">High-Risk SKUs</p>
             <div className="pointer-events-none invisible group-hover:visible opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute z-20 top-full right-0 mt-2 w-60 rounded-lg border border-lime-400/25 bg-[#0B0F13] px-3 py-2 text-[11px] leading-relaxed text-slate-200 shadow-xl shadow-black/40">
-              SKUs with risk level "High" only. Note: "SKUs at Runout Risk" on the Actions tab uses a broader definition — High + Medium — so the two counts won't match.
+              SKUs with risk level "High" only. Note: "SKUs at Runout Risk" on the Actions tab uses a broader definition, High + Medium, so the two counts won't match.
             </div>
           </div>
           <p className="text-3xl font-bold tracking-tight text-rose-400">{highRiskSkus.length}</p>
@@ -1217,7 +1217,7 @@ function DisruptionSignalsPanel({ disruptionImpactData, runoutRiskData, executiv
   );
 }
 
-function MaterialRiskPanel({ runoutRiskData, countermeasuresData, executiveKpis, kpis, apiBase, hasNarrativeRun, lanesData, locationMaterialsData, demandData, bomData, unitCostsData, outputUrls, simulationHistory, planReady }) {
+function MaterialRiskPanel({ onTimePct, runoutRiskData, countermeasuresData, executiveKpis, kpis, apiBase, hasNarrativeRun, lanesData, locationMaterialsData, demandData, bomData, unitCostsData, outputUrls, simulationHistory, planReady }) {
   const [mraTab, setMraTab] = React.useState("countermeasures");
   const [actionCount, setActionCount] = React.useState(null);
   const unitCosts = React.useMemo(() => {
@@ -1260,18 +1260,19 @@ function MaterialRiskPanel({ runoutRiskData, countermeasuresData, executiveKpis,
           <div className="group relative inline-block">
             <p className="text-[10px] uppercase tracking-widest text-slate-400 cursor-help border-b border-dotted border-slate-600">SKUs at Runout Risk</p>
             <div className="pointer-events-none invisible group-hover:visible opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute z-20 top-full left-0 mt-2 w-60 rounded-lg border border-lime-400/25 bg-[#0B0F13] px-3 py-2 text-[11px] leading-relaxed text-slate-200 shadow-xl shadow-black/40">
-              SKUs with risk level High or Medium. Note: "High-Risk SKUs" on the Intelligence tab counts High only — so the two counts won't match.
+              SKUs with risk level High or Medium. Note: "High-Risk SKUs" on the Intelligence tab counts High only, so the two counts won't match.
             </div>
           </div>
           <p className="text-3xl font-bold tracking-tight text-rose-400">{uniqueRunoutRiskSkus.length}</p>
         </div>
         <div className="bg-slate-900/50 border border-slate-600 hover:border-lime-400/60 hover:bg-slate-800/60 transition rounded-xl p-3">
           <p className="text-[10px] uppercase tracking-widest text-slate-400">Plants needing action</p>
-          <p className="text-3xl font-bold tracking-tight text-emerald-400">{actionCount == null ? "—" : actionCount}</p>
+          <p className="text-3xl font-bold tracking-tight text-emerald-400">{actionCount == null ? "-" : actionCount}</p>
         </div>
         <div className="bg-slate-900/50 border border-slate-600 hover:border-lime-400/60 hover:bg-slate-800/60 transition rounded-xl p-3">
-          <p className="text-[10px] uppercase tracking-widest text-slate-400">Service Level (On-Time)</p>
-          <p className="text-3xl font-bold tracking-tight text-sky-400">{formatPercent(execOnTimePct, { zeroIsDash: false, digits: 1 })}</p>
+          <p className="text-[10px] uppercase tracking-widest text-slate-400">On-time delivery</p>
+          {/* The Verdict's number (scorecard whole-run on-time), not a second service figure (Dec 19, 2026: 60% vs 66.3%). */}
+          <p className="text-3xl font-bold tracking-tight text-sky-400">{formatPercent(onTimePct ?? execOnTimePct, { zeroIsDash: false, digits: 1 })}</p>
         </div>
       </div>
 
@@ -1303,7 +1304,7 @@ function MaterialRiskPanel({ runoutRiskData, countermeasuresData, executiveKpis,
                 {uniqueRunoutRows.slice(0, 3).map((row, idx) => (
                   <li key={idx}>
                     <span className="font-semibold">{row.sku || row.SKU || "Unknown SKU"}</span>{" "}
-                    @ {row.facility || row.Facility || "Unknown facility"} —{" "}
+                    @ {row.facility || row.Facility || "Unknown facility"} -{" "}
                     <span className="text-rose-300">{row.risk_level || row.RiskLevel || "High"}</span>
                   </li>
                 ))}
@@ -1486,8 +1487,8 @@ function RunCard({ sim, globalIdx, svcLevel, ttr, onReloadRun, formatRunLabel })
 }
 
 const TOUR_STEPS_SIMULATION = [
-  { id: "scenario-builder", title: "Build a Disruption Scenario", body: "Define what breaks — which facility, how severe, how long. FOR-C simulates the downstream impact across your entire network.", target: "tour-scenario-builder", position: "bottom" },
-  { id: "disruption-signals", title: "Disruption Signals", body: "Instant KPI impact from the simulation — service degradation, revenue exposure, facilities impacted, high-risk SKUs.", target: "tour-disruption-signals", position: "bottom" },
+  { id: "scenario-builder", title: "Build a Disruption Scenario", body: "Define what breaks, which facility, how severe, how long. FOR-C simulates the downstream impact across your entire network.", target: "tour-scenario-builder", position: "bottom" },
+  { id: "disruption-signals", title: "Disruption Signals", body: "Instant KPI impact from the simulation, service degradation, revenue exposure, facilities impacted, high-risk SKUs.", target: "tour-disruption-signals", position: "bottom" },
   { id: "scenario-comparison", title: "Scenario Comparison", body: "Run two simulations and diff the outcomes. Find the sourcing strategy or mitigation path that wins on every KPI.", target: "tour-scenario-comparison", position: "top" },
 ];
 
@@ -1690,15 +1691,15 @@ export default function SimulationDashboard({
 
   // Shared reset used by both "Clear Active Scenario" (War Room) and
   // "Reset to Uploaded Files" (Simulation Inputs). Previously these two
-  // buttons each cleared a different, overlapping subset of scenario state —
+  // buttons each cleared a different, overlapping subset of scenario state -
   // one skipped the localStorage keys, the other skipped scenarioJson /
-  // selectedScenarioId — so a stale scenario could silently survive a
+  // selectedScenarioId, so a stale scenario could silently survive a
   // "reset" and reappear on next load. This clears everything, always.
   const clearActiveScenario = () => {
     try {
       localStorage.removeItem("forc_active_scenario");
       localStorage.removeItem("currentScenarioJSON");
-    } catch { /* localStorage unavailable — nothing to clean up */ }
+    } catch { /* localStorage unavailable, nothing to clean up */ }
     setScenarioData(null);
     setScenarioJson(null);
     setSelectedScenarioId("");
@@ -1724,7 +1725,7 @@ export default function SimulationDashboard({
         autoLoadedRef.current = false;
         handleFileChange(key, file);
       } else if (key && claimedKeys.has(key)) {
-        // Another file already claimed this slot — flag as unmatched rather
+        // Another file already claimed this slot, flag as unmatched rather
         // than silently overwrite, since we can't tell which one is intended.
         unmatched.push(file.name);
       } else {
@@ -1887,12 +1888,12 @@ export default function SimulationDashboard({
     reader.readAsText(files.lanes);
   }, [files.lanes]);
 
-  // Unit Costs — genuinely optional. Without real per-SKU pricing, the
+  // Unit Costs, genuinely optional. Without real per-SKU pricing, the
   // Safety Stock Optimizer's dollar figures were all defaulting to a flat
   // $30/unit regardless of what the SKU actually was (confirmed directly:
   // every recommendation's cost divided out to exactly ~$30.00/unit). This
   // lets a real cost sheet replace that fallback when provided, without
-  // requiring it — absence of this file changes nothing about existing
+  // requiring it, absence of this file changes nothing about existing
   // behavior, matching how Lanes already works.
   // Selling prices from this run's unit_prices file (sku, unit_price[, facility]); median per SKU.
   useEffect(() => {
@@ -1942,7 +1943,7 @@ export default function SimulationDashboard({
   }, []);
 
   const isRunning = simulationStatus === "running";
-  const statusLabel = simulationStatus === "idle" ? "Run Simulation" : simulationStatus === "running" ? "Running..." : simulationStatus === "done" ? "Run Again" : "Error — Retry";
+  const statusLabel = simulationStatus === "idle" ? "Run Simulation" : simulationStatus === "running" ? "Running..." : simulationStatus === "done" ? "Run Again" : "Error, Retry";
 
   const outputTypes = [
     { value: "inventory", label: "Inventory Levels" },
@@ -2027,7 +2028,7 @@ export default function SimulationDashboard({
         const realignAndStyle = (series, mode) => {
           const labels = series.labels || [];
           return (series.datasets || []).map((ds) => {
-            const sku = String(ds.label || "").split("—")[0].trim();
+            const sku = String(ds.label || "").split("-")[0].trim();
             const col = colorForSku(sku);
             const map = new Map(labels.map((l, i) => [l, ds.data?.[i] ?? 0]));
             return { ...ds, data: allLabels.map((l) => map.get(l) ?? 0), borderColor: col, backgroundColor: "transparent", borderWidth: 2, pointRadius: 0, tension: 0.25, borderDash: mode === "compare" ? [6, 4] : [] };
@@ -2168,7 +2169,7 @@ export default function SimulationDashboard({
   const narrativeHeadline = hasNarrativeRun ? (isHealthy ? "✅ Network Operating Normally" : "⚠️ Service Breakdown Detected") : "Run a Scenario to Generate Impact";
   const scenarioHadDisruption = (() => { try { const sc = JSON.parse(localStorage.getItem("forc_active_scenario") || "null"); return !!(sc && sc.disruptionScenarios && sc.disruptionScenarios.length); } catch { return false; } })();
   const narrativeSummary = hasNarrativeRun ? (isHealthy ? (scenarioHadDisruption ? `The network absorbed this disruption with no customer shortfall (service level ${execOnTimePct.toFixed(1)}%).${execTtsDays > 0 ? ` Buffer inventory covers about ${Math.round(execTtsDays)} more days at the current burn rate.` : ""} A longer or broader disruption would be needed to expose a gap.` : "The supply network is performing at full capacity with no material disruptions detected.") : `The network fulfilled demand but at a degraded service level of ${execOnTimePct.toFixed(1)}%. Backlog accumulated, recovery will take ${execTtrDays} days, and the network has ${execTtsDays} days of survival buffer remaining.`) : "Run a simulation to generate a live narrative of service impact, backlog risk, and recovery pressure.";
-  const narrativeWhyText = hasNarrativeRun ? (isHealthy ? "All customer commitments are being met on time. Inventory levels are healthy and the network has sufficient buffer to absorb minor disruptions." : "Fulfillment masked the problem—service degradation introduced real risk, backlog, and recovery cost.") : "This panel will translate simulation outputs into an executive-ready summary of what changed, why it matters, and what to do next.";
+  const narrativeWhyText = hasNarrativeRun ? (isHealthy ? "All customer commitments are being met on time. Inventory levels are healthy and the network has sufficient buffer to absorb minor disruptions." : "Fulfillment masked the problem, service degradation introduced real risk, backlog, and recovery cost.") : "This panel will translate simulation outputs into an executive-ready summary of what changed, why it matters, and what to do next.";
 
   const selectStyles = {
     control: (base) => ({ ...base, backgroundColor: "#e5e7eb", borderColor: "#cbd5e1", color: "#111827", boxShadow: "none" }),
@@ -2182,7 +2183,7 @@ export default function SimulationDashboard({
     multiValueRemove: (base) => ({ ...base, color: "#6b7280" }),
   };
 
-  console.log("[FORC-DEBUG] SimulationDashboard render — raw kpis prop:", kpis);
+  console.log("[FORC-DEBUG] SimulationDashboard render, raw kpis prop:", kpis);
 
   const executiveKpisForPanels = {
     serviceLevelPct: Number(kpis?.serviceLevelPct ?? kpis?.onTimeFulfillment ?? 0),
@@ -2269,8 +2270,8 @@ export default function SimulationDashboard({
                 { label: "Peak Backlog",        value: Math.round(execPeakBacklog).toLocaleString(),                                                                                color: isHealthy ? "text-emerald-300" : "text-amber-300", tip: "The highest backlog level reached at any point during the disruption, before recovery began." },
                 { label: "Time to Recover",     value: `${Math.round(execTtrDays)}d`,                                                                                               color: isHealthy ? "text-emerald-300" : "text-rose-300", tip: "Days from first service impact until the network's backlog returns to normal levels." },
                 { label: "Time to Survive",     value: `${Math.round(execTtsDays)}d`,                                                                                               color: isHealthy ? "text-emerald-300" : "text-purple-300", tip: "Days of buffer inventory remaining before the network would fully stock out, at the current burn rate." },
-                { label: "Worst Week",          value: (execWorstWeeklyPct > 0 || execFalseConfidenceDays > 0) ? `${Math.round(execWorstWeeklyPct)}%` : "—",                                                         color: isHealthy ? "text-emerald-300" : execWorstWeeklyPct < 50 ? "text-red-400" : "text-orange-300", tip: "Service level during the single worst week of the simulation window, vs. the overall average shown above." },
-                { label: "False Confidence",    value: (execFalseConfidenceDays > 0 && execWorstWeeklyPct < 99.5) ? `${Math.round(execFalseConfidenceDays)}d` : "—",                    color: isHealthy ? "text-emerald-300" : "text-orange-300", tip: "Days where the average service level still looked acceptable while backlog was already accumulating underneath it — the gap between 'looks fine on average' and 'is actually degrading.' Higher means the real problem stayed hidden longer." },
+                { label: "Worst Week",          value: (execWorstWeeklyPct > 0 || execFalseConfidenceDays > 0) ? `${Math.round(execWorstWeeklyPct)}%` : "-",                                                         color: isHealthy ? "text-emerald-300" : execWorstWeeklyPct < 50 ? "text-red-400" : "text-orange-300", tip: "Service level during the single worst week of the simulation window, vs. the overall average shown above." },
+                { label: "False Confidence",    value: (execFalseConfidenceDays > 0 && execWorstWeeklyPct < 99.5) ? `${Math.round(execFalseConfidenceDays)}d` : "-",                    color: isHealthy ? "text-emerald-300" : "text-orange-300", tip: "Days where the average service level still looked acceptable while backlog was already accumulating underneath it, the gap between 'looks fine on average' and 'is actually degrading.' Higher means the real problem stayed hidden longer." },
               ].map((kpi) => (
                 <div key={kpi.label} className={`rounded-xl border bg-black/20 p-3 ${isHealthy ? "border-emerald-900/40" : "border-slate-700/50"}`}>
                   <div className="group relative inline-block">
@@ -2288,11 +2289,11 @@ export default function SimulationDashboard({
               <p className="text-[10px] uppercase tracking-wide text-slate-500 mb-2">Run Context</p>
               <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-center">
                 {[
-                  { label: "Simulation Start", value: (runKpis?.simulationStartDate ?? kpis?.simulationStartDate) ?? "—" },
-                  { label: "Horizon", value: (runKpis?.horizonWeeks ?? kpis?.horizonWeeks) ? `${runKpis?.horizonWeeks ?? kpis?.horizonWeeks}w` : "—" },
-                  { label: "Disruption Start", value: (runKpis?.disruptionStartDate ?? kpis?.disruptionStartDate) ?? "—" },
-                  { label: "First Service Impact", value: (runKpis?.firstServiceImpactDate ?? kpis?.firstServiceImpactDate) ?? "—" },
-                  { label: "Simulation End", value: (runKpis?.simulationEndDate ?? kpis?.simulationEndDate) ?? "—" },
+                  { label: "Simulation Start", value: (runKpis?.simulationStartDate ?? kpis?.simulationStartDate) ?? "-" },
+                  { label: "Horizon", value: (runKpis?.horizonWeeks ?? kpis?.horizonWeeks) ? `${runKpis?.horizonWeeks ?? kpis?.horizonWeeks}w` : "-" },
+                  { label: "Disruption Start", value: (runKpis?.disruptionStartDate ?? kpis?.disruptionStartDate) ?? "-" },
+                  { label: "First Service Impact", value: (runKpis?.firstServiceImpactDate ?? kpis?.firstServiceImpactDate) ?? "-" },
+                  { label: "Simulation End", value: (runKpis?.simulationEndDate ?? kpis?.simulationEndDate) ?? "-" },
                 ].map((item) => (
                   <div key={item.label}>
                     <p className="text-[10px] text-slate-500">{item.label}</p>
@@ -2307,7 +2308,7 @@ export default function SimulationDashboard({
                 <p className="text-[10px] uppercase tracking-widest text-rose-400 mb-0.5">🌉 Scenario Bridge Inventory</p>
                 <p className="text-sm font-semibold text-white mb-1">What This Disruption Actually Cost You</p>
                 <p className="text-[11px] text-slate-500 mb-3 leading-relaxed max-w-xl">
-                  Derived directly from this run's simulated shortfall — not a statistical estimate. Unlike Safety Stock Optimization above (which reflects steady-state variability and looks the same for any run), this is zero for a calm baseline and non-zero specifically because this scenario caused real unfulfilled demand.
+                  Derived directly from this run's simulated shortfall, not a statistical estimate. Unlike Safety Stock Optimization above (which reflects steady-state variability and looks the same for any run), this is zero for a calm baseline and non-zero specifically because this scenario caused real unfulfilled demand.
                 </p>
                 <div className="space-y-1.5">
                   {kpis.bridgeInventoryBySku.slice(0, 5).map((r) => (
@@ -2476,11 +2477,12 @@ export default function SimulationDashboard({
     <>
     <OptimizeRun apiBase={API_BASE} outputUrls={outputUrls} simulationHistory={simulationHistory} hasRun={hasNarrativeRun} onResult={setPlanReady} />
     <details className="rounded-xl border border-slate-800 bg-slate-950/45 p-4 mb-4">
-      <summary className="cursor-pointer text-sm font-semibold text-slate-100">Decision window: when does acting stop working?</summary>
+      <summary className="cursor-pointer text-sm font-semibold text-slate-100">Cost of waiting: when does acting stop working?</summary>
       <p className="text-xs text-slate-400 mt-2">This replays the scenario many times, so it takes a few minutes the first time and is saved afterwards. Run it ahead of a meeting.</p>
       <CostOfWaiting apiBase={API_BASE} outputUrls={outputUrls} simulationHistory={simulationHistory} hasRun={hasNarrativeRun} />
     </details>
     <MaterialRiskPanel
+      onTimePct={verdictPct}
       runoutRiskData={runoutRiskData}
       countermeasuresData={countermeasuresData}
       executiveKpis={executiveKpisForPanels}
@@ -2672,11 +2674,11 @@ export default function SimulationDashboard({
             <p className="text-xs text-slate-500 uppercase tracking-wide mb-2">Run Context</p>
             <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-center">
               {[
-                { label: "Simulation Start", value: (runKpis?.simulationStartDate ?? kpis?.simulationStartDate) ?? "—" },
-                { label: "Horizon", value: (runKpis?.horizonWeeks ?? kpis?.horizonWeeks) ? `${runKpis?.horizonWeeks ?? kpis?.horizonWeeks}w` : "—" },
-                { label: "Disruption Start", value: (runKpis?.disruptionStartDate ?? kpis?.disruptionStartDate) ?? "—" },
-                { label: "First Service Impact", value: (runKpis?.firstServiceImpactDate ?? kpis?.firstServiceImpactDate) ?? "—" },
-                { label: "Simulation End", value: (runKpis?.simulationEndDate ?? kpis?.simulationEndDate) ?? "—" },
+                { label: "Simulation Start", value: (runKpis?.simulationStartDate ?? kpis?.simulationStartDate) ?? "-" },
+                { label: "Horizon", value: (runKpis?.horizonWeeks ?? kpis?.horizonWeeks) ? `${runKpis?.horizonWeeks ?? kpis?.horizonWeeks}w` : "-" },
+                { label: "Disruption Start", value: (runKpis?.disruptionStartDate ?? kpis?.disruptionStartDate) ?? "-" },
+                { label: "First Service Impact", value: (runKpis?.firstServiceImpactDate ?? kpis?.firstServiceImpactDate) ?? "-" },
+                { label: "Simulation End", value: (runKpis?.simulationEndDate ?? kpis?.simulationEndDate) ?? "-" },
               ].map((item) => (
                 <div key={item.label}>
                   <p className="text-[10px] text-slate-500">{item.label}</p>
@@ -2763,7 +2765,7 @@ export default function SimulationDashboard({
 
         <div className="mt-4">
           <label htmlFor="scenario-config-name-input" className="text-xs text-slate-400 mb-1 block">
-            Save Scenario Config As <span className="text-slate-500">(a reusable disruption setup — different from Run Name above)</span>
+            Save Scenario Config As <span className="text-slate-500">(a reusable disruption setup, different from Run Name above)</span>
           </label>
           <div className="flex flex-wrap gap-2 items-center text-xs">
             <input
@@ -3247,7 +3249,7 @@ export default function SimulationDashboard({
                         )}
                         {folderDropSummary.unmatched.length > 0 && (
                           <p className="text-amber-400">
-                            Could not match: {folderDropSummary.unmatched.join(", ")} — upload these individually.
+                            Could not match: {folderDropSummary.unmatched.join(", ")}, upload these individually.
                           </p>
                         )}
                       </>
@@ -3276,7 +3278,7 @@ export default function SimulationDashboard({
                 <label htmlFor="run-name-input" className="text-xs text-slate-400 mb-1 block">Run Name (optional)</label>
                 <input id="run-name-input" type="text" value={runName} onChange={(e) => setRunName(e.target.value)} placeholder="Name this run (e.g. Taiwan Blockade July)" className="w-full px-3 py-2 rounded-lg text-sm bg-slate-800 border border-slate-600 text-slate-200 placeholder-slate-500 focus:outline-none focus:border-lime-400" />
               </div>
-              <button type="button" onClick={() => { clearActiveScenario(); alert("✅ Reset — next run will use uploaded files only, no War Game scenario applied."); }} className="mt-3 w-full py-2 rounded-xl text-xs font-semibold border transition" style={{ borderColor: "#2A3542", color: "#94a3b8", background: "rgba(2,6,23,0.45)" }}>
+              <button type="button" onClick={() => { clearActiveScenario(); alert("✅ Reset, next run will use uploaded files only, no War Game scenario applied."); }} className="mt-3 w-full py-2 rounded-xl text-xs font-semibold border transition" style={{ borderColor: "#2A3542", color: "#94a3b8", background: "rgba(2,6,23,0.45)" }}>
                 🔄 Reset to Uploaded Files
               </button>
               <button

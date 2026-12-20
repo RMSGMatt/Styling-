@@ -1,5 +1,5 @@
 // src/components/ThreatIntelPanel.jsx
-// Standalone live threat feed — fetches GDACS, USGS, NOAA independently.
+// Standalone live threat feed, fetches GDACS, USGS, NOAA independently.
 // Drop below the MapView container. No props required.
 
 import React, { useEffect, useState, useCallback } from "react";
@@ -105,7 +105,7 @@ export default function ThreatIntelPanel() {
             id:     `usgs-${f.id || Math.random()}`,
             source: "USGS",
             emoji:  mag >= 7 ? "🔴" : mag >= 6 ? "🟠" : "🟡",
-            label:  `M${mag.toFixed(1)} — ${(f.properties?.place || "Unknown").slice(0, 45)}`,
+            label:  `M${mag.toFixed(1)}, ${(f.properties?.place || "Unknown").slice(0, 45)}`,
             region: "",
             sev,
           });

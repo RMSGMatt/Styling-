@@ -58,7 +58,7 @@ export default function ReportsView({ simulationHistory, apiBase }) {
     return simulationHistory[0];
   }, [hasReports, simulationHistory]);
 
-  const latestTs = latestRun?.timestamp ? formatTimestamp(latestRun.timestamp) : "—";
+  const latestTs = latestRun?.timestamp ? formatTimestamp(latestRun.timestamp) : "-";
   const latestStatus = latestRun?.status || "done";
 
   const activeScenarioName = (() => {
@@ -137,7 +137,7 @@ export default function ReportsView({ simulationHistory, apiBase }) {
           : "bg-gray-50 text-gray-500 border-gray-200")
       }
     >
-      <span>{ready ? "✅" : "—"}</span>
+      <span>{ready ? "✅" : "-"}</span>
       <span>{label}</span>
     </div>
   );
@@ -154,7 +154,7 @@ export default function ReportsView({ simulationHistory, apiBase }) {
               </div>
               <h1 className="text-3xl font-bold mt-2">📊 Simulation Reports</h1>
               <p className="text-sm opacity-90 mt-2 max-w-2xl">
-                Download complete report packs from your simulation runs—core outputs,
+                Download complete report packs from your simulation runs, core outputs,
                 risk insights, and supporting datasets.
               </p>
             </div>
@@ -220,7 +220,7 @@ export default function ReportsView({ simulationHistory, apiBase }) {
                     bbi >= 60 ? "bg-white border-amber-400 text-amber-700" :
                     "bg-white border-red-400 text-red-700"
                   }`}>
-                    {bbiLoading ? "..." : bbi !== null ? Math.round(bbi) : "—"}
+                    {bbiLoading ? "..." : bbi !== null ? Math.round(bbi) : "-"}
                   </div>
                   <div>
                     <p className="text-xs uppercase tracking-widest text-gray-400 mb-1">Network Resilience Score</p>

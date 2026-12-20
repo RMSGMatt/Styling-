@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // SupplierScreeningPanel.jsx
-// FOR-C Risk Intelligence — Supplier List Screening
+// FOR-C Risk Intelligence, Supplier List Screening
 //
 // Upload a customer's actual supplier list (CSV: supplier_name,
 // country_code, commodity_category) and screen every row against UFLPA,
@@ -14,7 +14,7 @@ import { riskColor100 as riskColor, riskLabel100 as riskLabel } from "./riskScor
 
 const API_BASE = getApiBase();
 
-// riskColor/riskLabel now imported from riskScoreEngine.js — see
+// riskColor/riskLabel now imported from riskScoreEngine.js, see
 // CorridorRiskPanel.jsx for why this was consolidated.
 
 const SAMPLE_CSV = `supplier_name,country_code,commodity_category
@@ -100,7 +100,7 @@ export default function SupplierScreeningPanel() {
       <div style={S.header}>
         <div style={{ fontSize: 15, color: "#94A3B8", lineHeight: 1.6 }}>
           Upload your actual supplier list and screen every row against the same
-          authoritative signals used throughout Risk Intelligence — UFLPA Entity List,
+          authoritative signals used throughout Risk Intelligence, UFLPA Entity List,
           State Department Travel Advisories, and AI-scored corridor risk. Results are
           sorted highest-risk-first; hard compliance flags always sort to the top.
         </div>
@@ -275,7 +275,7 @@ export default function SupplierScreeningPanel() {
 
                       <div style={{ textAlign: "center", minWidth: 70 }}>
                         <div style={{ fontSize: 20, fontWeight: 600, color, lineHeight: 1 }}>
-                          {r.corridor_score ?? "—"}
+                          {r.corridor_score ?? "-"}
                         </div>
                         <div style={{ fontSize: 10, letterSpacing: "0.08em", textTransform: "uppercase", color }}>
                           {riskLabel(r.corridor_score)}

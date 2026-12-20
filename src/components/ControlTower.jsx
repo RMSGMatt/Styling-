@@ -62,7 +62,7 @@ function UpgradeCtaCard({ plan, onUpgrade }) {
       }}
     >
       <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 6, color: "#E2E8F0" }}>
-        🔒 Simulation Repository is Pro+
+        🔒 Simulation History is Pro+
       </div>
       <div style={{ color: "#94A3B8", lineHeight: 1.4, marginBottom: 12 }}>
         Upgrade to view past runs, download outputs, and access reporting features.
@@ -165,7 +165,7 @@ function KpiCard({ value, label, risk, trend, deltaText }) {
 const SITE_TYPE_LABEL = { supplier: "Supplier site", plant: "Plant", dc: "Distribution center", customer: "Customer site" };
 
 function FacilityDrawer({ facility, snapshot, exposure, risk, siteParts, onOpenRisk, onSimulate, onClose }) {
-  const name = String(facility || "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  const name = String(facility || "");
   const siteInfo = (exposure?.sites || []).find((x) => x.name === facility);
   const exps = (exposure?.exposures || []).filter((e) => e.site === facility);
   const fStat = snapshot?.sites?.facilities?.[facility];
@@ -238,7 +238,7 @@ function FacilityDrawer({ facility, snapshot, exposure, risk, siteParts, onOpenR
                 {siteParts.slice(0, 6).map((p) => (
                   <li key={p.sku} className="flex items-center gap-2 text-sm" style={{ color: "#E2E8F0" }}>
                     <span className="text-xs font-bold rounded-md px-1.5 py-0.5" style={{ background: "rgba(239,68,68,0.12)", color: p.below_safety || (p.days_cover != null && p.days_cover < 7) ? "#EF4444" : "#F59E0B" }}>{p.days_cover != null ? `${p.days_cover}d` : "n/a"}</span>
-                    <span className="flex-1 min-w-0 truncate">{p.sku.replace(/_/g, " ")}{p.below_safety ? " (below safety)" : ""}</span>
+                    <span className="flex-1 min-w-0 truncate">{p.sku}{p.below_safety ? " (below safety)" : ""}</span>
                     <span className="text-xs rounded-md px-1.5 py-0.5 border shrink-0" style={{ color: p.color, borderColor: `${p.color}66` }} title={p.commodity_label}>{p.score}</span>
                   </li>
                 ))}
@@ -285,21 +285,21 @@ function deriveAlerts(kpis) {
   const revenue = parseFloat(kpis.revenueAtRisk?.replace(/[$M]/g, ""));
   const incidents = parseInt(kpis.activeIncidents);
 
-  if (svc < 94) alerts.push({ id: "svc-escalate", level: "escalate", kpi: "Service Level", value: kpis.serviceLevel, action: "Escalate to VP Ops — contractual SLA breach imminent." });
+  if (svc < 94) alerts.push({ id: "svc-escalate", level: "escalate", kpi: "Service Level", value: kpis.serviceLevel, action: "Escalate to VP Ops, contractual SLA breach imminent." });
   else if (svc < 96) alerts.push({ id: "svc-act", level: "act", kpi: "Service Level", value: kpis.serviceLevel, action: "Review top 5 backorder SKUs and authorize expedite freight." });
-  else if (svc < 97) alerts.push({ id: "svc-watch", level: "watch", kpi: "Service Level", value: kpis.serviceLevel, action: "Monitor daily — trending toward threshold." });
+  else if (svc < 97) alerts.push({ id: "svc-watch", level: "watch", kpi: "Service Level", value: kpis.serviceLevel, action: "Monitor daily, trending toward threshold." });
 
   if (backorders > 1500) alerts.push({ id: "bo-escalate", level: "escalate", kpi: "Backorders", value: kpis.backorders, action: "Escalate: backlog at risk of customer cancellations." });
   else if (backorders > 1000) alerts.push({ id: "bo-act", level: "act", kpi: "Backorders", value: kpis.backorders, action: "Authorize overtime or premium freight to clear backlog within 48hrs." });
-  else if (backorders > 800) alerts.push({ id: "bo-watch", level: "watch", kpi: "Backorders", value: kpis.backorders, action: "Watch — backlog building toward action threshold." });
+  else if (backorders > 800) alerts.push({ id: "bo-watch", level: "watch", kpi: "Backorders", value: kpis.backorders, action: "Watch, backlog building toward action threshold." });
 
-  if (revenue > 5) alerts.push({ id: "rev-escalate", level: "escalate", kpi: "Revenue at Risk", value: kpis.revenueAtRisk, action: "Escalate to CFO — exposure exceeds $5M threshold." });
+  if (revenue > 5) alerts.push({ id: "rev-escalate", level: "escalate", kpi: "Revenue at Risk", value: kpis.revenueAtRisk, action: "Escalate to CFO, exposure exceeds $5M threshold." });
   else if (revenue > 4) alerts.push({ id: "rev-act", level: "act", kpi: "Revenue at Risk", value: kpis.revenueAtRisk, action: "Identify top exposed customer accounts and initiate triage." });
-  else if (revenue > 3) alerts.push({ id: "rev-watch", level: "watch", kpi: "Revenue at Risk", value: kpis.revenueAtRisk, action: "Watch — revenue exposure trending upward." });
+  else if (revenue > 3) alerts.push({ id: "rev-watch", level: "watch", kpi: "Revenue at Risk", value: kpis.revenueAtRisk, action: "Watch, revenue exposure trending upward." });
 
   if (incidents > 150) alerts.push({ id: "inc-escalate", level: "escalate", kpi: "Active Incidents", value: kpis.activeIncidents, action: "Escalate: incident volume indicates systemic network stress." });
   else if (incidents > 120) alerts.push({ id: "inc-act", level: "act", kpi: "Active Incidents", value: kpis.activeIncidents, action: "Assign incident owners and set 24hr resolution targets." });
-  else if (incidents > 100) alerts.push({ id: "inc-watch", level: "watch", kpi: "Active Incidents", value: kpis.activeIncidents, action: "Watch — incident count above normal baseline." });
+  else if (incidents > 100) alerts.push({ id: "inc-watch", level: "watch", kpi: "Active Incidents", value: kpis.activeIncidents, action: "Watch, incident count above normal baseline." });
 
   return alerts;
 }
@@ -313,10 +313,10 @@ const ALERT_CONFIG = {
 // ── KPI severity color lookup ────────────────────────────────────────────────
 // Network Health Summary's KPI numbers used to have fixed colors (Service
 // Level always lime, Revenue always amber, etc.) regardless of the actual
-// value — which meant a KPI could read as "fine" in green right above the
+// value, which meant a KPI could read as "fine" in green right above the
 // exact same KPI flagged WATCH/ACT in the unified attention panel below it.
-// This derives the color from deriveAlerts() — the same function the
-// attention panel uses — so both surfaces always agree by construction
+// This derives the color from deriveAlerts(), the same function the
+// attention panel uses, so both surfaces always agree by construction
 // instead of by two people independently picking colors that could drift.
 // Prefix matches deriveAlerts()'s own id convention (svc-/bo-/rev-/inc-).
 function kpiSeverityColor(kpis, idPrefix) {
@@ -326,14 +326,14 @@ function kpiSeverityColor(kpis, idPrefix) {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // UnifiedAttentionPanel
-// Replaces what were three separate surfaces — the AI narrative paragraph,
-// the KPI-derived AlertStrip, and Risk Intelligence's trigger banner — with
+// Replaces what were three separate surfaces, the AI narrative paragraph,
+// the KPI-derived AlertStrip, and Risk Intelligence's trigger banner, with
 // one panel, one severity vocabulary (reusing ALERT_CONFIG's existing
 // watch/act/escalate tiers), and one dismiss/collapse state.
 //
 // Real constraint worth being explicit about: the narrative paragraph itself
 // (ctNarrative) is generated server-side from businessKpis alone via
-// POST /api/control-tower/narrative — it cannot be made to also reference
+// POST /api/control-tower/narrative, it cannot be made to also reference
 // Risk Intelligence signals without a backend/prompt change. What's unified
 // here is everything on the frontend: the discrete alert list below the
 // narrative now merges both KPI-derived alerts and forward-looking risk
@@ -342,7 +342,7 @@ function kpiSeverityColor(kpis, idPrefix) {
 //
 // Severity mapping for risk triggers, since evaluateTriggers() only has two
 // non-nominal states: "triggered" -> ACT (actionable now), "watch"/Building
-// -> WATCH (early signal). Neither maps to ESCALATE — that tier is currently
+// -> WATCH (early signal). Neither maps to ESCALATE, that tier is currently
 // KPI-only, since the risk engine has no "worse than triggered" state.
 // ─────────────────────────────────────────────────────────────────────────────
 const SEVERITY_ORDER = { escalate: 0, act: 1, watch: 2 };
@@ -358,7 +358,7 @@ const ATTENTION_GROUPS = [
 
 // "MCU at KY (3.0 days)": part first, the plant's short name, and days on hand.
 function partLabel(p) {
-  const nm = (x) => String(x || "").replace(/_/g, " ").trim();
+  const nm = (x) => String(x || "").trim();
   const site = nm(p.facility).replace(/^TIER\s*1\s+PLANT\s+/i, "").replace(/^PLANT\s+/i, "");
   const doh = typeof p.current_doh === "number" ? ` (${p.current_doh.toFixed(1)} days)` : "";
   return p.sku ? `${nm(p.sku)} at ${site}${doh}` : nm(p.title);
@@ -436,7 +436,7 @@ function UnifiedAttentionPanel({ kpis, alertsOverride, hasKpiData, ctNarrative, 
 
   // Note: sourceMock is deliberately false here even though the data comes
   // from a manual CSV upload. sourceMock drives the "SAMPLE" disclosure,
-  // which means "this is placeholder/demo data, don't trust it as real" —
+  // which means "this is placeholder/demo data, don't trust it as real" -
   // that's true of Risk Intelligence's USE_MOCK_DATA signals, but not true
   // here. A user's uploaded inventory CSV is real data, just not
   // continuously synced. The "· CSV" vs "· Live" suffix communicates
@@ -479,17 +479,18 @@ function UnifiedAttentionPanel({ kpis, alertsOverride, hasKpiData, ctNarrative, 
     );
   }
 
-  // Summary line — highest severity present drives the header color/label.
+  // Summary line, highest severity present drives the header color/label.
   const topSeverity = escalateCount > 0 ? "escalate" : actCount > 0 ? "act" : "watch";
   const topCfg = ALERT_CONFIG[topSeverity];
   const summaryParts = [];
-  if (escalateCount) summaryParts.push(`${escalateCount} escalate`);
-  if (actCount) summaryParts.push(`${actCount} act`);
+  // Severity words, not "act": "Act" is the decision word used by the alert band and Early Warning (Dec 19, 2026).
+  if (escalateCount) summaryParts.push(`${escalateCount} severe`);
+  if (actCount) summaryParts.push(`${actCount} elevated`);
   if (watchCount) summaryParts.push(`${watchCount} watch`);
 
   return (
     <div className="rounded-2xl mb-5 overflow-hidden" style={{ background: "#0d3d2e", border: "1px solid rgba(159,214,58,0.2)" }}>
-      {/* Narrative headline — server-generated from business KPIs */}
+      {/* Narrative headline, server-generated from business KPIs */}
       {hasNarrative && (
         <div id="tour-narrative" className="px-5 py-4">
           <div className="flex items-start gap-3">
@@ -498,10 +499,10 @@ function UnifiedAttentionPanel({ kpis, alertsOverride, hasKpiData, ctNarrative, 
               style={{ width: 36, height: 36, background: "#0B0F13", border: "1px solid rgba(159,214,58,0.5)" }}
               title="FOR-C Network Intelligence"
             >
-              {/* Custom brain icon — an emoji glyph here rendered as an
+              {/* Custom brain icon, an emoji glyph here rendered as an
                   illegible pink blob depending on the OS/browser's emoji
                   font. This is a simplified two-hemisphere outline (fold
-                  detail dropped — it just reads as noise at this size) in
+                  detail dropped, it just reads as noise at this size) in
                   the Heroicons stroke style already used elsewhere, on a
                   dark badge for contrast against the card's green background. */}
               <svg viewBox="0 0 24 24" fill="none" stroke="#9FD63A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="21" height="21">
@@ -524,7 +525,7 @@ function UnifiedAttentionPanel({ kpis, alertsOverride, hasKpiData, ctNarrative, 
         </div>
       )}
 
-      {/* Merged alert list — collapsed to one summary row by default */}
+      {/* Merged alert list, collapsed to one summary row by default */}
       {items.length > 0 && (
         <div id="tour-alerts" style={{ borderTop: hasNarrative ? "1px solid rgba(159,214,58,0.15)" : "none" }}>
           <button
@@ -535,7 +536,7 @@ function UnifiedAttentionPanel({ kpis, alertsOverride, hasKpiData, ctNarrative, 
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-base">{topCfg.icon}</span>
               <span className="text-sm font-semibold truncate" style={{ color: topCfg.color }}>
-                {summaryParts.join(" · ")} · {items.length} signal{items.length > 1 ? "s" : ""} to review
+                {items.length} KPI and risk signal{items.length > 1 ? "s" : ""} behind this summary{summaryParts.length ? ` (${summaryParts.join(", ")})` : ""}
               </span>
               {anyMock && (
                 <span
@@ -773,7 +774,7 @@ function NetworkRiskCard({ risk, state, onSelectSite, onOpenRisk }) {
           <li key={r.name} className="rounded-xl px-3 py-2 flex items-start gap-3 cursor-pointer" style={{ background: "rgba(2,6,23,0.35)" }} onClick={() => onSelectSite && onSelectSite(r.name)}>
             <span className="mt-0.5 shrink-0 text-xs font-bold rounded-md px-2 py-0.5" style={{ background: `${riskTone(r.country_score)}22`, color: riskTone(r.country_score) }} title={`Country risk ${r.country_label}`}>{r.country_score}</span>
             <span className="min-w-0">
-              <span className="block text-sm font-semibold" style={{ color: "#E2E8F0" }}>{r.name.replace(/_/g, " ")} <span className="font-normal" style={{ color: "#64748B" }}>{r.country}</span>
+              <span className="block text-sm font-semibold" style={{ color: "#E2E8F0" }}>{r.name} <span className="font-normal" style={{ color: "#64748B" }}>{r.country}</span>
                 {r.live_hazard && <RiskTag tone="#F59E0B">Live hazard</RiskTag>}
                 {(r.status === "bad" || r.status === "watch") && <RiskTag tone={r.status === "bad" ? "#EF4444" : "#F59E0B"}>Open issues</RiskTag>}
                 {r.advisory_level >= 3 && <RiskTag tone="#EF4444">Advisory L{r.advisory_level}</RiskTag>}
@@ -1502,7 +1503,7 @@ export default function ControlTower({
     const ex = [];
     const sites = exposure?.sites || [];
     const sup = sites.find((s) => s.status === "bad" && !/PLANT|OEM/i.test(s.name)) || sites.find((s) => /SUPPLIER|STERIL|MILL|DISTRIB|VENDOR/i.test(s.name));
-    if (sup) ex.push(`What if ${sup.name.replace(/_/g, " ")} is down for six weeks?`);
+    if (sup) ex.push(`What if ${sup.name} is down for six weeks?`);
     const c = netCommodities.find((x) => (x.score ?? 0) >= 55) || netCommodities[0];
     if (c) ex.push(`What happens if ${c.label} supply is cut in half for a month?`);
     ex.push("Which customer gets hit first if our thinnest part runs out?");
@@ -1724,7 +1725,8 @@ export default function ControlTower({
                 >
                   🚨 Early Warning
                   {cpUnseen > 0 && !(snapshot && netCommodities.length > 0 && !netCommodities.some((c) => c.key === "semiconductors_mlcc")) && (
-                    <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: "#111B21", background: "#F87171", borderRadius: 8, padding: "1px 7px" }}>{cpUnseen}</span>
+                    // Unread alerts, not decisions: the alert band owns the decision count, so this badge is quiet and says "new" (Dec 19, 2026).
+                    <span title={`${cpUnseen} unread alert${cpUnseen === 1 ? "" : "s"}`} style={{ marginLeft: 8, fontSize: 11, fontWeight: 600, color: "#CBD5E1", background: "rgba(148,163,184,0.18)", border: "1px solid rgba(148,163,184,0.35)", borderRadius: 8, padding: "0 6px" }}>{cpUnseen} new</span>
                   )}
                 </a>
               </li>
@@ -1986,7 +1988,7 @@ export default function ControlTower({
                           )}
                           {Array.isArray(snapshot.usage_checks) && snapshot.usage_checks.length > 0 && (() => {
                             const c = snapshot.usage_checks;
-                            const nm = (x) => String(x || "").replace(/_/g, " ");
+                            const nm = (x) => String(x || "");
                             const top = c[0];
                             return (
                               <details className="mt-1 text-xs" style={{ color: "#FCD34D" }}>
@@ -2162,7 +2164,7 @@ export default function ControlTower({
           {activeView === "simulations" && (
             <section className="mt-2">
               <div className="flex items-center justify-between mb-3">
-                <h2 className="text-xl font-semibold" style={{ color: "#9FD63A" }}>🧪 Simulation Repository</h2>
+                <h2 className="text-xl font-semibold" style={{ color: "#9FD63A" }}>🧪 Simulation History</h2>
                 {!proPlus && (
                   <button onClick={goToBilling} className="rounded-xl border px-3 py-1.5 text-sm font-semibold transition" style={{ color: "#9FD63A", borderColor: "rgba(159,214,58,0.35)", background: "rgba(9,25,19,0.5)" }}>
                     Upgrade

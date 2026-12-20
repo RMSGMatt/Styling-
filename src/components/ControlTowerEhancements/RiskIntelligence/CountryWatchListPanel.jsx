@@ -1,16 +1,16 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // CountryWatchListPanel.jsx
-// FOR-C Risk Intelligence — Country Watch List
+// FOR-C Risk Intelligence, Country Watch List
 //
 // A standing, commodity-agnostic risk ranking of every tracked origin
 // country. Unlike Corridor Risk (single-country lookup) or Best Place to
 // Buy (commodity-specific sourcing recommendation), this view answers a
 // simpler standing question: "which countries carry the most country-level
-// risk, period — regardless of what I'm sourcing from them?"
+// risk, period, regardless of what I'm sourcing from them?"
 //
 // Reuses the existing /api/risk-intelligence/corridor endpoint with a
 // neutral weighting that EXCLUDES the two genuinely commodity-specific
-// variables (tariff, substitutability) — geopolitical alignment, political
+// variables (tariff, substitutability), geopolitical alignment, political
 // stability, natural disaster exposure, chokepoint exposure, and
 // infrastructure quality are properties of the country itself, not the
 // product moving through it.
@@ -54,7 +54,7 @@ const GENERIC_WEIGHTS = {
   substitutability:     0,
 };
 
-// riskColor/riskLabel now imported from riskScoreEngine.js — see
+// riskColor/riskLabel now imported from riskScoreEngine.js, see
 // CorridorRiskPanel.jsx for why this was consolidated.
 
 export default function CountryWatchListPanel({ onSelectCountry }) {
@@ -160,7 +160,7 @@ export default function CountryWatchListPanel({ onSelectCountry }) {
     <div style={S.wrap}>
       <div style={S.header}>
         <div style={{ fontSize: 15, color: "#94A3B8", lineHeight: 1.6 }}>
-          A standing, commodity-agnostic risk ranking of every tracked sourcing country —
+          A standing, commodity-agnostic risk ranking of every tracked sourcing country -
           geopolitical alignment, political stability, natural disaster exposure, chokepoint
           dependency, and infrastructure quality. This reflects country-level risk only;
           it does not factor in tariffs or product-specific substitutability, since those
@@ -252,7 +252,7 @@ export default function CountryWatchListPanel({ onSelectCountry }) {
                 if (entry.compositeScore === null) {
                   return (
                     <div key={entry.origin.code} style={{ padding: "10px 14px", background: "rgba(2,6,23,0.4)", border: "0.5px solid rgba(148,163,184,0.12)", borderRadius: 8, fontSize: 13, color: "rgba(148,163,184,0.3)" }}>
-                      {entry.origin.flag} {entry.origin.name} — scoring unavailable
+                      {entry.origin.flag} {entry.origin.name}, scoring unavailable
                     </div>
                   );
                 }

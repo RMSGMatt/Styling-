@@ -11,7 +11,7 @@
 // way to show that. This shows it directly.
 //
 // Only signals carrying `previousValue` on their detail object (set when
-// a signal is accuracy-reviewed, see signalSources.js) contribute a bar —
+// a signal is accuracy-reviewed, see signalSources.js) contribute a bar -
 // everything else is grouped into a single "not yet reviewed" note so
 // the chart never implies a signal was checked when it wasn't.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -40,7 +40,7 @@ function buildSteps(breakdown, detailData, currentComposite) {
     });
   }
 
-  // Biggest movers first — that's the point of the chart.
+  // Biggest movers first, that's the point of the chart.
   items.sort((a, b) => Math.abs(b.deltaPoints) - Math.abs(a.deltaPoints));
 
   const currentPoints = Math.round(currentComposite * 100);
@@ -104,7 +104,7 @@ export default function SignalContributionWaterfall({ breakdown, detailData, cur
       {steps.length === 0 ? (
         <p style={{ fontSize: 13, color: "#94A3B8", margin: "8px 0 0" }}>
           {reviewedCount > 0
-            ? "All reviewed signals confirmed unchanged — no movement to show."
+            ? "All reviewed signals confirmed unchanged, no movement to show."
             : "No signals in this layer have been accuracy-reviewed yet."}
         </p>
       ) : (

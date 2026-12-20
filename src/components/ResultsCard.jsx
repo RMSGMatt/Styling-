@@ -75,7 +75,7 @@ export default function ResultsCard({ runs = [], title = "Results", subtitle, hi
                 <td className={`${tdClass} font-medium text-slate-300`}>{k.replace(/_/g," ")}</td>
                 {cols.map((r) => (
                   <td key={`${r.id}-${k}`} className={tdClass}>
-                    {r.kpis?.[k] ?? "—"}
+                    {r.kpis?.[k] ?? "-"}
                   </td>
                 ))}
               </tr>

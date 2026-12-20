@@ -3,7 +3,7 @@
 // FOR-C v3 · Human-in-the-loop scenario trigger queue
 //
 // Surfaces converged signals as pending scenarios for human review.
-// Never auto-pushes to simulation — procurement directors must approve.
+// Never auto-pushes to simulation, procurement directors must approve.
 // Provides audit trail of trigger events.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState } from "react";
@@ -17,7 +17,7 @@ import BriefView from "../briefs/BriefView";
 function StatusBadge({ status }) {
   const map = {
     triggered: { label: "Triggered",  color: "#A32D2D", bg: "rgba(249,115,22,0.12)", border: "#E24B4A" },
-    // Internal status value stays "watch" (see evaluateTriggers) — only the
+    // Internal status value stays "watch" (see evaluateTriggers), only the
     // human-facing label changed, to avoid colliding with the unrelated
     // "Watch" regime state shown in the summary bar.
     watch:     { label: "Building",   color: "#854F0B", bg: "rgba(234,179,8,0.12)", border: "#EF9F27" },
@@ -245,7 +245,7 @@ export default function TriggerQueue({ triggers, onLaunchScenario, commodity }) 
           {triggered.length > 0 && (
             <div>
               <div style={{ fontSize: 12, color: "#A32D2D", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 6 }}>
-                Triggered — ready for review
+                Triggered, ready for review
               </div>
               {triggers
                 .filter((t) => t.status === "triggered")
@@ -267,7 +267,7 @@ export default function TriggerQueue({ triggers, onLaunchScenario, commodity }) 
           {watching.length > 0 && (
             <div style={{ marginTop: triggered.length > 0 ? 12 : 0 }}>
               <div style={{ fontSize: 12, color: "#854F0B", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 6 }}>
-                Building — approaching threshold
+                Building, approaching threshold
               </div>
               {triggers
                 .filter((t) => t.status === "watch")

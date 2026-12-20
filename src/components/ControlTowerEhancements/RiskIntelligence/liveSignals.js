@@ -3,27 +3,27 @@
 // FOR-C v3 · Real, live data sources for select signals across both
 // Semiconductors & MLCC and Lithium & Battery Materials commodity groups.
 //
-// CONFIDENCE VARIES BY SOURCE — noted per-function below, not uniform:
+// CONFIDENCE VARIES BY SOURCE, noted per-function below, not uniform:
 //   Federal Register (raw_material_supply_risk, battery_policy_pipeline):
 //     fully tested end-to-end in a real browser, confirmed working.
 //   GDELT (geopolitical_policy_pipeline): confirmed CORS-blocked as a
 //     direct browser call; routed through a backend proxy instead, but
 //     that upstream GDELT call itself has been unreliable in real testing
-//     (persistent 429s) — infrastructure confirmed correct, GDELT's own
+//     (persistent 429s), infrastructure confirmed correct, GDELT's own
 //     reliability is not.
 //   FRED (end_market_demand_divergence): backend-proxied (key + CORS both
 //     required it), confirmed working end-to-end.
 //   SEC EDGAR full-text search (mining_production_guidance): domain
 //     confirmed reachable and CORS-open via research, request/response
 //     shape corroborated by multiple independent sources with a live
-//     worked example — meaningfully more confidence than GDELT/FRED had
+//     worked example, meaningfully more confidence than GDELT/FRED had
 //     going in, but still not verified end-to-end in an actual browser by
 //     Claude. Verify the LIVE badge the same way as everything else here.
 //
 // SCORING IS A V1 HEURISTIC, NOT A CALIBRATED MODEL. Document-count-backed
 // signals (Federal Register, SEC EDGAR) measure "is regulatory/disclosure
 // activity increasing," not "how severe is the current standing
-// condition" — a long-standing situation with no new paperwork this
+// condition", a long-standing situation with no new paperwork this
 // quarter will score as quiet even if the underlying risk hasn't changed.
 // Treat scores as directional, not precise, until there's enough history
 // to calibrate against.
@@ -31,7 +31,7 @@
 
 const FEDERAL_REGISTER_BASE = "https://www.federalregister.gov/api/v1/documents.json";
 // SEC EDGAR full-text search (https://efts.sec.gov/LATEST/search-index) is
-// no longer called directly from here — see fetchMiningProductionGuidanceLive
+// no longer called directly from here, see fetchMiningProductionGuidanceLive
 // below for why. The URL lives in the backend route now.
 import { getApiBase } from "../../../config/apiBase";
 const API_BASE = getApiBase(); // production falls back to Render, see config/apiBase.js
@@ -44,14 +44,14 @@ function daysAgoISO(days) {
 
 // Saturating curve: 0 matches still gets a moderate baseline (absence of
 // NEW documents doesn't mean absence of an existing restriction already in
-// effect — the known Nov 2026 gallium/germanium suspension is a standing
+// effect, the known Nov 2026 gallium/germanium suspension is a standing
 // condition, not something that shows up as fresh document volume every
 // day), then climbs with more recent regulatory activity, capped at 1.0.
 function scoreFromCount(count, { base = 0.3, perUnit = 0.06, cap = 1.0 } = {}) {
   return Math.min(cap, base + count * perUnit);
 }
 
-// ── raw_material_supply_risk — Federal Register ────────────────────────────
+// ── raw_material_supply_risk, Federal Register ────────────────────────────
 // Real public API, no key required. Docs: federalregister.gov/developers/api/v1
 export async function fetchRawMaterialSupplyRiskLive() {
   const params = new URLSearchParams({
@@ -81,18 +81,18 @@ export async function fetchRawMaterialSupplyRiskLive() {
   };
 }
 
-// ── battery_policy_pipeline — Federal Register (lithium_battery) ──────────
-// Same proven pattern as raw_material_supply_risk above — just different
+// ── battery_policy_pipeline, Federal Register (lithium_battery) ──────────
+// Same proven pattern as raw_material_supply_risk above, just different
 // search terms. SIGNAL_METADATA also lists EUR-Lex and DOE announcements as
 // sources for this signal; only the Federal Register portion is built here,
 // matching the effort level of what's already confirmed working rather than
 // reaching for two more integrations in the same pass.
 export async function fetchBatteryPolicyPipelineLive() {
-  // Fixed 2026-08-16 — confirmed via real testing that the old
+  // Fixed 2026-08-16, confirmed via real testing that the old
   // space-separated query was matching almost anything mentioning any
   // one of "tariff"/"mineral"/"export" (a Brazil ethanol notice, a
   // 60-country forced-labor tariff notice, a generic regulatory agenda
-  // — none of them about lithium batteries at all), while missing a
+  //, none of them about lithium batteries at all), while missing a
   // real, current, highly relevant document (BIS restricting "black
   // mass"/lithium-ion battery scrap exports, published Aug 6 2026).
   // Quoted phrases instead of loose words found that real document
@@ -124,11 +124,11 @@ export async function fetchBatteryPolicyPipelineLive() {
   };
 }
 
-// ── mining_production_guidance — SEC EDGAR full-text search, via backend proxy ──
+// ── mining_production_guidance, SEC EDGAR full-text search, via backend proxy ──
 // CONFIRMED BROKEN as a direct browser call (tested in a real browser,
 // 2026-08-12): efts.sec.gov sends no Access-Control-Allow-Origin header,
 // despite multiple independent research sources indicating CORS was open.
-// That research was wrong, or SEC's policy changed since — either way, the
+// That research was wrong, or SEC's policy changed since, either way, the
 // browser's actual behavior is what matters, and it's blocked. Same fix as
 // geopolitical_policy_pipeline: route through the backend proxy at
 // /api/risk/signals/mining-guidance, which does the SEC EDGAR fetch
@@ -141,13 +141,13 @@ export async function fetchMiningProductionGuidanceLive() {
   return data;
 }
 
-// ── geopolitical_policy_pipeline — GDELT, via backend proxy ─────────────────
+// ── geopolitical_policy_pipeline, GDELT, via backend proxy ─────────────────
 // GDELT's DOC 2.0 API sends no Access-Control-Allow-Origin header, so a
-// direct browser call was confirmed impossible (see git history — this
+// direct browser call was confirmed impossible (see git history, this
 // function used to hit GDELT directly and was disabled after that
 // confirmation). The backend now proxies it at
 // /api/risk/signals/geopolitical (server-to-server, no CORS applies) and
-// already does the scoring/response-shaping — this function just calls
+// already does the scoring/response-shaping, this function just calls
 // that route and passes the result straight through, no reprocessing needed.
 export async function fetchGeopoliticalPolicyPipelineLive() {
   const res = await fetch(`${API_BASE}/api/risk/signals/geopolitical`);
@@ -157,14 +157,14 @@ export async function fetchGeopoliticalPolicyPipelineLive() {
   return data;
 }
 
-// ── end_market_demand_divergence — FRED, via backend proxy ──────────────────
+// ── end_market_demand_divergence, FRED, via backend proxy ──────────────────
 // FRED requires a registered API key (never exposed client-side) and,
 // separately, confirmed via research to send no CORS headers regardless of
-// key — so this was never going to be a frontend-only integration. Backend
+// key, so this was never going to be a frontend-only integration. Backend
 // proxies it at /api/risk/signals/economic-divergence.
 // NOTE: this route intentionally returns a clean "not configured" response
 // (score: null) until FRED_SERIES_ID is set to a real, deliberately-chosen
-// series on the backend — see the TODO on that route. Until then this
+// series on the backend, see the TODO on that route. Until then this
 // function will throw here and the signal falls back to mock, same as any
 // other live-fetch failure.
 export async function fetchEndMarketDemandDivergenceLive() {
@@ -176,7 +176,7 @@ export async function fetchEndMarketDemandDivergenceLive() {
 }
 
 // ── Combined fetch ──────────────────────────────────────────────────────────
-// Each signal is independently try/caught — one failing (bad CORS, rate
+// Each signal is independently try/caught, one failing (bad CORS, rate
 // limit, network blip, backend down) must not take the others down or
 // break the page. Returns only the signals that actually succeeded;
 // callers should treat missing keys as "fall back to mock" rather than an
@@ -203,7 +203,7 @@ export async function fetchLiveSemiconductorForwardOverrides() {
     overrides.end_market_demand_divergence = result;
   } catch (e) {
     // Expected to fail until FRED_SERIES_ID is set to a real value on the
-    // backend — that's a deliberate "not configured" response, not a bug.
+    // backend, that's a deliberate "not configured" response, not a bug.
     console.warn("⚠️ Live end_market_demand_divergence fetch failed, falling back to mock:", e);
   }
 
@@ -261,18 +261,18 @@ export async function fetchLiveLithiumForwardOverrides() {
   return overrides;
 }
 
-// ── spot_prices — BLS Producer Price Index, via backend proxy ──────────────
+// ── spot_prices, BLS Producer Price Index, via backend proxy ──────────────
 // First live REGIME signal (all prior live work was forward signals only).
 // Same architectural decision as the forward signals above: given tonight's
-// track record — Federal Register worked as a direct browser call, but
+// track record, Federal Register worked as a direct browser call, but
 // GDELT, FRED, AND SEC EDGAR all turned out CORS-blocked despite research
-// suggesting otherwise for the latter two — this goes straight to a
+// suggesting otherwise for the latter two, this goes straight to a
 // backend proxy rather than gambling on another failed direct-call attempt.
 //
 // Real, honest limitation: BLS's semiconductor manufacturing PPI (series
 // PCU334413334413) is an industry-wide producer price trend, NOT literal
 // DRAM/MLCC spot pricing the way DRAMeXchange/TrendForce would give. It's
-// a genuine, free, live proxy for price-direction pressure in the sector —
+// a genuine, free, live proxy for price-direction pressure in the sector -
 // same kind of tradeoff as FRED's industrial-production series standing in
 // for "end-market demand," not a 1:1 replacement for what spot_prices was
 // originally meant to measure.
@@ -327,11 +327,11 @@ export async function fetchLiveSemiconductorRegimeOverrides() {
   return overrides;
 }
 
-// ── Rare Earth Metals — MP Materials capex, via SEC XBRL ───────────────────
+// ── Rare Earth Metals, MP Materials capex, via SEC XBRL ───────────────────
 // Confirmed real and verified 2026-08-16: MP Materials Corp (NYSE: MP,
 // CIK 0001801368) is a genuine US-domestic 10-K filer, exact same
 // PaymentsToAcquirePropertyPlantAndEquipment tag already proven for
-// Amazon/Microsoft/Alphabet and TSMC/GlobalFoundries. INVERTED scoring —
+// Amazon/Microsoft/Alphabet and TSMC/GlobalFoundries. INVERTED scoring -
 // see the backend route's own docstring for why growth here means
 // de-risking, not stress, the opposite convention from every other
 // capex signal.
@@ -377,9 +377,9 @@ export async function fetchLiveRareEarthForwardOverrides() {
   return overrides;
 }
 
-// ── ev_wind_demand_divergence — GE Vernova real order backlog, via SEC XBRL ──
+// ── ev_wind_demand_divergence, GE Vernova real order backlog, via SEC XBRL ──
 // Built 2026-08-16. NOT inverted, unlike non_china_ree_capacity and
-// defense_demand_signal — this tracks DEMAND (growing wind turbine
+// defense_demand_signal, this tracks DEMAND (growing wind turbine
 // backlog = more competition for the same magnet supply automotive
 // customers want = real pressure, raises the score), not supply coming
 // online. Real confirmed data: most recent quarter (Jun 30 2026) shows
@@ -392,18 +392,18 @@ export async function fetchEvWindDemandDivergenceLive() {
   return data;
 }
 
-// ── defense_demand_signal — USASpending (backend) + Federal Register ───────
+// ── defense_demand_signal, USASpending (backend) + Federal Register ───────
 // Built 2026-08-16. Two real sources combined because neither alone
 // captures the full picture: MP Materials' headline $400M DoD equity
 // investment flows through DPA Title III Section 303 authority, which
-// deliberately exempts itself from normal contracting — it will never
+// deliberately exempts itself from normal contracting, it will never
 // show up in USASpending's contract search. What that search DOES
 // capture: real, confirmed procurement contracts (e.g., a real $10.99M
 // NdPr oxide contract, July 2024). Federal Register sometimes captures
 // DPA Title III / equity-adjacent actions instead (a real Presidential
 // Determination was found Aug 4 2026). INVERTED scoring throughout, same
 // convention as non_china_ree_capacity: more confirmed activity in
-// EITHER channel means de-risking, lowers the score — combined via MIN
+// EITHER channel means de-risking, lowers the score, combined via MIN
 // (whichever channel shows the strongest evidence of an active
 // relationship wins), not averaged, so a quiet channel doesn't dilute
 // real signal from the other one.
@@ -461,7 +461,7 @@ export async function fetchDefenseDemandSignalLive() {
   if (!federalRegister) return usaSpending;
 
   // Take whichever shows the strongest real evidence of an active
-  // relationship — the LOWER score, under this signal's inverted
+  // relationship, the LOWER score, under this signal's inverted
   // convention.
   const winner = usaSpending.score <= federalRegister.score ? usaSpending : federalRegister;
   return {
@@ -475,13 +475,13 @@ export async function fetchDefenseDemandSignalLive() {
   };
 }
 
-// ── china_ree_export_policy — Federal Register, real US regulatory response ──
+// ── china_ree_export_policy, Federal Register, real US regulatory response ──
 // Built 2026-08-16. Federal Register won't contain Chinese MOFCOM
-// announcements directly (it's a US publication) — this tracks the US
+// announcements directly (it's a US publication), this tracks the US
 // regulatory RESPONSE (BIS rules, Presidential Determinations, Commerce
 // Department actions), same real distinction already established for
 // raw_material_supply_risk. Query tuning, confirmed via real testing:
-// "export control" alone returned ZERO hits — too narrow, real US rare
+// "export control" alone returned ZERO hits, too narrow, real US rare
 // earth policy language doesn't consistently use that exact phrase.
 // Bare "rare earth" alone returned 11 hits, mostly noise (a Brazil
 // tariff schedule and an EPA chemical rule both incidentally mention
@@ -518,9 +518,9 @@ export async function fetchChinaReeExportPolicyLive() {
   };
 }
 
-// ── Steel & Aluminum — domestic_capacity_expansion, Nucor + Cleveland-Cliffs ─
+// ── Steel & Aluminum, domestic_capacity_expansion, Nucor + Cleveland-Cliffs ─
 // Built 2026-08-17. Backend route was built and tested via curl earlier,
-// but never wired to the frontend — confirmed real gap, caught because
+// but never wired to the frontend, confirmed real gap, caught because
 // the live score (0.5) happened to round to the exact same value as the
 // mock placeholder (also 0.5), so nothing looked visibly broken. Fixed
 // now, same pattern as every other live signal.
@@ -532,13 +532,13 @@ export async function fetchDomesticCapacityExpansionLive() {
   return data;
 }
 
-// ── section_232_tariff_pipeline — Federal Register, real US tariff policy ───
+// ── section_232_tariff_pipeline, Federal Register, real US tariff policy ───
 // Built 2026-08-17. Query tuning, confirmed via real testing: "Section
 // 232" + "steel" alone returned 37 hits, mostly noise (dozens of routine
 // Foreign-Trade Zone production notices for unrelated products that just
 // reference steel/aluminum duty treatment as boilerplate). Adding
-// "derivative articles" — genuine Section 232 legal terminology used in
-// the real, substantive actions but not in FTZ boilerplate — narrowed
+// "derivative articles", genuine Section 232 legal terminology used in
+// the real, substantive actions but not in FTZ boilerplate, narrowed
 // this to a clean 6 hits, including real, current actions: a June 2026
 // tariff-adjustment proclamation and an August 2026 public comment
 // request on additional derivative products.
@@ -570,7 +570,7 @@ export async function fetchSection232TariffPipelineLive() {
   };
 }
 
-// ── aluminum_capacity_signal — Alcoa + Century Aluminum, via SEC XBRL ──────
+// ── aluminum_capacity_signal, Alcoa + Century Aluminum, via SEC XBRL ──────
 // Built 2026-08-17. INVERTED, same convention as domestic_capacity_expansion.
 export async function fetchAluminumCapacitySignalLive() {
   const res = await fetch(`${API_BASE}/api/risk/signals/aluminum-capacity-signal`);
@@ -607,7 +607,7 @@ export async function fetchLiveSteelAluminumForwardOverrides() {
   return overrides;
 }
 
-// ── Automotive Resins & Plastics — domestic_polymer_capacity, via SEC XBRL ──
+// ── Automotive Resins & Plastics, domestic_polymer_capacity, via SEC XBRL ──
 // Built 2026-08-18. Celanese + Eastman Chemical, same proven capex tag as
 // 11 other companies this project. INVERTED, same convention as
 // domestic_capacity_expansion.
@@ -632,9 +632,9 @@ export async function fetchLiveResinsForwardOverrides() {
   return overrides;
 }
 
-// ── Natural Rubber — tire_manufacturer_demand, via SEC XBRL ─────────────────
+// ── Natural Rubber, tire_manufacturer_demand, via SEC XBRL ─────────────────
 // Built 2026-08-18. Goodyear Tire & Rubber Co, same proven capex tag as
-// 11 other companies this project — the 12th confirmed reuse. A
+// 11 other companies this project, the 12th confirmed reuse. A
 // demand-side anchor, not supply-side, since no large corporate natural
 // rubber producer exists (production is smallholder-farmer-dominated
 // across Thailand, Indonesia, Vietnam, and Malaysia).
@@ -659,7 +659,7 @@ export async function fetchLiveRubberForwardOverrides() {
   return overrides;
 }
 
-// ── Tungsten & Carbide and Industrial Gases — live signals (built 2026-11-20) ──
+// ── Tungsten & Carbide and Industrial Gases, live signals (built 2026-11-20) ──
 // Backend routes use FRED (BLS producer price indexes) and SEC XBRL; the two
 // Federal Register signals are called directly, same as china_ree_export_policy.
 // Any failure falls back to the dated analyst value for that signal.

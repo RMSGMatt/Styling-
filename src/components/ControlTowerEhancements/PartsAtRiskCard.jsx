@@ -114,7 +114,7 @@ export default function PartsAtRiskCard({ apiBase, refreshKey, onSelectSite, onO
                 <li key={`${p.facility}|${p.sku}`} className="rounded-xl px-3 py-2 flex items-center gap-3 cursor-pointer" style={{ background: "rgba(2,6,23,0.35)" }} onClick={() => onSelectSite && onSelectSite(p.facility)}>
                   <span className="shrink-0 text-xs font-bold rounded-md px-2 py-0.5" style={{ background: `${coverTone(p.days_cover, p.below_safety)}22`, color: coverTone(p.days_cover, p.below_safety) }}>{p.days_cover != null ? `${p.days_cover}d` : "n/a"}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold" style={{ color: "#E2E8F0" }}>{p.sku.replace(/_/g, " ")} <span className="font-normal" style={{ color: "#64748B" }}>at {p.facility.replace(/_/g, " ")}{p.below_safety ? " · below safety stock" : ""}</span></span>
+                    <span className="block text-sm font-semibold" style={{ color: "#E2E8F0" }}>{p.sku} <span className="font-normal" style={{ color: "#64748B" }}>at {p.facility.replace(/_/g, " ")}{p.below_safety ? " · below safety stock" : ""}</span></span>
                   </span>
                   {c ? <span className="shrink-0 text-xs rounded-md px-2 py-0.5 border" style={{ color: c.color, borderColor: `${c.color}66` }} title={LABEL[p.commodity]}>{LABEL[p.commodity] || p.commodity} {c.score}</span>
                      : <span className="shrink-0 text-[11px]" style={{ color: "#64748B" }}>{p.commodity ? "not scored" : "no commodity"}</span>}
@@ -129,7 +129,7 @@ export default function PartsAtRiskCard({ apiBase, refreshKey, onSelectSite, onO
         <div className="mt-3 space-y-1">
           {data.skus.map((s) => (
             <div key={s.sku} className="flex items-center gap-3 text-sm">
-              <span className="w-56 truncate" style={{ color: "#E2E8F0" }}>{s.sku.replace(/_/g, " ")}</span>
+              <span className="w-56 truncate" style={{ color: "#E2E8F0" }}>{s.sku}</span>
               <select value={s.source === "user" ? (s.commodity || "none") : ""} onChange={(e) => setMap(s.sku, e.target.value)} className="rounded-md px-2 py-1 text-xs" style={{ background: "#0B1F17", color: "#E2E8F0", border: "1px solid rgba(148,163,184,0.3)" }}>
                 <option value="">{s.source === "auto" ? `Auto: ${LABEL[s.commodity]}` : "Auto: none"}</option>
                 <option value="none">Not a tracked commodity</option>

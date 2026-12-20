@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // CorridorRiskPanel.jsx
-// FOR-C Risk Intelligence — Geopolitical corridor risk scorer
+// FOR-C Risk Intelligence, Geopolitical corridor risk scorer
 // Calls /api/risk-intelligence/corridor on the Flask backend
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useCallback, useEffect } from "react";
@@ -60,7 +60,7 @@ const VARIABLE_META = {
 };
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-// riskColor/riskLabel now imported from riskScoreEngine.js — this file
+// riskColor/riskLabel now imported from riskScoreEngine.js, this file
 // previously maintained its own identical copy of both, independently
 // editable from the same functions in BestPlaceToBuyPanel/
 // CountryWatchListPanel/SupplierScreeningPanel, which is exactly how the
@@ -166,7 +166,7 @@ export default function CorridorRiskPanel({ onLaunchScenario }) {
     const facility = chosenFacility;
     if (!facility || !scenarioWindow) return;
     const severity = severityFromScore(compositeScore);
-    const scenarioName = `${selectedOrigin.name} Corridor Risk — ${selectedCommodity.label}`;
+    const scenarioName = `${selectedOrigin.name} Corridor Risk, ${selectedCommodity.label}`;
 
     onLaunchScenario({
       scenario: scenarioName,
@@ -274,7 +274,7 @@ export default function CorridorRiskPanel({ onLaunchScenario }) {
       <div style={{ marginBottom: 16 }}>
         <div style={{ fontSize: 15, color: "#94A3B8", lineHeight: 1.6 }}>
           AI-powered geopolitical risk scoring for trade corridors into the United States.
-          Select an origin country and commodity type — FOR-C scores 7 risk variables and
+          Select an origin country and commodity type, FOR-C scores 7 risk variables and
           generates an executive summary with a direct path to simulation.
         </div>
       </div>
@@ -464,7 +464,7 @@ export default function CorridorRiskPanel({ onLaunchScenario }) {
                         {result.uflpa.reason}
                       </div>
                       <div style={{ fontSize: 11, color: "rgba(148,163,184,0.3)", marginTop: 6 }}>
-                        Source: DHS UFLPA Entity List via OpenSanctions.org — refreshed every 24 hours.
+                        Source: DHS UFLPA Entity List via OpenSanctions.org, refreshed every 24 hours.
                       </div>
                     </div>
                   </div>
@@ -596,7 +596,7 @@ export default function CorridorRiskPanel({ onLaunchScenario }) {
                     ) : (
                       <span style={{ color: "#EAB308" }}>{network.loading ? "your network..." : "(load a network first)"}</span>
                     )}{" "}
-                    with severity {Math.round(severityFromScore(compositeScore) * 100)}% — matching this corridor's risk score.
+                    with severity {Math.round(severityFromScore(compositeScore) * 100)}%, matching this corridor's risk score.
                     {network.sites.length > 0 && !siteInOrigin && (
                       <span style={{ display: "block", marginTop: 4, fontSize: 12, color: "#8A9E94" }}>
                         None of your sites is in {selectedOrigin.name}, so pick the site this corridor feeds.

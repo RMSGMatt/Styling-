@@ -11,7 +11,7 @@ const RISK_COLOR = {
 const NODE_RADIUS = 28;
 
 // Roll a raw runout-risk time series up to ONE classification per
-// (facility, sku) for the whole analysis window — must match the same
+// (facility, sku) for the whole analysis window, must match the same
 // logic used in SimulationDashboard.jsx (Severity Mix / High-Risk SKUs) and
 // CascadeView.jsx, or the Network Graph's node colors will disagree with
 // the dashboard cards.
@@ -119,7 +119,7 @@ function buildGraph(bomData, locationsData, runoutRiskData, locationMaterialsDat
   const nodes = Array.from(facilitySet).map((id) => ({
     id,
     risk: facilityRisk[id] || "low",
-    label: id.replace(/_/g, " "),
+    label: id,
   }));
 
   const links = Array.from(edgeMap.values()).map((e) => ({
@@ -140,7 +140,7 @@ function ForceGraphView({ bomData, locationsData, locationMaterialsData, lanesDa
     const scenarios = scenarioData?.disruptionScenarios || [];
     const set = new Set(scenarios.map(s => String(s.facility || "").trim()).filter(Boolean));
     // scenarioData.disruptionScenarios only gets populated when a run is
-    // built through the War Room's scenario builder — a run created by
+    // built through the War Room's scenario builder, a run created by
     // directly uploading disruptions.csv (the normal path for most runs)
     // never populates it, so the pulsing disruption ring silently never
     // appeared on the true disrupted facility. Fold in the raw uploaded
@@ -189,14 +189,14 @@ function ForceGraphView({ bomData, locationsData, locationMaterialsData, lanesDa
   const NH = 54;
 
   function shortLabel(id) {
-    return id.replace(/_/g, " ");
+    return id;
   }
 
   const allNodes = Object.entries(pos);
   const H = 480;
 
   // When a node is selected, its edges keep their labels (everything else's
-  // labels get hidden) — but multiple edges from/to the same node can share
+  // labels get hidden), but multiple edges from/to the same node can share
   // nearly identical midpoint coordinates, stacking their labels illegibly
   // on top of each other. Stagger each selected edge's label vertically by
   // its order of appearance among only the currently-selected edges.
@@ -386,7 +386,7 @@ function ForceGraphView({ bomData, locationsData, locationMaterialsData, lanesDa
           className="absolute flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold"
           style={{ top: 12, left: 12, background: "rgba(15,30,24,0.9)", color: "#9FD63A", border: "1px solid rgba(159,214,58,0.4)" }}
         >
-          ✕ Clear Selection — Show Full Chain
+          ✕ Clear Selection, Show Full Chain
         </button>
       )}
 
@@ -419,7 +419,7 @@ function ForceGraphView({ bomData, locationsData, locationMaterialsData, lanesDa
       {selectedNode && (() => {
         const isNodeDisrupted = disruptedFacilities.has(selectedNode);
         // The runout-risk-based label ("low"/"medium"/"high") doesn't know
-        // about disruption status at all — a facility that's the actual
+        // about disruption status at all, a facility that's the actual
         // origin of a disruption can genuinely show "low" runout risk for
         // its own inventory (it's shut down, not running low on stock,
         // which is a different problem the risk label was never measuring).

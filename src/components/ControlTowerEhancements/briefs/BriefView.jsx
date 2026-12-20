@@ -25,6 +25,7 @@ const localIso = (iso) => {
 };
 const day = (raw) => { const iso = localIso(raw); return (iso && iso.length >= 10 ? `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}` : iso || ""); };
 const pretty = (s) => String(s || "").replace(/_/g, " ");
+const nameOf = (s) => String(s || "");   // site and part names as in the data
 const STATUS_NOTE = { does_not_help: "Does not help", not_tested: "Not tested", too_slow: "Too slow", not_applicable: "Not applicable", no_usage: "Cannot be sized" };
 
 function Section({ title, children }) {
@@ -257,7 +258,7 @@ export default function BriefView({ briefId, onClose, onOpenRun }) {
                 {text.impact && <p style={{ fontSize: 14, color: TEXT, lineHeight: 1.6, margin: "0 0 8px" }}>{text.impact}</p>}
                 <div style={{ display: "flex", gap: 24, flexWrap: "wrap", fontSize: 13, color: MUTED }}>
                   <span>Revenue at risk <b style={{ color: TEXT }}>{money(dn.revenue_at_risk)}</b></span>
-                  <span>First shortage <b style={{ color: TEXT }}>{dn.first_shortage_date ? `${day(dn.first_shortage_date)}${dn.first_shortage_part ? `, ${pretty(dn.first_shortage_part)}` : ""}${dn.first_shortage_at ? ` at ${pretty(dn.first_shortage_at)}` : ""}` : "None"}</b></span>
+                  <span>First shortage <b style={{ color: TEXT }}>{dn.first_shortage_date ? `${day(dn.first_shortage_date)}${dn.first_shortage_part ? `, ${nameOf(dn.first_shortage_part)}` : ""}${dn.first_shortage_at ? ` at ${nameOf(dn.first_shortage_at)}` : ""}` : "None"}</b></span>
                   {dn.run_id && onOpenRun && (
                     <button type="button" onClick={() => onOpenRun(dn.run_id)} style={{ fontSize: 11, fontWeight: 600, color: LIME, background: "transparent", border: "1px solid rgba(159,214,58,0.35)", borderRadius: 8, padding: "2px 10px", cursor: "pointer" }}>Open run</button>
                   )}

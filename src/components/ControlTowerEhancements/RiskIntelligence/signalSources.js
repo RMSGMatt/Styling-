@@ -3,7 +3,7 @@
 // FOR-C v3 · Signal Source Registry
 //
 // Flip USE_MOCK_DATA to false when Flask endpoints are ready.
-// Mock data shapes are identical to real API response shapes —
+// Mock data shapes are identical to real API response shapes -
 // backend wiring is a drop-in replacement.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -79,7 +79,7 @@ export const SIGNAL_METADATA = {
     cadence:     "Real-time (GDELT 15min)",
     latency:     "<15min",
     apiKey:      false,
-    explainer:   "Policy infrastructure — export control frameworks, entity list changes, bilateral tech agreements — precedes actual supply disruptions by months. Nov 2026 gallium suspension expiry is a date-stamped forward risk.",
+    explainer:   "Policy infrastructure, export control frameworks, entity list changes, bilateral tech agreements, precedes actual supply disruptions by months. Nov 2026 gallium suspension expiry is a date-stamped forward risk.",
     endpoint:    `${API_BASE}/api/risk/signals/geopolitical`,
   },
 
@@ -91,7 +91,7 @@ export const SIGNAL_METADATA = {
     cadence:     "Quarterly",
     latency:     "24–48hrs post release",
     apiKey:      false,
-    explainer:   "Lithography equipment order drops signal fab capacity pullback — more predictive than SEMI billings because orders precede wafer starts by 9–18 months.",
+    explainer:   "Lithography equipment order drops signal fab capacity pullback, more predictive than SEMI billings because orders precede wafer starts by 9–18 months.",
     endpoint:    `${API_BASE}/api/risk/signals/equipment-orders`,
   },
 
@@ -105,7 +105,7 @@ export const SIGNAL_METADATA = {
     cadence:     "Monthly",
     latency:     "~3 week lag",
     apiKey:      false,
-    explainer:   "Current MLCC and MCU lead times. Confirms disruption phase already underway — used to calibrate simulation starting conditions, not to predict future disruptions.",
+    explainer:   "Current MLCC and MCU lead times. Confirms disruption phase already underway, used to calibrate simulation starting conditions, not to predict future disruptions.",
     endpoint:    `${API_BASE}/api/risk/signals/lead-times`,
   },
 
@@ -203,7 +203,7 @@ export const SIGNAL_METADATA = {
     cadence:   "Quarterly",
     latency:   "~2 week lag",
     apiKey:    false,
-    explainer: "When EV production growth outpaces cell capacity expansion, allocation pressure falls on lower-priority customers first — typically Tier 1 suppliers to smaller OEMs.",
+    explainer: "When EV production growth outpaces cell capacity expansion, allocation pressure falls on lower-priority customers first, typically Tier 1 suppliers to smaller OEMs.",
     endpoint:  `${API_BASE}/api/risk/signals/lithium/ev-delta`,
   },
 
@@ -269,18 +269,18 @@ export const SIGNAL_METADATA = {
     endpoint:  `${API_BASE}/api/risk/signals/lithium/cell-lead-times`,
   },
 
-  // ── RARE EARTH METALS — FORWARD SIGNALS ───────────────────────────────────
+  // ── RARE EARTH METALS, FORWARD SIGNALS ───────────────────────────────────
   // Built 2026-08-16. Only non_china_ree_capacity is live so far.
 
   non_china_ree_capacity: {
     label:     "Non-China REE capacity (MP Materials)",
     layer:     "forward",
     horizon:   "12–24 months",
-    source:    "SEC XBRL — MP Materials Corp (NYSE: MP)",
+    source:    "SEC XBRL, MP Materials Corp (NYSE: MP)",
     cadence:   "Quarterly",
     latency:   "24–48hrs post filing",
     apiKey:    false,
-    explainer: "INVERTED from every other capex signal: rising MP Materials capex means more non-China rare-earth mining/processing/magnet capacity coming online — that's de-risking, not stress. Falling or flat capex means the West stays dependent on Chinese-concentrated supply.",
+    explainer: "INVERTED from every other capex signal: rising MP Materials capex means more non-China rare-earth mining/processing/magnet capacity coming online, that's de-risking, not stress. Falling or flat capex means the West stays dependent on Chinese-concentrated supply.",
     endpoint:  `${API_BASE}/api/risk/signals/non-china-ree-capacity`,
   },
 
@@ -292,7 +292,7 @@ export const SIGNAL_METADATA = {
     cadence:   "Real-time",
     latency:   "<1hr",
     apiKey:    false,
-    explainer: "Tracks real US Federal Register activity in response to Chinese rare-earth export policy — Commerce/BIS rules, Presidential Determinations, critical-minerals actions. Real, dated context: Beijing's Oct 2025 export controls are suspended until Nov 10, 2026; the IEA estimates full reinstatement could put $6.5T of downstream production at risk. China separately blacklisted MP Materials by name on June 22, 2026.",
+    explainer: "Tracks real US Federal Register activity in response to Chinese rare-earth export policy, Commerce/BIS rules, Presidential Determinations, critical-minerals actions. Real, dated context: Beijing's Oct 2025 export controls are suspended until Nov 10, 2026; the IEA estimates full reinstatement could put $6.5T of downstream production at risk. China separately blacklisted MP Materials by name on June 22, 2026.",
     endpoint:  "Direct Federal Register API call, not backend-proxied (confirmed CORS-open)",
   },
 
@@ -304,7 +304,7 @@ export const SIGNAL_METADATA = {
     cadence:   "Real-time",
     latency:   "<1hr",
     apiKey:    false,
-    explainer: "INVERTED, same as non_china_ree_capacity: real, recent DoD engagement lowers this score (de-risking). Combines two real sources since neither alone tells the whole story — MP Materials' headline $400M DPA Title III equity investment deliberately exempts itself from normal contracting rules, so it won't appear in USASpending's contract search; that search instead captures real procurement contracts (a confirmed $10.99M NdPr/PrO oxide contract, July 2024). Federal Register separately catches DPA Title III-adjacent actions.",
+    explainer: "INVERTED, same as non_china_ree_capacity: real, recent DoD engagement lowers this score (de-risking). Combines two real sources since neither alone tells the whole story, MP Materials' headline $400M DPA Title III equity investment deliberately exempts itself from normal contracting rules, so it won't appear in USASpending's contract search; that search instead captures real procurement contracts (a confirmed $10.99M NdPr/PrO oxide contract, July 2024). Federal Register separately catches DPA Title III-adjacent actions.",
     endpoint:  `${API_BASE}/api/risk/signals/defense-demand`,
   },
 
@@ -312,11 +312,11 @@ export const SIGNAL_METADATA = {
     label:     "Magnet capacity allocation",
     layer:     "forward",
     horizon:   "6–12 months",
-    source:    "MP Materials' own disclosed DoD offtake terms — no reliable live feed exists for customer-by-customer allocation data",
+    source:    "MP Materials' own disclosed DoD offtake terms, no reliable live feed exists for customer-by-customer allocation data",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
-    explainer: "Real terms are more nuanced than a simple defense-lockout story: the DoD's '100% offtake' on the new 10X Facility (7,000 MT/yr, commissioning 2028) is structured as a revenue/EBITDA guarantee, not a literal defense-only claim — MP Materials explicitly retains the option to sell to commercial buyers (EV, wind, industrial) with DoD's consent, with profit-sharing above a $140M EBITDA threshold. Real structural uncertainty remains: an unprecedented government-industry arrangement, and the added capacity doesn't arrive until 2028.",
+    explainer: "Real terms are more nuanced than a simple defense-lockout story: the DoD's '100% offtake' on the new 10X Facility (7,000 MT/yr, commissioning 2028) is structured as a revenue/EBITDA guarantee, not a literal defense-only claim, MP Materials explicitly retains the option to sell to commercial buyers (EV, wind, industrial) with DoD's consent, with profit-sharing above a $140M EBITDA threshold. Real structural uncertainty remains: an unprecedented government-industry arrangement, and the added capacity doesn't arrive until 2028.",
     endpoint:  null,
   },
 
@@ -324,11 +324,11 @@ export const SIGNAL_METADATA = {
     label:     "China refining concentration",
     layer:     "forward",
     horizon:   "12–24 months",
-    source:    "IEA Global Critical Minerals Outlook, S&P Global — no reliable live feed exists (same conclusion as lithium's equivalent signal)",
+    source:    "IEA Global Critical Minerals Outlook, S&P Global, no reliable live feed exists (same conclusion as lithium's equivalent signal)",
     cadence:   "Annual review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
-    explainer: "China controls roughly 91% of global rare earth refining/separation capacity (IEA, confirmed via multiple independent sources) — even more concentrated than lithium's ~65% refining share. Real alternative capacity outside China totals under 40kt, spread across 8 countries; the IEA specifically flags downstream magnet production as the tightest bottleneck of all. A slow-moving structural reality, not something a live feed would meaningfully improve on.",
+    explainer: "China controls roughly 91% of global rare earth refining/separation capacity (IEA, confirmed via multiple independent sources), even more concentrated than lithium's ~65% refining share. Real alternative capacity outside China totals under 40kt, spread across 8 countries; the IEA specifically flags downstream magnet production as the tightest bottleneck of all. A slow-moving structural reality, not something a live feed would meaningfully improve on.",
     endpoint:  null,
   },
 
@@ -336,28 +336,28 @@ export const SIGNAL_METADATA = {
     label:     "EV/wind demand divergence",
     layer:     "forward",
     horizon:   "3–6 months",
-    source:    "SEC XBRL — GE Vernova Inc (NYSE: GEV), quarterly order backlog",
+    source:    "SEC XBRL, GE Vernova Inc (NYSE: GEV), quarterly order backlog",
     cadence:   "Quarterly",
     latency:   "24–48hrs post filing",
     apiKey:    false,
-    explainer: "NOT inverted, unlike this commodity's supply-side signals: growing wind-turbine backlog means more competition for the same limited magnet/rare-earth supply automotive customers also want — real demand pressure raises this score. Real, confirmed data: most recent quarter (Jun 2026) shows +37% YoY backlog growth, genuinely accelerating vs. the full-year comparison. Total company backlog (Power + Wind + Electrification combined), not Wind-segment-isolated — segment-level XBRL uses dimensional data not parsed here.",
+    explainer: "NOT inverted, unlike this commodity's supply-side signals: growing wind-turbine backlog means more competition for the same limited magnet/rare-earth supply automotive customers also want, real demand pressure raises this score. Real, confirmed data: most recent quarter (Jun 2026) shows +37% YoY backlog growth, genuinely accelerating vs. the full-year comparison. Total company backlog (Power + Wind + Electrification combined), not Wind-segment-isolated, segment-level XBRL uses dimensional data not parsed here.",
     endpoint:  `${API_BASE}/api/risk/signals/ev-wind-demand-divergence`,
   },
 
-  // ── RARE EARTH METALS — REGIME SIGNALS ────────────────────────────────────
+  // ── RARE EARTH METALS, REGIME SIGNALS ────────────────────────────────────
   // freight_rates is REUSED directly from the semiconductor signal above,
-  // not duplicated here — same key, same live data, same SIGNAL_METADATA
+  // not duplicated here, same key, same live data, same SIGNAL_METADATA
   // entry.
 
   ndpr_oxide_spot_price: {
     label:     "NdPr oxide spot price",
     layer:     "regime",
     horizon:   "Current",
-    source:    "SMM (Shanghai Metals Market), real DoD-backed price floors — no reliable live feed exists, same paid-data wall as lithium/cobalt",
+    source:    "SMM (Shanghai Metals Market), real DoD-backed price floors, no reliable live feed exists, same paid-data wall as lithium/cobalt",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
-    explainer: "Relatively stable right now: China's domestic NdPr benchmark ($133.67/kg alloy, Aug 3 2026) has actually fallen below the real $110/kg DoD-backed price floor established under MP Materials' Pentagon contract — a notable shift from near-parity in July. Structural tightness remains real (magnets consume ~90% of NdPr supply, EV/wind demand both growing), but the acute price pressure seen in heavy REEs isn't present here right now.",
+    explainer: "Relatively stable right now: China's domestic NdPr benchmark ($133.67/kg alloy, Aug 3 2026) has actually fallen below the real $110/kg DoD-backed price floor established under MP Materials' Pentagon contract, a notable shift from near-parity in July. Structural tightness remains real (magnets consume ~90% of NdPr supply, EV/wind demand both growing), but the acute price pressure seen in heavy REEs isn't present here right now.",
     endpoint:  null,
   },
 
@@ -365,11 +365,11 @@ export const SIGNAL_METADATA = {
     label:     "Heavy REE spot price (Dy/Tb)",
     layer:     "regime",
     horizon:   "Current",
-    source:    "SMM, S&P Global Platts, China Rare Earth Industry Association — no reliable live feed exists",
+    source:    "SMM, S&P Global Platts, China Rare Earth Industry Association, no reliable live feed exists",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
-    explainer: "Severe, confirmed two-tier market: as of Aug 11 2026, terbium oxide trades at $990-999/kg domestically in China versus $3,625-4,500/kg reported outside China — a real 3.6-4.5x premium. Ex-China dysprosium and terbium prices have risen roughly 4-5x since China's April 2025 export controls; yttrium specifically surged ~140-fold. Real DoD-backed floors exist ($575/kg dysprosium, $2,050/kg terbium under MP Materials/Serra Verde contracts) but sit far below actual ex-China market prices.",
+    explainer: "Severe, confirmed two-tier market: as of Aug 11 2026, terbium oxide trades at $990-999/kg domestically in China versus $3,625-4,500/kg reported outside China, a real 3.6-4.5x premium. Ex-China dysprosium and terbium prices have risen roughly 4-5x since China's April 2025 export controls; yttrium specifically surged ~140-fold. Real DoD-backed floors exist ($575/kg dysprosium, $2,050/kg terbium under MP Materials/Serra Verde contracts) but sit far below actual ex-China market prices.",
     endpoint:  null,
   },
 
@@ -377,16 +377,16 @@ export const SIGNAL_METADATA = {
     label:     "Magnet lead times",
     layer:     "regime",
     horizon:   "Current",
-    source:    "No formal lead-time reporting exists for this nascent market — real capacity-ramp data used as a proxy instead",
+    source:    "No formal lead-time reporting exists for this nascent market, real capacity-ramp data used as a proxy instead",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
-    explainer: "No specific 'X weeks' lead-time figure is reported anywhere for NdFeB magnets, unlike MLCCs or battery cells — the ex-China magnet manufacturing industry is too early-stage for that kind of trade-press tracking yet. Real capacity data used as a proxy instead: MP Materials' Independence facility runs roughly 1,000-3,000 MT/year; their next major facility (the 10X plant) doesn't even commission until 2028. Combined US magnet capacity won't reach 10,000 MT/year until then — genuinely scarce relative to real EV/wind demand.",
+    explainer: "No specific 'X weeks' lead-time figure is reported anywhere for NdFeB magnets, unlike MLCCs or battery cells, the ex-China magnet manufacturing industry is too early-stage for that kind of trade-press tracking yet. Real capacity data used as a proxy instead: MP Materials' Independence facility runs roughly 1,000-3,000 MT/year; their next major facility (the 10X plant) doesn't even commission until 2028. Combined US magnet capacity won't reach 10,000 MT/year until then, genuinely scarce relative to real EV/wind demand.",
     endpoint:  null,
   },
 
-  // ── STEEL & ALUMINUM — FORWARD SIGNALS ────────────────────────────────────
-  // Built 2026-08-17. None live yet — full scaffolding built proactively
+  // ── STEEL & ALUMINUM, FORWARD SIGNALS ────────────────────────────────────
+  // Built 2026-08-17. None live yet, full scaffolding built proactively
   // this time before any individual signal, given Rare Earth Metals
   // needed a follow-up fix to become clickable at all.
 
@@ -398,7 +398,7 @@ export const SIGNAL_METADATA = {
     cadence:   "Real-time",
     latency:   "<1hr",
     apiKey:    false,
-    explainer: "Tracks real US Federal Register activity on Section 232 steel/aluminum tariffs. Query tuning, confirmed real: 'Section 232' + 'steel' alone returned 37 hits, mostly Foreign-Trade Zone boilerplate noise; adding 'derivative articles' — genuine Section 232 legal terminology — narrowed this to a clean 6, including a real June 2026 tariff-adjustment proclamation and an August 2026 public comment request.",
+    explainer: "Tracks real US Federal Register activity on Section 232 steel/aluminum tariffs. Query tuning, confirmed real: 'Section 232' + 'steel' alone returned 37 hits, mostly Foreign-Trade Zone boilerplate noise; adding 'derivative articles', genuine Section 232 legal terminology, narrowed this to a clean 6, including a real June 2026 tariff-adjustment proclamation and an August 2026 public comment request.",
     endpoint:  "Direct Federal Register API call, not backend-proxied (confirmed CORS-open)",
   },
 
@@ -406,11 +406,11 @@ export const SIGNAL_METADATA = {
     label:     "Domestic capacity expansion",
     layer:     "forward",
     horizon:   "12–24 months",
-    source:    "SEC XBRL — Nucor + Cleveland-Cliffs, combined domestic steel capex",
+    source:    "SEC XBRL, Nucor + Cleveland-Cliffs, combined domestic steel capex",
     cadence:   "Annual",
     latency:   "24–48hrs post filing",
     apiKey:    false,
-    explainer: "INVERTED, same convention as non_china_ree_capacity: growing domestic steel capacity means less import dependency — de-risking, lowers the score. Real, confirmed data (2026-08-17): combined FY2025 capex is roughly flat YoY (+3.0%), but that hides a real divergence — Nucor's own capex grew +7.8% while Cleveland-Cliffs' fell -19.3%, opposite directions from the two companies.",
+    explainer: "INVERTED, same convention as non_china_ree_capacity: growing domestic steel capacity means less import dependency, de-risking, lowers the score. Real, confirmed data (2026-08-17): combined FY2025 capex is roughly flat YoY (+3.0%), but that hides a real divergence, Nucor's own capex grew +7.8% while Cleveland-Cliffs' fell -19.3%, opposite directions from the two companies.",
     endpoint:  `${API_BASE}/api/risk/signals/domestic-capacity-expansion`,
   },
 
@@ -418,11 +418,11 @@ export const SIGNAL_METADATA = {
     label:     "China steel overcapacity / dumping",
     layer:     "forward",
     horizon:   "6–12 months",
-    source:    "OECD Steel Outlook 2026, OECD Steel Committee — no reliable live feed exists",
+    source:    "OECD Steel Outlook 2026, OECD Steel Committee, no reliable live feed exists",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
-    explainer: "Federal Register document-count was tested and rejected: China-steel AD/CVD activity is high-volume, routine regulatory business (dozens of individual product-specific proceedings running continuously), poorly suited to a count-based instrument — same conclusion as mining_production_guidance's known limitation, just more severe. Real severity instead confirmed via the OECD itself: global excess steel capacity will reach 745 million tons by 2026; Chinese exports hit a record 131 million tonnes in 2025, up 153% since 2020 and exceeding the EU's entire steel output that year.",
+    explainer: "Federal Register document-count was tested and rejected: China-steel AD/CVD activity is high-volume, routine regulatory business (dozens of individual product-specific proceedings running continuously), poorly suited to a count-based instrument, same conclusion as mining_production_guidance's known limitation, just more severe. Real severity instead confirmed via the OECD itself: global excess steel capacity will reach 745 million tons by 2026; Chinese exports hit a record 131 million tonnes in 2025, up 153% since 2020 and exceeding the EU's entire steel output that year.",
     endpoint:  null,
   },
 
@@ -430,11 +430,11 @@ export const SIGNAL_METADATA = {
     label:     "Automotive sheet demand",
     layer:     "forward",
     horizon:   "3–6 months",
-    source:    "Fastmarkets/AISI industry analysis — no reliable live feed exists (fundamentally a market-forecast topic, not government/SEC data)",
+    source:    "Fastmarkets/AISI industry analysis, no reliable live feed exists (fundamentally a market-forecast topic, not government/SEC data)",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
-    explainer: "Confirmed 2026-08-17, genuinely stable: US automotive production is holding flat at ~10.2M units in 2026 (similar to 2025), with modest growth to 10.5M expected in 2027. Real industry analysis explicitly notes steady production 'points to consistent steel demand which will contribute to supported steel flat product prices' — no crisis signal here, moderate and stable.",
+    explainer: "Confirmed 2026-08-17, genuinely stable: US automotive production is holding flat at ~10.2M units in 2026 (similar to 2025), with modest growth to 10.5M expected in 2027. Real industry analysis explicitly notes steady production 'points to consistent steel demand which will contribute to supported steel flat product prices', no crisis signal here, moderate and stable.",
     endpoint:  null,
   },
 
@@ -442,11 +442,11 @@ export const SIGNAL_METADATA = {
     label:     "Scrap / EAF feedstock dynamics",
     layer:     "forward",
     horizon:   "3–9 months",
-    source:    "Recycling Today, ScrapMonster, AISI — no reliable live feed exists (structured scrap pricing is commercial/paid, same pattern as HRC)",
+    source:    "Recycling Today, ScrapMonster, AISI, no reliable live feed exists (structured scrap pricing is commercial/paid, same pattern as HRC)",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
-    explainer: "Confirmed 2026-08-17: US mills running healthy (81.3% capacity utilization, June 2026, AISI), overall scrap pricing mixed to stable. But a real, specific structural tightness exists for PRIME grades like busheling (the higher-quality scrap feeding automotive-grade flat-rolled production) — industrial scrap generation running below historical averages, busheling prices up 4.36% in Q2 2026, $412/MT as of Aug 3 2026. Moderate overall, with a real tilt toward tightness given this automotive-relevant grade specifically.",
+    explainer: "Confirmed 2026-08-17: US mills running healthy (81.3% capacity utilization, June 2026, AISI), overall scrap pricing mixed to stable. But a real, specific structural tightness exists for PRIME grades like busheling (the higher-quality scrap feeding automotive-grade flat-rolled production), industrial scrap generation running below historical averages, busheling prices up 4.36% in Q2 2026, $412/MT as of Aug 3 2026. Moderate overall, with a real tilt toward tightness given this automotive-relevant grade specifically.",
     endpoint:  null,
   },
 
@@ -454,15 +454,15 @@ export const SIGNAL_METADATA = {
     label:     "Aluminum capacity signal",
     layer:     "forward",
     horizon:   "12–24 months",
-    source:    "SEC XBRL — Alcoa + Century Aluminum, combined domestic aluminum capex",
+    source:    "SEC XBRL, Alcoa + Century Aluminum, combined domestic aluminum capex",
     cadence:   "Annual",
     latency:   "24–48hrs post filing",
     apiKey:    false,
-    explainer: "INVERTED, same convention as domestic_capacity_expansion: growing US aluminum smelting investment means less import dependency — Section 232's original 2018 investigation found aluminum imports accounted for ~90% of certain primary aluminum products. Both Alcoa (CIK 0001675149) and Century Aluminum (CIK 0000949157) confirmed real, US-domestic 10-K filers using the exact same capex tag proven for 9 other companies tonight.",
+    explainer: "INVERTED, same convention as domestic_capacity_expansion: growing US aluminum smelting investment means less import dependency, Section 232's original 2018 investigation found aluminum imports accounted for ~90% of certain primary aluminum products. Both Alcoa (CIK 0001675149) and Century Aluminum (CIK 0000949157) confirmed real, US-domestic 10-K filers using the exact same capex tag proven for 9 other companies tonight.",
     endpoint:  `${API_BASE}/api/risk/signals/aluminum-capacity-signal`,
   },
 
-  // ── STEEL & ALUMINUM — REGIME SIGNALS ─────────────────────────────────────
+  // ── STEEL & ALUMINUM, REGIME SIGNALS ─────────────────────────────────────
   // freight_rates is REUSED directly from the semiconductor signal above,
   // not duplicated here.
 
@@ -470,11 +470,11 @@ export const SIGNAL_METADATA = {
     label:     "HRC spot price",
     layer:     "regime",
     horizon:   "Current",
-    source:    "CME HRC futures (real market data via public quote pages), CRU index — no free structured API exists",
+    source:    "CME HRC futures (real market data via public quote pages), CRU index, no free structured API exists",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
-    explainer: "Updated Sept 2026: HRC futures reversed sharply off the Aug 2026 low of $875/ton, climbing to $1,281-1,322/ton by late September — the highest level since March 2023. Every structured HRC pricing source (Metals-API, Commodities-API, CRU itself) still requires a paid subscription, so this stays analyst-tracked. The reversal re-tightens near-term cost-inflation risk even as the structural oversupply story confirmed in china_steel_overcapacity_dumping remains unresolved.",
+    explainer: "Updated Sept 2026: HRC futures reversed sharply off the Aug 2026 low of $875/ton, climbing to $1,281-1,322/ton by late September, the highest level since March 2023. Every structured HRC pricing source (Metals-API, Commodities-API, CRU itself) still requires a paid subscription, so this stays analyst-tracked. The reversal re-tightens near-term cost-inflation risk even as the structural oversupply story confirmed in china_steel_overcapacity_dumping remains unresolved.",
     endpoint:  null,
   },
 
@@ -482,11 +482,11 @@ export const SIGNAL_METADATA = {
     label:     "Aluminum spot price",
     layer:     "regime",
     horizon:   "Current",
-    source:    "LME aluminum — no free structured API exists, same wall as every other LME-tracked metal",
+    source:    "LME aluminum, no free structured API exists, same wall as every other LME-tracked metal",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
-    explainer: "Updated Sept 2026: LME aluminum has eased modestly to ~$3,267/ton (Sept 26 2026) from the $3,380/ton Aug 13 peak, but remains well above the 'normal' 2023-2024 range (capped below $2,500/ton). Both structural drivers confirmed in August remain in place: Section 232 tariffs at 50% directly lifting US premiums, and the US-Iran conflict's disruption of ~10% of global aluminum production, with a forecast 2026 global deficit of ~720,000 tonnes still unresolved — near-term easing within a still-severe supply crisis, not a resolution of it.",
+    explainer: "Updated Sept 2026: LME aluminum has eased modestly to ~$3,267/ton (Sept 26 2026) from the $3,380/ton Aug 13 peak, but remains well above the 'normal' 2023-2024 range (capped below $2,500/ton). Both structural drivers confirmed in August remain in place: Section 232 tariffs at 50% directly lifting US premiums, and the US-Iran conflict's disruption of ~10% of global aluminum production, with a forecast 2026 global deficit of ~720,000 tonnes still unresolved, near-term easing within a still-severe supply crisis, not a resolution of it.",
     endpoint:  null,
   },
 
@@ -494,15 +494,15 @@ export const SIGNAL_METADATA = {
     label:     "Import penetration / trade flow",
     layer:     "regime",
     horizon:   "Current",
-    source:    "Real Census Bureau/ITC data found via research — genuine live API requires a free registered key, deferred for now",
+    source:    "Real Census Bureau/ITC data found via research, genuine live API requires a free registered key, deferred for now",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
-    explainer: "A real, honest divergence between the two materials, not a single blended story: steel imports are down 30% in 2026 (real, confirmed, Section 232 tariffs 'working as intended' per the Steel Manufacturers Association; domestic production up ~5M tons since early 2025) — genuine de-risking. Aluminum's import dependency starts from a much higher baseline (60% of 2025 consumption vs. steel's 13%), with no confirmed 2026 decline of similar magnitude. One material genuinely improving, the other still structurally exposed.",
+    explainer: "A real, honest divergence between the two materials, not a single blended story: steel imports are down 30% in 2026 (real, confirmed, Section 232 tariffs 'working as intended' per the Steel Manufacturers Association; domestic production up ~5M tons since early 2025), genuine de-risking. Aluminum's import dependency starts from a much higher baseline (60% of 2025 consumption vs. steel's 13%), with no confirmed 2026 decline of similar magnitude. One material genuinely improving, the other still structurally exposed.",
     endpoint:  null,
   },
 
-  // ── AUTOMOTIVE RESINS & PLASTICS — FORWARD SIGNALS ────────────────────────
+  // ── AUTOMOTIVE RESINS & PLASTICS, FORWARD SIGNALS ────────────────────────
   // Built 2026-08-18. domestic_polymer_capacity is live; the rest are
   // explicit, labeled placeholders, built proactively before any
   // individual signal (same lesson from Rare Earth Metals).
@@ -511,11 +511,11 @@ export const SIGNAL_METADATA = {
     label:     "Domestic polymer capacity",
     layer:     "forward",
     horizon:   "12–24 months",
-    source:    "SEC XBRL — Celanese + Eastman Chemical, combined domestic polymer capex",
+    source:    "SEC XBRL, Celanese + Eastman Chemical, combined domestic polymer capex",
     cadence:   "Annual",
     latency:   "24–48hrs post filing",
     apiKey:    false,
-    explainer: "INVERTED, same convention as domestic_capacity_expansion: growing US polymer/resin capacity investment means less import dependency — de-risking, lowers the score. Both Celanese (CIK 0001306830, acquired most of DuPont's automotive nylon business in a real 2022 $11B deal) and Eastman Chemical (CIK 0000915389) confirmed real, US-domestic 10-K filers using the exact same capex tag proven for 11 other companies this project. Trinseo (CIK 0001519061, real ABS producer) confirmed real and domestic but doesn't use the standard capex tag — honestly excluded rather than forced, same pattern as equipment_order_book.",
+    explainer: "INVERTED, same convention as domestic_capacity_expansion: growing US polymer/resin capacity investment means less import dependency, de-risking, lowers the score. Both Celanese (CIK 0001306830, acquired most of DuPont's automotive nylon business in a real 2022 $11B deal) and Eastman Chemical (CIK 0000915389) confirmed real, US-domestic 10-K filers using the exact same capex tag proven for 11 other companies this project. Trinseo (CIK 0001519061, real ABS producer) confirmed real and domestic but doesn't use the standard capex tag, honestly excluded rather than forced, same pattern as equipment_order_book.",
     endpoint:  `${API_BASE}/api/risk/signals/domestic-polymer-capacity`,
   },
 
@@ -523,11 +523,11 @@ export const SIGNAL_METADATA = {
     label:     "Petrochemical feedstock risk",
     layer:     "forward",
     horizon:   "3–9 months",
-    source:    "EIA (free government data, requires registered API key — deferred, same decision as import_penetration), plastics/chemicals trade press (ChemAnalyst, Beroe, ICIS)",
+    source:    "EIA (free government data, requires registered API key, deferred, same decision as import_penetration), plastics/chemicals trade press (ChemAnalyst, Beroe, ICIS)",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
-    explainer: "Updated Sept 2026: after the mid-year correction, Brent crude climbed back above $110/bbl by mid-September 2026, re-escalating feedstock costs across the polymer chain. This repeats the same structurally broken cost-to-relief transmission confirmed in August — the mechanism behind the real 'Petrochemical Price Shock 2026: Why Costs Doubled in 30 Days' headline (April 2026) is recurring, with PP producers now announcing production cuts as margins turn negative (see pp_resin_spot_price).",
+    explainer: "Updated Sept 2026: after the mid-year correction, Brent crude climbed back above $110/bbl by mid-September 2026, re-escalating feedstock costs across the polymer chain. This repeats the same structurally broken cost-to-relief transmission confirmed in August, the mechanism behind the real 'Petrochemical Price Shock 2026: Why Costs Doubled in 30 Days' headline (April 2026) is recurring, with PP producers now announcing production cuts as margins turn negative (see pp_resin_spot_price).",
     endpoint:  null,
   },
 
@@ -535,11 +535,11 @@ export const SIGNAL_METADATA = {
     label:     "Automotive resin demand",
     layer:     "forward",
     horizon:   "3–6 months",
-    source:    "Same real AISI/Fastmarkets production data as automotive_sheet_demand, plus generic automotive plastics market research — no reliable live feed exists",
+    source:    "Same real AISI/Fastmarkets production data as automotive_sheet_demand, plus generic automotive plastics market research, no reliable live feed exists",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
-    explainer: "Real, stable: US vehicle production remains flat at ~10.2M units in 2026, the same figure confirmed for automotive_sheet_demand. One genuine structural difference from steel, though: automotive plastics content per vehicle is growing due to lightweighting and EV adoption (more polymer components for battery housings, structural weight reduction), a trend that doesn't apply the same way to steel. Honest caveat: most sources found here were generic, templated market-sizing reports rather than dated news events — weaker evidence quality than most other signals tonight, reflected in a more conservative score.",
+    explainer: "Real, stable: US vehicle production remains flat at ~10.2M units in 2026, the same figure confirmed for automotive_sheet_demand. One genuine structural difference from steel, though: automotive plastics content per vehicle is growing due to lightweighting and EV adoption (more polymer components for battery housings, structural weight reduction), a trend that doesn't apply the same way to steel. Honest caveat: most sources found here were generic, templated market-sizing reports rather than dated news events, weaker evidence quality than most other signals tonight, reflected in a more conservative score.",
     endpoint:  null,
   },
 
@@ -547,11 +547,11 @@ export const SIGNAL_METADATA = {
     label:     "China polymer capacity",
     layer:     "forward",
     horizon:   "12–24 months",
-    source:    "CIEL, Argus Media, ICIS — real, credible, independent industry sources, no reliable live feed exists",
+    source:    "CIEL, Argus Media, ICIS, real, credible, independent industry sources, no reliable live feed exists",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
-    explainer: "Real, severe, comparable to china_steel_overcapacity_dumping: China's PP exports surged 54% YoY through April 2026, PE exports up 122%, while imports fell simultaneously — a genuine reversal toward net exporter. China's PP production margins collapsed more than 95% (2019-2021 vs 2022-2024, CIEL). Global PP oversupply is forecast at 21M metric tons annually for 2020-2030, up threefold from 7M tonnes in 2000-2019 (ICIS). Real, dated 2026 capacity keeps expanding despite this: 4.55M tonnes of new PP capacity, ~6.2M tonnes of new PE, both starting in 2026. Connects to the same Middle East conflict already confirmed driving aluminum_spot_price and petrochemical_feedstock_risk — Chinese producers are explicitly filling the export gap left by constrained Middle East supply.",
+    explainer: "Real, severe, comparable to china_steel_overcapacity_dumping: China's PP exports surged 54% YoY through April 2026, PE exports up 122%, while imports fell simultaneously, a genuine reversal toward net exporter. China's PP production margins collapsed more than 95% (2019-2021 vs 2022-2024, CIEL). Global PP oversupply is forecast at 21M metric tons annually for 2020-2030, up threefold from 7M tonnes in 2000-2019 (ICIS). Real, dated 2026 capacity keeps expanding despite this: 4.55M tonnes of new PP capacity, ~6.2M tonnes of new PE, both starting in 2026. Connects to the same Middle East conflict already confirmed driving aluminum_spot_price and petrochemical_feedstock_risk, Chinese producers are explicitly filling the export gap left by constrained Middle East supply.",
     endpoint:  null,
   },
 
@@ -559,11 +559,11 @@ export const SIGNAL_METADATA = {
     label:     "Resin allocation squeeze",
     layer:     "forward",
     horizon:   "6–12 months",
-    source:    "PlasticsToday (ACC inventory/production/export data) — no reliable live feed exists",
+    source:    "PlasticsToday (ACC inventory/production/export data), no reliable live feed exists",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
-    explainer: "Real, direct evidence of the opposite of a squeeze: a real, dated (Jul 2 2026) trade press headline, 'Q3 2026 Thermoplastics Market Favors Buyers,' confirmed with ACC data — PP inventories climbed 105.7M lbs to 1.97B lbs in May 2026 (39 days of supply, up nearly 5 days MoM), production up 4.3% even as domestic sales fell 6.7%/day, and export volume (the usual relief valve) collapsed 17.6%. The source states directly: 'this isn't a tight market.' Consistent with china_polymer_capacity's oversupply findings and both pp_resin_spot_price and abs_resin_spot_price's declines.",
+    explainer: "Real, direct evidence of the opposite of a squeeze: a real, dated (Jul 2 2026) trade press headline, 'Q3 2026 Thermoplastics Market Favors Buyers,' confirmed with ACC data, PP inventories climbed 105.7M lbs to 1.97B lbs in May 2026 (39 days of supply, up nearly 5 days MoM), production up 4.3% even as domestic sales fell 6.7%/day, and export volume (the usual relief valve) collapsed 17.6%. The source states directly: 'this isn't a tight market.' Consistent with china_polymer_capacity's oversupply findings and both pp_resin_spot_price and abs_resin_spot_price's declines.",
     endpoint:  null,
   },
 
@@ -571,15 +571,15 @@ export const SIGNAL_METADATA = {
     label:     "Trade policy pipeline",
     layer:     "forward",
     horizon:   "3–9 months",
-    source:    "Plastics Technology, plastics industry trade press, Federal Register (spot-checked, not live-tracked) — Federal Register document-count deliberately not used here",
+    source:    "Plastics Technology, plastics industry trade press, Federal Register (spot-checked, not live-tracked), Federal Register document-count deliberately not used here",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
-    explainer: "Federal Register document-count was deliberately not tested here, based on a strong prior from china_steel_overcapacity_dumping: plastics/resin AD/CVD activity spans an even broader product category (PE, PP, ABS, nylon, PVC, PET all have their own ongoing proceedings) than steel did, likely producing the same high-volume, low-signal noise. Real severity confirmed directly instead: the Supreme Court invalidated most IEEPA-based emergency tariffs in Feb 2026, replaced by a Section 122 stop-gap (15%, capped at 150 days) — real, active legal uncertainty. Cumulative China duties on commodity polymers often exceed 47%. A real, current AD/CVD case (polyethylene retail bags from China, Aug 7 2026) carries a 77.57% cash deposit rate.",
+    explainer: "Federal Register document-count was deliberately not tested here, based on a strong prior from china_steel_overcapacity_dumping: plastics/resin AD/CVD activity spans an even broader product category (PE, PP, ABS, nylon, PVC, PET all have their own ongoing proceedings) than steel did, likely producing the same high-volume, low-signal noise. Real severity confirmed directly instead: the Supreme Court invalidated most IEEPA-based emergency tariffs in Feb 2026, replaced by a Section 122 stop-gap (15%, capped at 150 days), real, active legal uncertainty. Cumulative China duties on commodity polymers often exceed 47%. A real, current AD/CVD case (polyethylene retail bags from China, Aug 7 2026) carries a 77.57% cash deposit rate.",
     endpoint:  null,
   },
 
-  // ── AUTOMOTIVE RESINS & PLASTICS — REGIME SIGNALS ─────────────────────────
+  // ── AUTOMOTIVE RESINS & PLASTICS, REGIME SIGNALS ─────────────────────────
   // freight_rates is REUSED directly from the semiconductor signal above,
   // not duplicated here.
 
@@ -587,9 +587,9 @@ export const SIGNAL_METADATA = {
     label:     "PP resin spot price",
     layer:     "regime",
     horizon:   "Current",
-    source:    "PlasticsToday, ChemOrbis, IMARC — no reliable live feed exists",
+    source:    "PlasticsToday, ChemOrbis, IMARC, no reliable live feed exists",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
     explainer: "Updated Sept 2026: the 'buyer-favorable' market confirmed in July has reversed. As Brent crude re-escalated above $110/bbl by mid-September (see petrochemical_feedstock_risk), feedstock costs outran PP contract prices, pushing producer margins negative and prompting run-cut announcements. china_polymer_capacity's oversupply pressure hasn't disappeared, but it's now colliding with a renewed cost shock rather than easing prices further.",
     endpoint:  null,
@@ -599,11 +599,11 @@ export const SIGNAL_METADATA = {
     label:     "ABS resin spot price",
     layer:     "regime",
     horizon:   "Current",
-    source:    "ZiJunPlastics (real Chinese domestic pricing data) — no reliable live feed exists",
+    source:    "ZiJunPlastics (real Chinese domestic pricing data), no reliable live feed exists",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
-    explainer: "Real, current, well-quantified: Chinese domestic ABS prices fell 25-30% from their March 2026 high by late June 2026. Real, clean causal story confirmed directly: Q1 2026 saw a sharp geopolitical-premium spike (Middle East conflict, styrene/butadiene feedstock costs), followed by a genuine Q2 correction as that premium faded and seasonal demand softened. Same coherent pattern as PP: input-cost risk (petrochemical_feedstock_risk, still elevated) and current output pricing can genuinely diverge — oversupply is currently winning at the market-clearing price level.",
+    explainer: "Real, current, well-quantified: Chinese domestic ABS prices fell 25-30% from their March 2026 high by late June 2026. Real, clean causal story confirmed directly: Q1 2026 saw a sharp geopolitical-premium spike (Middle East conflict, styrene/butadiene feedstock costs), followed by a genuine Q2 correction as that premium faded and seasonal demand softened. Same coherent pattern as PP: input-cost risk (petrochemical_feedstock_risk, still elevated) and current output pricing can genuinely diverge, oversupply is currently winning at the market-clearing price level.",
     endpoint:  null,
   },
 
@@ -611,28 +611,28 @@ export const SIGNAL_METADATA = {
     label:     "Nylon resin spot price",
     layer:     "regime",
     horizon:   "Current",
-    source:    "No direct current pricing data found — inferred from Celanese's own real capex trend, weaker evidence than PP/ABS",
+    source:    "No direct current pricing data found, inferred from Celanese's own real capex trend, weaker evidence than PP/ABS",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
-    explainer: "Honest gap: unlike PP and ABS, no direct current nylon spot pricing data was found in this research pass. Used as a softer proxy instead: Celanese's own real capex fell 21.1% this year (confirmed in domestic_polymer_capacity) — Celanese owns the former DuPont Zytel automotive nylon business, so a real capex pullback there suggests some caution in that specific segment, though this is inferred, not directly evidenced the way PP and ABS are.",
+    explainer: "Honest gap: unlike PP and ABS, no direct current nylon spot pricing data was found in this research pass. Used as a softer proxy instead: Celanese's own real capex fell 21.1% this year (confirmed in domestic_polymer_capacity), Celanese owns the former DuPont Zytel automotive nylon business, so a real capex pullback there suggests some caution in that specific segment, though this is inferred, not directly evidenced the way PP and ABS are.",
     endpoint:  null,
   },
 
-  // ── NATURAL RUBBER — FORWARD SIGNALS ──────────────────────────────────────
+  // ── NATURAL RUBBER, FORWARD SIGNALS ──────────────────────────────────────
   // Built 2026-08-18. tire_manufacturer_demand is live; the rest are
-  // explicit, labeled placeholders. Structurally different commodity —
+  // explicit, labeled placeholders. Structurally different commodity -
   // agricultural, no large corporate producer anchor exists.
 
   tire_manufacturer_demand: {
     label:     "Tire manufacturer demand",
     layer:     "forward",
     horizon:   "3–6 months",
-    source:    "SEC XBRL — Goodyear Tire & Rubber Co, real capex",
+    source:    "SEC XBRL, Goodyear Tire & Rubber Co, real capex",
     cadence:   "Annual",
     latency:   "24–48hrs post filing",
     apiKey:    false,
-    explainer: "Goodyear (CIK 0000042582, NYSE, decades of filing history) confirmed real, US-domestic 10-K filer using the exact same PaymentsToAcquirePropertyPlantAndEquipment tag proven for 11 other companies this project — the 12th confirmed reuse. A demand-side anchor, not a supply-side one, since no large corporate natural rubber producer exists to anchor a supply signal the way MP Materials or Celanese did.",
+    explainer: "Goodyear (CIK 0000042582, NYSE, decades of filing history) confirmed real, US-domestic 10-K filer using the exact same PaymentsToAcquirePropertyPlantAndEquipment tag proven for 11 other companies this project, the 12th confirmed reuse. A demand-side anchor, not a supply-side one, since no large corporate natural rubber producer exists to anchor a supply signal the way MP Materials or Celanese did.",
     endpoint:  `${API_BASE}/api/risk/signals/tire-manufacturer-demand`,
   },
 
@@ -640,11 +640,11 @@ export const SIGNAL_METADATA = {
     label:     "Thai/Indonesian plantation output",
     layer:     "forward",
     horizon:   "6–12 months",
-    source:    "TDD Global, Chemical Market Analytics — no corporate anchor exists (smallholder-farmer-dominated production), no reliable live feed",
+    source:    "TDD Global, Chemical Market Analytics, no corporate anchor exists (smallholder-farmer-dominated production), no reliable live feed",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
-    explainer: "Real, genuinely mixed picture across two timeframes: near-term 2026 forecasts show modest recovery (global production +2.2% YoY to 15.324M tons, Thailand +1.4%, Indonesia +0.8%), but the longer-term structural trend has been real decline — combined Thai/Indonesian output fell ~3% YoY in 2024, and Indonesia's production has fallen more than 35% since its 2012-2019 peak (from over 3M tons/yr), driven by prolonged low prices, reduced processing capacity, and tree disease. A real, confirmed 2026 supply-demand gap of ~0.4M metric tons exists (Mordor Intelligence).",
+    explainer: "Real, genuinely mixed picture across two timeframes: near-term 2026 forecasts show modest recovery (global production +2.2% YoY to 15.324M tons, Thailand +1.4%, Indonesia +0.8%), but the longer-term structural trend has been real decline, combined Thai/Indonesian output fell ~3% YoY in 2024, and Indonesia's production has fallen more than 35% since its 2012-2019 peak (from over 3M tons/yr), driven by prolonged low prices, reduced processing capacity, and tree disease. A real, confirmed 2026 supply-demand gap of ~0.4M metric tons exists (Mordor Intelligence).",
     endpoint:  null,
   },
 
@@ -652,9 +652,9 @@ export const SIGNAL_METADATA = {
     label:     "Leaf disease risk",
     layer:     "forward",
     horizon:   "6–18 months",
-    source:    "Market Research Thailand, real 2026 industry analysis — no reliable live feed exists",
+    source:    "Market Research Thailand, real 2026 industry analysis, no reliable live feed exists",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
     explainer: "Real, specific, named disease threat confirmed active in 2026: Lasiodiplodia theobromae leaf blight, explicitly cited as an active pressure in Thailand's northeastern plantation zones, contributing to a real, confirmed 2026 supply-demand gap (Mordor Intelligence estimates 0.4 million metric tons). Alongside limited replanting, weak smallholder productivity, and land-use shifts as compounding structural factors.",
     endpoint:  null,
@@ -664,9 +664,9 @@ export const SIGNAL_METADATA = {
     label:     "Synthetic rubber substitution",
     layer:     "forward",
     horizon:   "6–12 months",
-    source:    "Tat Win analysis, Top Glove/The Edge Malaysia, MARGMA — no reliable live feed exists",
+    source:    "Tat Win analysis, Top Glove/The Edge Malaysia, MARGMA, no reliable live feed exists",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
     explainer: "Real, severe, and directly confirmed: the same March 2026 Hormuz Strait closure already found driving aluminum_spot_price and petrochemical_feedstock_risk cut off 70-80% of Asian petrochemical naphtha supply, causing NBR (synthetic rubber) latex prices to roughly double ($750 to $1,500/tonne). Real, confirmed substitution mechanism in action, not theoretical: 'the demand pull toward natural latex followed exactly as the history predicts.' Malaysia's glove manufacturers association (MARGMA) issued an urgent statement (Mar 26 2026) warning the NBR shortage was forcing factories below normal capacity. Expensive synthetic rubber pushes MORE demand onto natural rubber, representing real additional demand pressure, not a risk-free relief valve.",
     endpoint:  null,
@@ -676,11 +676,11 @@ export const SIGNAL_METADATA = {
     label:     "China rubber stockpiling",
     layer:     "forward",
     horizon:   "6–12 months",
-    source:    "SCI99, China Rubber Industry Association, Business Recorder — real, current 2026 Qingdao commercial inventory data, no reliable live feed exists",
+    source:    "SCI99, China Rubber Industry Association, Business Recorder, real, current 2026 Qingdao commercial inventory data, no reliable live feed exists",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
-    explainer: "Real, current, and more nuanced than a simple stockpiling narrative: Chinese commercial rubber inventories hit a record high of 371,100 tonnes in late April 2026, then began actively destocking — down to 341,900 tonnes by early July, with Qingdao Bonded Zone inventory specifically falling 19.02% in May alone. The stated real cause is credit-strapped tire makers reducing imports (a financial constraint), not acute physical scarcity — but the drawdown of a recently record-high buffer stock still matters for forward risk, since less shock-absorbing inventory now exists than a few months ago.",
+    explainer: "Real, current, and more nuanced than a simple stockpiling narrative: Chinese commercial rubber inventories hit a record high of 371,100 tonnes in late April 2026, then began actively destocking, down to 341,900 tonnes by early July, with Qingdao Bonded Zone inventory specifically falling 19.02% in May alone. The stated real cause is credit-strapped tire makers reducing imports (a financial constraint), not acute physical scarcity, but the drawdown of a recently record-high buffer stock still matters for forward risk, since less shock-absorbing inventory now exists than a few months ago.",
     endpoint:  null,
   },
 
@@ -688,15 +688,15 @@ export const SIGNAL_METADATA = {
     label:     "Weather disruption risk",
     layer:     "forward",
     horizon:   "3–9 months",
-    source:    "TDD Global, European Rubber Journal, Khor Reports — real 2026 industry analysis; NOAA live integration tested and deferred (5 failed API attempts, real diagnostic dead end, not a data-availability problem)",
+    source:    "TDD Global, European Rubber Journal, Khor Reports, real 2026 industry analysis; NOAA live integration tested and deferred (5 failed API attempts, real diagnostic dead end, not a data-availability problem)",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
-    explainer: "Updated Sept 2026: the favorable May 2026 Thai rainfall has reversed — heavy monsoon flooding through September is now curbing tapping activity, realizing the structural vulnerability flagged (but not yet materialized) in the August review. This compounds with a new driver not previously captured: Ivory Coast port congestion adding further disruption to natural rubber logistics. Together these sit behind the confirmed move to a 254 cents/kg benchmark price on Sept 25 2026 — the highest since 2013.",
+    explainer: "Updated Sept 2026: the favorable May 2026 Thai rainfall has reversed, heavy monsoon flooding through September is now curbing tapping activity, realizing the structural vulnerability flagged (but not yet materialized) in the August review. This compounds with a new driver not previously captured: Ivory Coast port congestion adding further disruption to natural rubber logistics. Together these sit behind the confirmed move to a 254 cents/kg benchmark price on Sept 25 2026, the highest since 2013.",
     endpoint:  null,
   },
 
-  // ── NATURAL RUBBER — REGIME SIGNALS ───────────────────────────────────────
+  // ── NATURAL RUBBER, REGIME SIGNALS ───────────────────────────────────────
   // freight_rates is REUSED directly from the semiconductor signal above,
   // not duplicated here.
 
@@ -704,11 +704,11 @@ export const SIGNAL_METADATA = {
     label:     "RSS3 spot price",
     layer:     "regime",
     horizon:   "Current",
-    source:    "TOCOM, SGX SICOM, World Bank — no reliable live feed exists",
+    source:    "TOCOM, SGX SICOM, World Bank, no reliable live feed exists",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
-    explainer: "Updated Sept 2026: RSS3 has broken decisively out of the mid-range stability confirmed in August. TOCOM RSS3 hit 254 cents/kg on Sept 25 2026 — up 46.74% year-over-year and the highest level since 2013 — driven by the reversed Thai weather picture (weather_disruption_risk) and new Ivory Coast port congestion pressure, on top of the substitution dynamics already confirmed severe in synthetic_rubber_substitution.",
+    explainer: "Updated Sept 2026: RSS3 has broken decisively out of the mid-range stability confirmed in August. TOCOM RSS3 hit 254 cents/kg on Sept 25 2026, up 46.74% year-over-year and the highest level since 2013, driven by the reversed Thai weather picture (weather_disruption_risk) and new Ivory Coast port congestion pressure, on top of the substitution dynamics already confirmed severe in synthetic_rubber_substitution.",
     endpoint:  null,
   },
 
@@ -716,11 +716,11 @@ export const SIGNAL_METADATA = {
     label:     "TSR20 spot price",
     layer:     "regime",
     horizon:   "Current",
-    source:    "SGX SICOM, Malaysian Rubber Board — no reliable live feed exists",
+    source:    "SGX SICOM, Malaysian Rubber Board, no reliable live feed exists",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
-    explainer: "Updated Sept 2026: the +7% MoM move confirmed in July has continued to build, tracking the broader benchmark rubber price's climb to 254 cents/kg (Sept 25 2026) — the highest since 2013. The same substitution dynamic confirmed severe in synthetic_rubber_substitution remains the dominant driver, now compounded by the Ivory Coast port congestion and reversed Thai weather picture in weather_disruption_risk. TSR20 remains the preferred feedstock of the global tire industry (JPX), keeping this the most directly automotive-relevant price signal in this commodity.",
+    explainer: "Updated Sept 2026: the +7% MoM move confirmed in July has continued to build, tracking the broader benchmark rubber price's climb to 254 cents/kg (Sept 25 2026), the highest since 2013. The same substitution dynamic confirmed severe in synthetic_rubber_substitution remains the dominant driver, now compounded by the Ivory Coast port congestion and reversed Thai weather picture in weather_disruption_risk. TSR20 remains the preferred feedstock of the global tire industry (JPX), keeping this the most directly automotive-relevant price signal in this commodity.",
     endpoint:  null,
   },
 
@@ -728,15 +728,15 @@ export const SIGNAL_METADATA = {
     label:     "Tire-grade premium",
     layer:     "regime",
     horizon:   "Current",
-    source:    "Inferred from the real RSS3/TSR20 divergence above — no dedicated live feed exists",
+    source:    "Inferred from the real RSS3/TSR20 divergence above, no dedicated live feed exists",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
-    explainer: "Updated Sept 2026: not a direct measurement — inferred from the RSS3/TSR20 signals above. Both grades have moved sharply higher through September (the composite benchmark hit 254 cents/kg, +46.74% YoY, the highest since 2013), but TSR20 remains the more acutely pressured tire-preferred grade given its tie to the substitution dynamics in synthetic_rubber_substitution, so the premium is still assessed as widening rather than converging.",
+    explainer: "Updated Sept 2026: not a direct measurement, inferred from the RSS3/TSR20 signals above. Both grades have moved sharply higher through September (the composite benchmark hit 254 cents/kg, +46.74% YoY, the highest since 2013), but TSR20 remains the more acutely pressured tire-preferred grade given its tie to the substitution dynamics in synthetic_rubber_substitution, so the premium is still assessed as widening rather than converging.",
     endpoint:  null,
   },
 
-  // ── TUNGSTEN — FORWARD SIGNALS ─────────────────────────────────────────────
+  // ── TUNGSTEN, FORWARD SIGNALS ─────────────────────────────────────────────
   // Built 2026-11-20. All analyst-reviewed. freight_rates is reused, not duplicated.
 
   china_tungsten_export_controls: {
@@ -745,7 +745,7 @@ export const SIGNAL_METADATA = {
     horizon:   "6–18 months",
     source:    "MOFCOM announcements, China Customs via SMM; no reliable live feed exists",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
     explainer: "China put APT and other tungsten products under export licensing in February 2025 and added a ban on dual-use tungsten exports to Japanese military end users in January 2026. Exports of smelted products and materials fell 14.4% year over year in January to May 2026, and SMM expects no near-term relaxation.",
     endpoint:  null,
@@ -757,7 +757,7 @@ export const SIGNAL_METADATA = {
     horizon:   "6–12 months",
     source:    "Ministry of Natural Resources quota notices, provincial allocations via SMM",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
     explainer: "Tungsten is a protected strategic mineral with a two-batch annual mining quota. The first 2026 batch edged up nationally, but SMM judges actual output will hardly grow because compliant mines are near capacity and illegal and over-quota mining is being shut down. Guangdong's first batch fell 10.2%.",
     endpoint:  null,
@@ -769,7 +769,7 @@ export const SIGNAL_METADATA = {
     horizon:   "12–24 months",
     source:    "Almonty Industries releases, Plansee announcements; scored as risk, so a faster ramp lowers it",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
     explainer: "Relief is coming but slowly. Almonty began processing at Sangdong, South Korea in June 2026 at about 2,300 t/yr of concentrate, with phase two by 2027 doubling output to roughly 40% of demand outside China. Plansee plans about 12,000 t/yr of oxide capacity in Pennsylvania. Until those ramp, Western supply stays thin.",
     endpoint:  null,
@@ -781,7 +781,7 @@ export const SIGNAL_METADATA = {
     horizon:   "0–6 months",
     source:    "DFARS 252.225-7052, Federal Register, July 2026 executive order on defense supply chains",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
     explainer: "From January 1, 2027, tungsten for US defense work cannot be mined, refined or produced in China, Russia, North Korea or Iran, and waivers become much harder to get. That pulls compliant Western tungsten toward defense primes and leaves less for commercial and medical buyers sharing the same carbide supply chain.",
     endpoint:  null,
@@ -793,7 +793,7 @@ export const SIGNAL_METADATA = {
     horizon:   "3–6 months",
     source:    "Kennametal and Sandvik earnings calls, Ceratizit via Cutting Tool Engineering",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
     explainer: "Tool makers are passing tungsten costs straight through. Kennametal's fiscal 2026 outlook assumed about 16% from price and tariff surcharges, and it more than doubled inventory to $1.11 billion while making advance payments to secure raw material. Ceratizit points to insert increases of about 10% to 15%.",
     endpoint:  null,
@@ -805,13 +805,13 @@ export const SIGNAL_METADATA = {
     horizon:   "6–12 months",
     source:    "China Customs via SMM",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
     explainer: "China now imports more raw tungsten than before and exports less value-added product. September 2026 concentrate imports were about 3,663 t, up 73% year over year, and China has been a net importer of tungsten metal through 2026. That competes directly with Western converters for concentrate from outside China.",
     endpoint:  null,
   },
 
-  // ── TUNGSTEN — REGIME SIGNALS ──────────────────────────────────────────────
+  // ── TUNGSTEN, REGIME SIGNALS ──────────────────────────────────────────────
 
   western_apt_price: {
     label:     "Western APT price",
@@ -819,7 +819,7 @@ export const SIGNAL_METADATA = {
     horizon:   "Current",
     source:    "SMM European tungsten weekly; no reliable free live feed exists",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
     explainer: "Overseas APT is trading at historically extreme levels. SMM quoted $2,500 to $3,000/mtu (average $2,750) on November 12, 2026, with the top of the range edging lower week over week and long-term contracts still above $3,000/mtu.",
     endpoint:  null,
@@ -831,7 +831,7 @@ export const SIGNAL_METADATA = {
     horizon:   "Current",
     source:    "Canadian Mining Journal report on Rotterdam vs China ex-works APT",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
     explainer: "Rotterdam APT averaged $278/kg in October 2026 against $74/kg ex-works China, a ratio of 3.74 times. From September 2021 to June 2025 the ratio averaged 1.24. The market has split by compliance and processing capacity, so Western buyers pay a large premium for traceable tungsten.",
     endpoint:  null,
@@ -843,7 +843,7 @@ export const SIGNAL_METADATA = {
     horizon:   "Current",
     source:    "SMM and long-term contract announcements by Chinese producers",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
     explainer: "Chinese prices fell about 60% from their early-2026 peak by August, then turned up again. Long-term contract prices were raised for November, and SMM describes Chinese prices as rising steadily, which is pulling overseas ferrotungsten and scrap sentiment up with them.",
     endpoint:  null,
@@ -855,13 +855,13 @@ export const SIGNAL_METADATA = {
     horizon:   "Current",
     source:    "SMM European tungsten weekly; US scrap allocation order",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
     explainer: "Scrap is the West's main alternative feed, and it is being held at home. A US scrap allocation order from late August 2026 keeps tungsten scrap in the country for domestic and defense use. European scrap offers are steady at about EUR 70 to 85/kg, and sources say the Western bottleneck is conversion capacity, not scrap.",
     endpoint:  null,
   },
 
-  // ── INDUSTRIAL GASES — built 2026-11-20, all analyst-reviewed; freight_rates reused ──
+  // ── INDUSTRIAL GASES, built 2026-11-20, all analyst-reviewed; freight_rates reused ──
 
   helium_qatar_supply: {
     label:     "Qatar helium supply",
@@ -869,7 +869,7 @@ export const SIGNAL_METADATA = {
     horizon:   "6–18 months",
     source:    "gasworld, QatarEnergy statements, Wood Mackenzie; no reliable live feed exists",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
     explainer: "Qatar supplies about 30% of the world's helium as a by-product of LNG at Ras Laffan. Production stopped in March 2026 after Iranian strikes, and damage to two LNG trains cut Qatar's annual helium exports by about 14% for years. The Helium 2 plant partially restarted in June, but shipping limits and container availability still constrain exports.",
     endpoint:  null,
@@ -881,7 +881,7 @@ export const SIGNAL_METADATA = {
     horizon:   "6–18 months",
     source:    "gasworld Helium Summit reporting; Russian and Chinese trade notices",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
     explainer: "The usual swing suppliers are holding helium at home. Russia requires special permission for helium exports outside the Eurasian Economic Union until the end of 2027, and China has a temporary helium export prohibition to preserve imported supply. That removes the relief valve that eased past shortages.",
     endpoint:  null,
@@ -893,7 +893,7 @@ export const SIGNAL_METADATA = {
     horizon:   "3–12 months",
     source:    "Linde, Reuters analysis of Energy Department data, S&P Global",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
     explainer: "Electricity is the dominant cost of making argon, nitrogen and oxygen; Linde says energy can be 80% to 90% of an air separation unit's production cost. US industrial power prices rose 31% in Pennsylvania and 26% in Ohio in the year to December 2025, against 7% nationally, with data center load and higher gas prices since March 2026 adding pressure.",
     endpoint:  null,
@@ -905,7 +905,7 @@ export const SIGNAL_METADATA = {
     horizon:   "3–9 months",
     source:    "Industry market research published Nov 2026 (China ASU data); no reliable live feed exists",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
     explainer: "Argon is a trace gas recovered from air separation units built for oxygen and nitrogen, so producers cannot raise argon output on their own. When steel runs or refinery runs drop, argon supply drops with them. In China, ASU utilisation was 63.6% in mid-October 2026 and weekly liquid argon output was still falling.",
     endpoint:  null,
@@ -917,7 +917,7 @@ export const SIGNAL_METADATA = {
     horizon:   "6–18 months",
     source:    "Linde Q3 2026 earnings call; industry analysis of argon use per wafer",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
     explainer: "Chip fabs are the fastest-growing buyers of argon and helium, and advanced nodes use more gas per wafer. Linde is building electronics supply projects in the US, Korea and China. Fabs sign long contracts and pay up, which leaves less flexible volume for industrial and medical buyers.",
     endpoint:  null,
@@ -929,7 +929,7 @@ export const SIGNAL_METADATA = {
     horizon:   "3–6 months",
     source:    "Linde Q3 2026 results; Air Products Q1 2026 results",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
     explainer: "The three majors control about 70% of industrial gas and are pushing price. Linde posted record Q3 2026 sales of $9.4 billion with 3% from price, and Air Products raised 2026 guidance citing helium price strength. Merchant customers on bulk and cylinder contracts absorb those increases first.",
     endpoint:  null,
@@ -941,7 +941,7 @@ export const SIGNAL_METADATA = {
     horizon:   "Current",
     source:    "Caixin, EPRINC, Air Products commentary; no reliable free live feed exists",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
     explainer: "Helium prices roughly doubled after the Strait of Hormuz closed in March 2026. Qatar's partial restart has eased the worst of it, but suppliers are still pricing customer by customer and no public benchmark shows a return to pre-crisis levels.",
     endpoint:  null,
@@ -953,7 +953,7 @@ export const SIGNAL_METADATA = {
     horizon:   "Current",
     source:    "Industry market research published Nov 2026; Procurement Resource",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
     explainer: "Argon has been the most volatile air gas in 2026. Chinese prices rose from about 720 yuan/t in early May to about 2,459 yuan/t by September 2, and East China reached about 3,057 yuan/t on October 20, up 49% in under two weeks. US CIF argon was about $762/t in April 2026.",
     endpoint:  null,
@@ -965,7 +965,7 @@ export const SIGNAL_METADATA = {
     horizon:   "Current",
     source:    "gasworld, Fortune/AP reporting on helium containers",
     cadence:   "Analyst review",
-    latency:   "N/A — analyst-reviewed",
+    latency:   "N/A, analyst-reviewed",
     apiKey:    false,
     explainer: "Liquid helium can only be held in an ISO container for about 35 to 48 days, so supply cannot be stockpiled and shipments depend on a limited fleet of cryogenic containers. Repositioning that fleet around closed routes is still holding back Qatari exports.",
     endpoint:  null,
@@ -979,11 +979,11 @@ export const SIGNAL_METADATA = {
 // ─────────────────────────────────────────────────────────────────────────────
 export const MOCK_FORWARD_SIGNALS = {
   fab_capex_trajectory:          0.58, // TSMC Japan ramp positive but mature node capex flat
-  // Updated 2026-08-15, analyst review — NOT live data. Original MLCC-
+  // Updated 2026-08-15, analyst review, NOT live data. Original MLCC-
   // specific evidence (Murata/TDK/Samsung Electro-Mechanics) still
   // untestable (no reliable free source, confirmed via real
   // investigation). Score raised based on real, severe, multi-source
-  // evidence of the SAME phenomenon in memory chips (DRAM/HBM) instead —
+  // evidence of the SAME phenomenon in memory chips (DRAM/HBM) instead -
   // a genuine scope nuance, not the identical companies, but directly
   // on-point for what this signal measures: AI capacity reallocation
   // squeezing other customers. Confirmed via real research: Everstream
@@ -994,7 +994,7 @@ export const MOCK_FORWARD_SIGNALS = {
   // prices up ~700% YoY per a July 2026 Bloomberg report. Real,
   // named automotive executives (Honda, Yamaha) directly cited
   // production impact from this exact dynamic.
-  capacity_allocation_mix_shift: 0.97, // Reviewed 2026-11-16, unchanged. Real, severe memory (DRAM/HBM) capacity reallocation to AI — see comment above for sourcing
+  capacity_allocation_mix_shift: 0.97, // Reviewed 2026-11-16, unchanged. Real, severe memory (DRAM/HBM) capacity reallocation to AI, see comment above for sourcing
   raw_material_supply_risk:      0.72, // Gallium/germanium suspension until Nov '26
   end_market_demand_divergence:  0.68, // Hyperscaler capex spiking vs flat auto production
   geopolitical_policy_pipeline:  0.71, // Taiwan #1 Beijing risk; Nov '26 expiry date-stamped
@@ -1005,7 +1005,7 @@ export const MOCK_REGIME_SIGNALS = {
   spot_lead_times:       0.82, // High-cap MLCC >20wks; AEC-Q100 MCU 52+wks
   spot_prices:           0.65, // MLCC +10–20%; Taiyo Yuden +6–13% April '26
   distributor_inventory: 0.58, // Drawing down but not yet critically depleted
-  freight_rates:         0.80, // Reviewed 2026-11-16: Drewry WCI early Nov ~$7,500 Shanghai-LA, above the Aug reading, easing week to week. Prior (2026-08-16): real Drewry WCI data shows rates 2.5-3.5x the old $2,500/FEU baseline, near a 2026 peak — stopped short of maximum given genuine, credible uncertainty (Freight Right, Aug 3 2026) about whether this specific spike holds or partially corrects
+  freight_rates:         0.80, // Reviewed 2026-11-16: Drewry WCI early Nov ~$7,500 Shanghai-LA, above the Aug reading, easing week to week. Prior (2026-08-16): real Drewry WCI data shows rates 2.5-3.5x the old $2,500/FEU baseline, near a 2026 peak, stopped short of maximum given genuine, credible uncertainty (Freight Right, Aug 3 2026) about whether this specific spike holds or partially corrects
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1097,14 +1097,14 @@ export const MOCK_LITHIUM_FORWARD_SIGNALS = {
   china_refinery_concentration:  0.80, // Reviewed 2026-11-16: unchanged; no material shift in ex-China refining
   mining_production_guidance:    0.52,
   ev_production_forecast_delta:  0.75, // Reviewed 2026-11-16: US Q3 EV sales -38.6% YoY; share 6.5%, up from 5.8% in Q2
-  battery_policy_pipeline:       0.63, // Updated 2026-09-30: OBBBA kept 45X intact but added new FEOC material-sourcing thresholds (60% non-FEOC in 2026 -> 85% by 2030) — new compliance risk layered on an intact credit
+  battery_policy_pipeline:       0.63, // Updated 2026-09-30: OBBBA kept 45X intact but added new FEOC material-sourcing thresholds (60% non-FEOC in 2026 -> 85% by 2030), new compliance risk layered on an intact credit
 };
 
 export const MOCK_LITHIUM_REGIME_SIGNALS = {
   lithium_carbonate_spot: 0.35, // Reviewed 2026-11-16: China carbonate below CNY 95,000/t, near a one-year low
   lithium_hydroxide_spot: 0.35, // Reviewed 2026-11-16: tracking carbonate lower
   cobalt_spot_price:      0.68, // Reviewed 2026-11-16: hydroxide price fell to ~$14.6/lb in October, but DRC quotas hold through 2027 and Glencore output -52%
-  cell_lead_times:        0.35, // Not re-verified 2026-09-30 — could not confirm or contradict the 13.8% YoY install-growth figure or the LGES 46-series backlog in a fresh search; holding score
+  cell_lead_times:        0.35, // Not re-verified 2026-09-30, could not confirm or contradict the 13.8% YoY install-growth figure or the LGES 46-series backlog in a fresh search; holding score
 };
 
 export const MOCK_LITHIUM_SIGNAL_DETAIL = {
@@ -1153,9 +1153,9 @@ export const MOCK_LITHIUM_SIGNAL_DETAIL = {
   },
   battery_policy_pipeline: {
     value: "45X credit intact, new FEOC sourcing thresholds layered on",
-    trend: "deteriorating — compliance risk added to an intact credit",
-    keyFact: "UPDATED 2026-09-30 — the One Big Beautiful Bill Act (OBBBA) kept the Section 45X manufacturing credit intact, but added new Foreign Entity of Concern (FEOC) material-sourcing thresholds: cells must source at least 60% non-FEOC (i.e., non-Chinese-linked) critical minerals content starting in 2026, stepping up to 85% by 2030. Given China's dominance in lithium refining and cathode material, this converts a straightforward manufacturing subsidy into a compliance and supply-chain-documentation risk layered on top of the existing credit.",
-    lastUpdated: "Analyst review, Sep 2026 — real legislative text (OBBBA), not a live feed",
+    trend: "deteriorating, compliance risk added to an intact credit",
+    keyFact: "UPDATED 2026-09-30, the One Big Beautiful Bill Act (OBBBA) kept the Section 45X manufacturing credit intact, but added new Foreign Entity of Concern (FEOC) material-sourcing thresholds: cells must source at least 60% non-FEOC (i.e., non-Chinese-linked) critical minerals content starting in 2026, stepping up to 85% by 2030. Given China's dominance in lithium refining and cathode material, this converts a straightforward manufacturing subsidy into a compliance and supply-chain-documentation risk layered on top of the existing credit.",
+    lastUpdated: "Analyst review, Sep 2026, real legislative text (OBBBA), not a live feed",
     dataPoint: "IRA 45X: $35/kWh credit for US-manufactured cells, intact · New OBBBA FEOC threshold: 60% non-FEOC content (2026) rising to 85% (2030)",
     previousValue: 0.58,
     reviewedAt: "2026-09-30",
@@ -1190,8 +1190,8 @@ export const MOCK_LITHIUM_SIGNAL_DETAIL = {
   cell_lead_times: {
     value: "Easing overall, tight in specific formats",
     trend: "improving broadly, with a real exception",
-    keyFact: "REVISED 2026-08-16 — real evidence points toward genuine industry-wide easing, not the deteriorating trend previously assumed: 2026 EV battery installations grew just 13.8% YoY in the first four months, down sharply from a 30% surge in 2025 — explicitly described as 'structural moderation.' Confirmed via the same real events already driving other lithium signals: GM pausing Ultium production, Ford canceling its LGES deal, LGES's own 'stop building new capacity' guidance — all consistent with softening demand easing lead times generally. Honest exception, not a uniform picture: LG Energy Solution specifically reports a backlog exceeding 300 GWh for its 46-series large-format cylindrical cells — a real, specific format still running tight even as the broader market eases.",
-    lastUpdated: "Analyst review, Aug 2026 — no reliable free live source exists (CATL, LG Energy Solution, and Panasonic all confirmed to have no SEC reporting obligation: LGES has no US listing of any kind, CATL has no US ADR, Panasonic voluntarily terminated its SEC reporting via Form 15F in 2016)",
+    keyFact: "REVISED 2026-08-16, real evidence points toward genuine industry-wide easing, not the deteriorating trend previously assumed: 2026 EV battery installations grew just 13.8% YoY in the first four months, down sharply from a 30% surge in 2025, explicitly described as 'structural moderation.' Confirmed via the same real events already driving other lithium signals: GM pausing Ultium production, Ford canceling its LGES deal, LGES's own 'stop building new capacity' guidance, all consistent with softening demand easing lead times generally. Honest exception, not a uniform picture: LG Energy Solution specifically reports a backlog exceeding 300 GWh for its 46-series large-format cylindrical cells, a real, specific format still running tight even as the broader market eases.",
+    lastUpdated: "Analyst review, Aug 2026, no reliable free live source exists (CATL, LG Energy Solution, and Panasonic all confirmed to have no SEC reporting obligation: LGES has no US listing of any kind, CATL has no US ADR, Panasonic voluntarily terminated its SEC reporting via Form 15F in 2016)",
     dataPoint: "EV battery installation growth: 30% (2025) -> 13.8% YoY (Jan-Apr 2026) · LGES 46-series backlog: 300+ GWh (real exception to the broader easing trend)",
     previousValue: 0.62,
     reviewedAt: "2026-09-30",
@@ -1201,24 +1201,24 @@ export const MOCK_LITHIUM_SIGNAL_DETAIL = {
 // ── Rare Earth Metals ────────────────────────────────────────────────────────
 // Built 2026-08-16. Only non_china_ree_capacity has a real live source
 // (MP Materials, SEC XBRL). Everything else below is a reasoned,
-// explicitly-labeled placeholder — MODERATE (0.5) rather than an
+// explicitly-labeled placeholder, MODERATE (0.5) rather than an
 // arbitrary specific number, since these genuinely haven't been
 // researched yet and a fake-precise value would be more misleading than
 // an honest "haven't looked" placeholder. No LIVE or ANALYST EST. badge
-// will show for these — that's correct, not a bug, until each one gets
+// will show for these, that's correct, not a bug, until each one gets
 // properly built or reviewed the same way every other signal in this
 // codebase was tonight.
 export const MOCK_RARE_EARTH_FORWARD_SIGNALS = {
-  non_china_ree_capacity:       0.55, // Overridden by the real live fetch when it succeeds — this mock value only shows if that fetch fails
-  china_ree_export_policy:      0.42, // Overridden by the real live fetch when it succeeds — matches the real-tested count of 2 documents in a 90-day window
-  defense_demand_signal:        0.51, // Overridden by the real live fetch when it succeeds — matches the real-tested USASpending score (24.5 months since last confirmed contract)
+  non_china_ree_capacity:       0.55, // Overridden by the real live fetch when it succeeds, this mock value only shows if that fetch fails
+  china_ree_export_policy:      0.42, // Overridden by the real live fetch when it succeeds, matches the real-tested count of 2 documents in a 90-day window
+  defense_demand_signal:        0.51, // Overridden by the real live fetch when it succeeds, matches the real-tested USASpending score (24.5 months since last confirmed contract)
   magnet_capacity_allocation:   0.62, // Reviewed 2026-11-16: MP's 10X plant is fully contracted and RFQs exceed its capacity
   china_refining_concentration: 0.88, // Reviewed 2026-11-16: unchanged; MOFCOM Nov 9 pause extension keeps licensing in force
-  ev_wind_demand_divergence:    0.57, // Overridden by the real live fetch when it succeeds — matches the real-tested +37.0% YoY GE Vernova backlog growth
+  ev_wind_demand_divergence:    0.57, // Overridden by the real live fetch when it succeeds, matches the real-tested +37.0% YoY GE Vernova backlog growth
 };
 
 export const MOCK_RARE_EARTH_REGIME_SIGNALS = {
-  // freight_rates is NOT duplicated here — fetchRegimeSignals below reads
+  // freight_rates is NOT duplicated here, fetchRegimeSignals below reads
   // it directly from MOCK_REGIME_SIGNALS instead, same live data as the
   // semiconductor regime signal.
   ndpr_oxide_spot_price: 0.38, // Reviewed 2026-11-16: NdPr easing in China; ex-China NdPr roughly balanced near $110/kg
@@ -1230,15 +1230,15 @@ export const MOCK_RARE_EARTH_SIGNAL_DETAIL = {
   non_china_ree_capacity: {
     value: "Live when the real fetch succeeds",
     trend: "see live data",
-    keyFact: "This mock value only displays if the live MP Materials fetch fails. Confirmed real (2026-08-16): FY2025 capex was $172.4M, down 7.5% from FY2024's $186.4M — but real Q2 2026 earnings show capex of $230.3M in a single quarter, with full-year 2026 guidance of $500-600M, driven by the DoD's $400M equity investment and the new 10X magnetics facility. The annual XBRL data lags this real acceleration.",
-    lastUpdated: "Live — see fetchedAt on the actual API response",
+    keyFact: "This mock value only displays if the live MP Materials fetch fails. Confirmed real (2026-08-16): FY2025 capex was $172.4M, down 7.5% from FY2024's $186.4M, but real Q2 2026 earnings show capex of $230.3M in a single quarter, with full-year 2026 guidance of $500-600M, driven by the DoD's $400M equity investment and the new 10X magnetics facility. The annual XBRL data lags this real acceleration.",
+    lastUpdated: "Live, see fetchedAt on the actual API response",
     dataPoint: "See /api/risk/signals/non-china-ree-capacity for real, current figures",
   },
   china_ree_export_policy: {
     value: "Live when the real fetch succeeds",
     trend: "see live data",
-    keyFact: "This mock value only displays if the live Federal Register fetch fails. UPDATED 2026-09-30: the Nov 10, 2026 suspension deadline tracked in the prior review has been EXTENDED to Jan 10, 2027, following a Trump-Xi summit at the White House on Sep 24, 2026. This doesn't mean the policy risk resolved — China separately launched a broader round of export controls in September that cut rare earth exports roughly 31% month-over-month, and its June 22, 2026 blacklisting of MP Materials (this platform's own live signal anchor company) and USA Rare Earths remains in effect. Real US regulatory response found via Federal Register: a Presidential Determination invoking the Defense Production Act for critical minerals/rare-earth magnet recovery, published Aug 4, 2026.",
-    lastUpdated: "Live — see fetchedAt on the actual API response",
+    keyFact: "This mock value only displays if the live Federal Register fetch fails. UPDATED 2026-09-30: the Nov 10, 2026 suspension deadline tracked in the prior review has been EXTENDED to Jan 10, 2027, following a Trump-Xi summit at the White House on Sep 24, 2026. This doesn't mean the policy risk resolved, China separately launched a broader round of export controls in September that cut rare earth exports roughly 31% month-over-month, and its June 22, 2026 blacklisting of MP Materials (this platform's own live signal anchor company) and USA Rare Earths remains in effect. Real US regulatory response found via Federal Register: a Presidential Determination invoking the Defense Production Act for critical minerals/rare-earth magnet recovery, published Aug 4, 2026.",
+    lastUpdated: "Live, see fetchedAt on the actual API response",
     dataPoint: "See the live fetch for real, current Federal Register match count and most recent document · Truce extended to Jan 10, 2027 (Sep 24, 2026 summit); Sep export controls cut REE exports ~31% MoM",
     previousValue: 0.42,
     reviewedAt: "2026-09-30",
@@ -1246,8 +1246,8 @@ export const MOCK_RARE_EARTH_SIGNAL_DETAIL = {
   defense_demand_signal: {
     value: "Live when the real fetch succeeds",
     trend: "see live data",
-    keyFact: "This mock value only displays if both live sources fail. Real, confirmed 2026-08-16: MP Materials' subsidiary (MP Mine Operations LLC) has a real, dated $10.99M DoD contract for neodymium/praseodymium oxide (July 2024) plus an earlier $2.36M lanthanum storage contract (2023) — real procurement, not the headline deal. The $400M equity investment (~15% DoD stake, 7% PIK dividend, price floors, 10-year magnet offtake) flows through DPA Title III Section 303 — deliberately exempt from normal contracting, confirmed via MP's own SEC filings, so it won't show up as a 'contract' here.",
-    lastUpdated: "Live — see fetchedAt on the actual API response",
+    keyFact: "This mock value only displays if both live sources fail. Real, confirmed 2026-08-16: MP Materials' subsidiary (MP Mine Operations LLC) has a real, dated $10.99M DoD contract for neodymium/praseodymium oxide (July 2024) plus an earlier $2.36M lanthanum storage contract (2023), real procurement, not the headline deal. The $400M equity investment (~15% DoD stake, 7% PIK dividend, price floors, 10-year magnet offtake) flows through DPA Title III Section 303, deliberately exempt from normal contracting, confirmed via MP's own SEC filings, so it won't show up as a 'contract' here.",
+    lastUpdated: "Live, see fetchedAt on the actual API response",
     dataPoint: "See the live fetch for real, current contract recency and Federal Register match data",
   },
   magnet_capacity_allocation: {
@@ -1271,8 +1271,8 @@ export const MOCK_RARE_EARTH_SIGNAL_DETAIL = {
   ev_wind_demand_divergence: {
     value: "Live when the real fetch succeeds",
     trend: "see live data",
-    keyFact: "This mock value only displays if the live GE Vernova fetch fails. Real, confirmed 2026-08-16: GE Vernova's total company order backlog reached $176.3B as of Q2 2026, up 37.0% from $128.7B the same quarter a year earlier — genuinely accelerating versus the full-year FY2024-to-FY2025 comparison (+26.2%). This is total company backlog (Power + Wind + Electrification combined), not isolated to the Wind segment specifically.",
-    lastUpdated: "Live — see fetchedAt on the actual API response",
+    keyFact: "This mock value only displays if the live GE Vernova fetch fails. Real, confirmed 2026-08-16: GE Vernova's total company order backlog reached $176.3B as of Q2 2026, up 37.0% from $128.7B the same quarter a year earlier, genuinely accelerating versus the full-year FY2024-to-FY2025 comparison (+26.2%). This is total company backlog (Power + Wind + Electrification combined), not isolated to the Wind segment specifically.",
+    lastUpdated: "Live, see fetchedAt on the actual API response",
     dataPoint: "See the live fetch for real, current backlog figures and YoY comparison",
   },
   ndpr_oxide_spot_price: {
@@ -1306,11 +1306,11 @@ export const MOCK_RARE_EARTH_SIGNAL_DETAIL = {
 
 // ── Steel & Aluminum ──────────────────────────────────────────────────────────
 // Built 2026-08-17. Full scaffolding built proactively before any
-// individual signal — Rare Earth Metals needed a follow-up fix to become
+// individual signal, Rare Earth Metals needed a follow-up fix to become
 // clickable, so this time the structure comes first. Nothing live yet.
 export const MOCK_STEEL_ALUMINUM_FORWARD_SIGNALS = {
-  section_232_tariff_pipeline:      0.66, // Overridden by the real live fetch when it succeeds — matches the real-tested count of 6 documents in a 90-day window
-  domestic_capacity_expansion:      0.50, // Overridden by the real live fetch when it succeeds — matches the real-tested combined +3.0% YoY (Nucor +7.8%, Cleveland-Cliffs -19.3%)
+  section_232_tariff_pipeline:      0.66, // Overridden by the real live fetch when it succeeds, matches the real-tested count of 6 documents in a 90-day window
+  domestic_capacity_expansion:      0.50, // Overridden by the real live fetch when it succeeds, matches the real-tested combined +3.0% YoY (Nucor +7.8%, Cleveland-Cliffs -19.3%)
   china_steel_overcapacity_dumping: 0.85, // Reviewed 2026-11-16: unchanged; China HRC export ~$485/t FOB vs US $1,300+
   automotive_sheet_demand:          0.45, // Reviewed 2026-11-16: unchanged; US auto output flat
   scrap_eaf_dynamics:               0.55, // Reviewed 2026-11-16: AISI utilization 77.0% (wk to Nov 7), down from 88.9% the week before
@@ -1318,7 +1318,7 @@ export const MOCK_STEEL_ALUMINUM_FORWARD_SIGNALS = {
 };
 
 export const MOCK_STEEL_ALUMINUM_REGIME_SIGNALS = {
-  // freight_rates is NOT duplicated here — fetchRegimeSignals below reads
+  // freight_rates is NOT duplicated here, fetchRegimeSignals below reads
   // it directly from MOCK_REGIME_SIGNALS instead, same live data as the
   // semiconductor regime signal.
   hrc_spot_price:      0.80, // Reviewed 2026-11-16: US HRC $1,340-1,400/st (Nov 6); Nucor raised CSP 17 weeks running
@@ -1330,15 +1330,15 @@ export const MOCK_STEEL_ALUMINUM_SIGNAL_DETAIL = {
   section_232_tariff_pipeline: {
     value: "Live when the real fetch succeeds",
     trend: "see live data",
-    keyFact: "This mock value only displays if the live Federal Register fetch fails. Real context confirmed 2026-08-17: Section 232 steel/aluminum tariff policy has been genuinely active — a real proclamation on June 1, 2026 further adjusted tariff regimes on aluminum, steel, and copper (effective June 8, 2026 through Dec 31, 2027), and Commerce opened a real public comment period on August 6, 2026 for additional derivative product coverage.",
-    lastUpdated: "Live — see fetchedAt on the actual API response",
+    keyFact: "This mock value only displays if the live Federal Register fetch fails. Real context confirmed 2026-08-17: Section 232 steel/aluminum tariff policy has been genuinely active, a real proclamation on June 1, 2026 further adjusted tariff regimes on aluminum, steel, and copper (effective June 8, 2026 through Dec 31, 2027), and Commerce opened a real public comment period on August 6, 2026 for additional derivative product coverage.",
+    lastUpdated: "Live, see fetchedAt on the actual API response",
     dataPoint: "See the live fetch for real, current Federal Register match count and most recent document",
   },
   domestic_capacity_expansion: {
     value: "Live when the real fetch succeeds",
     trend: "see live data",
-    keyFact: "This mock value only displays if the live fetch fails. Real, confirmed 2026-08-17: combined Nucor + Cleveland-Cliffs FY2025 capex is roughly flat YoY overall (+3.0%), but that blends two very different real stories — Nucor's own capex grew +7.8% ($3.17B to $3.42B), while Cleveland-Cliffs' fell -19.3% ($695M to $561M). Nucor (scrap/EAF-based) is investing more; Cleveland-Cliffs (more vertically integrated, blast-furnace-oriented) pulled back meaningfully.",
-    lastUpdated: "Live — see fetchedAt on the actual API response",
+    keyFact: "This mock value only displays if the live fetch fails. Real, confirmed 2026-08-17: combined Nucor + Cleveland-Cliffs FY2025 capex is roughly flat YoY overall (+3.0%), but that blends two very different real stories, Nucor's own capex grew +7.8% ($3.17B to $3.42B), while Cleveland-Cliffs' fell -19.3% ($695M to $561M). Nucor (scrap/EAF-based) is investing more; Cleveland-Cliffs (more vertically integrated, blast-furnace-oriented) pulled back meaningfully.",
+    lastUpdated: "Live, see fetchedAt on the actual API response",
     dataPoint: "See the live fetch for real, current capex figures and the Nucor/Cleveland-Cliffs split",
   },
   china_steel_overcapacity_dumping: {
@@ -1371,8 +1371,8 @@ export const MOCK_STEEL_ALUMINUM_SIGNAL_DETAIL = {
   aluminum_capacity_signal: {
     value: "Live when the real fetch succeeds",
     trend: "see live data",
-    keyFact: "This mock value only displays if the live fetch fails. Confirmed real (2026-08-17): both Alcoa (CIK 0001675149) and Century Aluminum (CIK 0000949157) are genuine US-domestic 10-K filers using the exact same PaymentsToAcquirePropertyPlantAndEquipment tag already proven for 9 other companies tonight. INVERTED scoring, same as domestic_capacity_expansion: growing capex means de-risking from import dependency — Section 232's original 2018 investigation found aluminum imports accounted for ~90% of certain primary aluminum products.",
-    lastUpdated: "Live — see fetchedAt on the actual API response",
+    keyFact: "This mock value only displays if the live fetch fails. Confirmed real (2026-08-17): both Alcoa (CIK 0001675149) and Century Aluminum (CIK 0000949157) are genuine US-domestic 10-K filers using the exact same PaymentsToAcquirePropertyPlantAndEquipment tag already proven for 9 other companies tonight. INVERTED scoring, same as domestic_capacity_expansion: growing capex means de-risking from import dependency, Section 232's original 2018 investigation found aluminum imports accounted for ~90% of certain primary aluminum products.",
+    lastUpdated: "Live, see fetchedAt on the actual API response",
     dataPoint: "See the live fetch for real, current capex figures and the Alcoa/Century Aluminum split",
   },
   hrc_spot_price: {
@@ -1413,11 +1413,11 @@ export const MOCK_RESINS_FORWARD_SIGNALS = {
   automotive_resin_demand:      0.48, // Reviewed 2026-11-16: unchanged; flat auto output
   china_polymer_capacity:       0.86, // Reviewed 2026-11-16: unchanged; global oversupply persists
   resin_allocation_squeeze:     0.25, // Reviewed 2026-11-16: buyer's market into 2027 contracts
-  trade_policy_pipeline:        0.62, // Updated 2026-09-30: Section 122 (the 15%, 150-day stop-gap) expired July 24, 2026, replaced by a more durable Section 301-based tariff band around 12.5% — less acute legal uncertainty than the expiring stop-gap, though the underlying duty burden persists
+  trade_policy_pipeline:        0.62, // Updated 2026-09-30: Section 122 (the 15%, 150-day stop-gap) expired July 24, 2026, replaced by a more durable Section 301-based tariff band around 12.5%, less acute legal uncertainty than the expiring stop-gap, though the underlying duty burden persists
 };
 
 export const MOCK_RESINS_REGIME_SIGNALS = {
-  // freight_rates is NOT duplicated here — reused directly from
+  // freight_rates is NOT duplicated here, reused directly from
   // MOCK_REGIME_SIGNALS, same real live/analyst-reviewed data.
   pp_resin_spot_price:    0.45, // Reviewed 2026-11-16: North American PP flat-to-down for Nov-Dec; Europe at 2020 lows
   abs_resin_spot_price:   0.52, // Reviewed 2026-11-16: European standard thermoplastics still rising in November on styrene and butadiene costs
@@ -1428,8 +1428,8 @@ export const MOCK_RESINS_SIGNAL_DETAIL = {
   domestic_polymer_capacity: {
     value: "Live when the real fetch succeeds",
     trend: "see live data",
-    keyFact: "This mock value only displays if the live fetch fails. Confirmed real (2026-08-18): both Celanese (CIK 0001306830) and Eastman Chemical (CIK 0000915389) are genuine US-domestic 10-K filers using the exact same PaymentsToAcquirePropertyPlantAndEquipment tag proven for 11 other companies this project. INVERTED scoring, same as domestic_capacity_expansion: growing capex means de-risking from import dependency. Trinseo confirmed real and domestic too, but doesn't use the standard capex tag — honestly excluded, not forced.",
-    lastUpdated: "Live — see fetchedAt on the actual API response",
+    keyFact: "This mock value only displays if the live fetch fails. Confirmed real (2026-08-18): both Celanese (CIK 0001306830) and Eastman Chemical (CIK 0000915389) are genuine US-domestic 10-K filers using the exact same PaymentsToAcquirePropertyPlantAndEquipment tag proven for 11 other companies this project. INVERTED scoring, same as domestic_capacity_expansion: growing capex means de-risking from import dependency. Trinseo confirmed real and domestic too, but doesn't use the standard capex tag, honestly excluded, not forced.",
+    lastUpdated: "Live, see fetchedAt on the actual API response",
     dataPoint: "See the live fetch for real, current capex figures and the Celanese/Eastman split",
   },
   petrochemical_feedstock_risk: {
@@ -1470,9 +1470,9 @@ export const MOCK_RESINS_SIGNAL_DETAIL = {
   },
   trade_policy_pipeline: {
     value: "Legal uncertainty resolved into a durable (if lower) tariff band",
-    trend: "settling — less acute, duty burden persists",
-    keyFact: "UPDATED 2026-09-30: the Section 122 stop-gap tariff (15%, capped at 150 days) that created genuine legal uncertainty in the prior review EXPIRED July 24, 2026. It has been replaced by a more durable tariff structure built on Section 301, landing around a 12.5% band — lower than the expiring stop-gap and resolving some of the uncertainty, though cumulative duties on Chinese commodity polymers remain elevated. The Aug 7, 2026 AD/CVD case on polyethylene retail bags (77.57% cash deposit rate) and the EU's July 2026 duty elimination on US-origin plastics both remain in effect.",
-    lastUpdated: "Analyst review, Sep 2026 — real Plastics Technology/trade press data, Federal Register document-count deliberately not used (same high-volume noise problem expected as china_steel_overcapacity_dumping)",
+    trend: "settling, less acute, duty burden persists",
+    keyFact: "UPDATED 2026-09-30: the Section 122 stop-gap tariff (15%, capped at 150 days) that created genuine legal uncertainty in the prior review EXPIRED July 24, 2026. It has been replaced by a more durable tariff structure built on Section 301, landing around a 12.5% band, lower than the expiring stop-gap and resolving some of the uncertainty, though cumulative duties on Chinese commodity polymers remain elevated. The Aug 7, 2026 AD/CVD case on polyethylene retail bags (77.57% cash deposit rate) and the EU's July 2026 duty elimination on US-origin plastics both remain in effect.",
+    lastUpdated: "Analyst review, Sep 2026, real Plastics Technology/trade press data, Federal Register document-count deliberately not used (same high-volume noise problem expected as china_steel_overcapacity_dumping)",
     dataPoint: "Section 122 stop-gap (15%, 150-day cap): expired Jul 24, 2026 · Replacement Section 301-based band: ~12.5% · AD case cash deposit rate: 77.57% (PE retail bags, Aug 2026)",
     previousValue: 0.72,
     reviewedAt: "2026-09-30",
@@ -1512,14 +1512,14 @@ export const MOCK_RESINS_SIGNAL_DETAIL = {
 export const MOCK_RUBBER_FORWARD_SIGNALS = {
   tire_manufacturer_demand:      0.50, // Overridden by the real live fetch when it succeeds
   thai_indonesian_output:        0.72, // Reviewed 2026-11-16: Thai exports -10% YoY Jan-Aug
-  leaf_disease_risk:             0.62, // Updated 2026-09-30: yield losses confirmed running as high as 30-35% in some affected areas — worse than the general pressure described in the prior review
+  leaf_disease_risk:             0.62, // Updated 2026-09-30: yield losses confirmed running as high as 30-35% in some affected areas, worse than the general pressure described in the prior review
   synthetic_rubber_substitution: 0.40, // Reviewed 2026-11-16: crude's November fall cheapens synthetic rubber, easing NR pressure
   china_rubber_stockpiling:      0.72, // Reviewed 2026-11-16: China September imports 588 kt, -20.8% YoY
   weather_disruption_risk:       0.70, // Reviewed 2026-11-16: Thai flooding through mid-October; El Nino a Q4 variable
 };
 
 export const MOCK_RUBBER_REGIME_SIGNALS = {
-  // freight_rates is NOT duplicated here — reused directly from
+  // freight_rates is NOT duplicated here, reused directly from
   // MOCK_REGIME_SIGNALS, same real live/analyst-reviewed data.
   rss3_spot_price:    0.78, // Reviewed 2026-11-16: pulled back from multi-year highs in mid-October
   tsr20_spot_price:   0.78, // Reviewed 2026-11-16: easing with RSS3 from October highs
@@ -1530,8 +1530,8 @@ export const MOCK_RUBBER_SIGNAL_DETAIL = {
   tire_manufacturer_demand: {
     value: "Live when the real fetch succeeds",
     trend: "see live data",
-    keyFact: "This mock value only displays if the live fetch fails. Confirmed real (2026-08-18): Goodyear Tire & Rubber Co (CIK 0000042582) is a genuine US-domestic 10-K filer using the exact same PaymentsToAcquirePropertyPlantAndEquipment tag proven for 11 other companies this project. A demand-side anchor, not supply-side — no large corporate natural rubber producer exists to anchor a supply signal.",
-    lastUpdated: "Live — see fetchedAt on the actual API response",
+    keyFact: "This mock value only displays if the live fetch fails. Confirmed real (2026-08-18): Goodyear Tire & Rubber Co (CIK 0000042582) is a genuine US-domestic 10-K filer using the exact same PaymentsToAcquirePropertyPlantAndEquipment tag proven for 11 other companies this project. A demand-side anchor, not supply-side, no large corporate natural rubber producer exists to anchor a supply signal.",
+    lastUpdated: "Live, see fetchedAt on the actual API response",
     dataPoint: "See the live fetch for real, current Goodyear capex figures",
   },
   thai_indonesian_output: {
@@ -1545,9 +1545,9 @@ export const MOCK_RUBBER_SIGNAL_DETAIL = {
   },
   leaf_disease_risk: {
     value: "Active disease pressure, confirmed yield losses up to 30-35%",
-    trend: "worsening — more severe than the prior general assessment",
-    keyFact: "UPDATED 2026-09-30: beyond the general disease pressure confirmed in the prior review (Lasiodiplodia theobromae leaf blight in Thailand's northeastern zones), yield losses in some affected areas are now confirmed running as high as 30-35% — a specific, severe magnitude that wasn't quantified before. This compounds the real, confirmed 2026 supply-demand gap already estimated at roughly 0.4 million metric tons (Mordor Intelligence).",
-    lastUpdated: "Analyst review, Sep 2026 — real Market Research Thailand/Mordor Intelligence/Expert Market Research data, no reliable live feed exists",
+    trend: "worsening, more severe than the prior general assessment",
+    keyFact: "UPDATED 2026-09-30: beyond the general disease pressure confirmed in the prior review (Lasiodiplodia theobromae leaf blight in Thailand's northeastern zones), yield losses in some affected areas are now confirmed running as high as 30-35%, a specific, severe magnitude that wasn't quantified before. This compounds the real, confirmed 2026 supply-demand gap already estimated at roughly 0.4 million metric tons (Mordor Intelligence).",
+    lastUpdated: "Analyst review, Sep 2026, real Market Research Thailand/Mordor Intelligence/Expert Market Research data, no reliable live feed exists",
     dataPoint: "Confirmed active disease: Lasiodiplodia theobromae leaf blight (Thailand NE zones) · Yield losses in affected areas: up to 30-35% · Real 2026 supply-demand gap: ~0.4M metric tons (Mordor Intelligence)",
     previousValue: 0.58,
     reviewedAt: "2026-09-30",
@@ -1836,9 +1836,9 @@ export async function fetchForwardSignals(commodity = "semiconductors_mlcc") {
     // A handful of signals across commodity groups have a real, live
     // data source (Federal Register for raw_material_supply_risk and
     // battery_policy_pipeline; GDELT for geopolitical_policy_pipeline is
-    // built but disabled — see liveSignals.js; SEC XBRL for
+    // built but disabled, see liveSignals.js; SEC XBRL for
     // non_china_ree_capacity). Everything else stays mock. Failures here
-    // fall back to the mock value for that signal silently — a
+    // fall back to the mock value for that signal silently, a
     // live-fetch problem should never break the page or make a signal
     // disappear, it should just look like mock data.
     const liveOverrideFetcher =
@@ -1876,7 +1876,7 @@ export async function fetchForwardSignals(commodity = "semiconductors_mlcc") {
     return {
       signals,
       source: liveKeys.length > 0 ? "mixed" : "mock",
-      liveKeys, // which specific signal keys are live right now, if any — UI uses this for per-signal LIVE badges
+      liveKeys, // which specific signal keys are live right now, if any, UI uses this for per-signal LIVE badges
       fetchedAt: new Date().toISOString(),
     };
   }
@@ -1888,7 +1888,7 @@ export async function fetchRegimeSignals(commodity = "semiconductors_mlcc") {
   if (USE_MOCK_DATA) {
     const data = commodity === "lithium_battery" ? MOCK_LITHIUM_REGIME_SIGNALS
       // freight_rates is REUSED directly from the semiconductor regime
-      // mock, not duplicated — same real transpacific freight market,
+      // mock, not duplicated, same real transpacific freight market,
       // same analyst-reviewed value and badge.
       : commodity === "rare_earth_metals" ? { ...MOCK_RARE_EARTH_REGIME_SIGNALS, freight_rates: MOCK_REGIME_SIGNALS.freight_rates }
       : commodity === "steel_aluminum" ? { ...MOCK_STEEL_ALUMINUM_REGIME_SIGNALS, freight_rates: MOCK_REGIME_SIGNALS.freight_rates }
@@ -1898,7 +1898,7 @@ export async function fetchRegimeSignals(commodity = "semiconductors_mlcc") {
       : commodity === "industrial_gases" ? { ...MOCK_GASES_REGIME_SIGNALS, freight_rates: MOCK_REGIME_SIGNALS.freight_rates }
       : MOCK_REGIME_SIGNALS;
 
-    // First live regime signal (spot_prices, via BLS PPI) — same pattern
+    // First live regime signal (spot_prices, via BLS PPI), same pattern
     // as the forward-signal overrides above, just for the regime side,
     // which had no live-override mechanism at all before this.
     const liveOverrideFetcher =

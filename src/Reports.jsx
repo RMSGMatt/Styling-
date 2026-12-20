@@ -683,15 +683,20 @@ export default function Reports(props) {
                             <span className="text-slate-500">Scenario:</span>{" "}
                             {selectedRunReport.scenarioName || "n/a"}
                           </div>
-                          <div>
-                            <span className="text-slate-500">Generated:</span>{" "}
-                            {formatDateTime(selectedRunReport.generatedAt)}
-                          </div>
-                          <div>
-                            <span className="text-slate-500">Window:</span>{" "}
-                            {formatDateOnly(selectedRunReport.dateRangeStart)} -{" "}
-                            {formatDateOnly(selectedRunReport.dateRangeEnd)}
-                          </div>
+                          {/* Shown only when known: "Generated: n/a" and "Window: n/a - n/a" read as broken (Dec 19, 2026). */}
+                          {selectedRunReport.generatedAt && (
+                            <div>
+                              <span className="text-slate-500">Generated:</span>{" "}
+                              {formatDateTime(selectedRunReport.generatedAt)}
+                            </div>
+                          )}
+                          {selectedRunReport.dateRangeStart && selectedRunReport.dateRangeEnd && (
+                            <div>
+                              <span className="text-slate-500">Window:</span>{" "}
+                              {formatDateOnly(selectedRunReport.dateRangeStart)} -{" "}
+                              {formatDateOnly(selectedRunReport.dateRangeEnd)}
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>

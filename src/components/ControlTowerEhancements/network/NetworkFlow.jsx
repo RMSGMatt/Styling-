@@ -7,7 +7,7 @@ import React, { useEffect, useMemo, useState } from "react";
 
 const COLORS = { bad: "#F87171", watch: "#F4A742", good: "#2EC4A6", none: "#64748B" };
 const MUTED = "#94A3B8";
-const nice = (s) => String(s || "").replace(/_/g, " ");
+const nice = (s) => String(s || "");   // names as in the data, the same as every other screen
 const token = () => { try { return localStorage.getItem("token") || localStorage.getItem("access_token") || ""; } catch { return ""; } };
 const WORST = { bad: 3, watch: 2, good: 1 };
 const worse = (a, b) => ((WORST[b] || 0) > (WORST[a] || 0) ? b : a);

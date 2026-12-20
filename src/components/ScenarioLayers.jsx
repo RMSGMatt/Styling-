@@ -14,7 +14,7 @@ const parse = (t) => (Papa.parse(t || "", { header: true, skipEmptyLines: true, 
 const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const money = (v) => (v == null ? "n/a" : Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : Math.abs(v) >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
 const units = (v) => (v == null ? "n/a" : `${Math.round(v).toLocaleString()} units`);
-const nice = (s) => String(s || "").replace(/_/g, " ");
+const nice = (s) => String(s || "");   // names as in the data
 
 // "2027-07-14" -> "Jul 14, 2027"
 const dayLabel = (d) => { const t = new Date(`${String(d).slice(0, 10)}T00:00:00`); return isNaN(t) ? String(d) : t.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };

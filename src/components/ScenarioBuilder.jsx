@@ -117,7 +117,7 @@ function DisruptionRow({ disruption, onChange, onRemove, canRemove, availableFac
           >
             <option value="">Select facility...</option>
             {availableFacilities.map(f => (
-              <option key={f} value={f}>{f.replace(/_/g, " ")}</option>
+              <option key={f} value={f}>{f}</option>
             ))}
           </select>
         ) : (
@@ -202,7 +202,7 @@ function LaneDelayRow({ delay, onChange, onRemove, availableFacilities }) {
       >
         <option value="">{placeholder}</option>
         {availableFacilities.map(f => (
-          <option key={f} value={f}>{f.replace(/_/g, " ")}</option>
+          <option key={f} value={f}>{f}</option>
         ))}
       </select>
     ) : (
@@ -260,7 +260,7 @@ function DemandShockRow({ shock, onChange, onRemove, availableFacilities }) {
           >
             <option value="">All facilities</option>
             {availableFacilities.map(f => (
-              <option key={f} value={f}>{f.replace(/_/g, " ")}</option>
+              <option key={f} value={f}>{f}</option>
             ))}
           </select>
         ) : (
@@ -580,7 +580,7 @@ export default function ScenarioBuilder({
           shippingImpact: 0,
         }]);
         if (s.description) setNotes(s.description);
-        setNlFeedback(`✅ Parsed: ${s.title || "Scenario"} — review and adjust before applying.`);
+        setNlFeedback(`✅ Parsed: ${s.title || "Scenario"}, review and adjust before applying.`);
       } else if (data.status === "ai_off") {
         setNlFeedback("AI features are switched off for this account. Build the scenario with the fields below.");
       } else {
@@ -604,10 +604,10 @@ export default function ScenarioBuilder({
   // ── Summary preview ───────────────────────────────────────────────
   const summaryLines = [
     disruptions.filter(d => d.facility).map(d =>
-      `${d.facility.replace(/_/g, " ")} disrupted ${d.productionImpact}% production`
+      `${d.facility} disrupted ${d.productionImpact}% production`
     ),
     laneDelays.filter(l => l.fromFacility && l.toFacility).map(l =>
-      `${l.fromFacility.replace(/_/g, " ")} → ${l.toFacility.replace(/_/g, " ")} +${l.delayDays}d`
+      `${l.fromFacility} → ${l.toFacility} +${l.delayDays}d`
     ),
     demandShocks.filter(s => s.changePct !== 0).map(s =>
       `${s.facility || "All"} demand ${s.changePct > 0 ? "+" : ""}${s.changePct}%`
@@ -745,7 +745,7 @@ export default function ScenarioBuilder({
           {activeSection === "lanes" && (
             <div className="space-y-3">
               <p className="text-[11px] text-slate-400">
-                Add lead time delays to specific lanes — e.g. a supplier to your plant delayed by 5 days due to port congestion.
+                Add lead time delays to specific lanes, e.g. a supplier to your plant delayed by 5 days due to port congestion.
               </p>
               {laneDelays.length === 0 && (
                 <div className="rounded-xl border border-slate-700/40 bg-slate-900/30 p-4 text-center">
@@ -774,7 +774,7 @@ export default function ScenarioBuilder({
           {activeSection === "demand" && (
             <div className="space-y-3">
               <p className="text-[11px] text-slate-400">
-                Adjust demand by facility and/or SKU — positive % = spike, negative % = drop.
+                Adjust demand by facility and/or SKU, positive % = spike, negative % = drop.
               </p>
               {demandShocks.length === 0 && (
                 <div className="rounded-xl border border-slate-700/40 bg-slate-900/30 p-4 text-center">

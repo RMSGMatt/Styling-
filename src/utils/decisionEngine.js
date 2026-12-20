@@ -161,7 +161,7 @@ export function buildBaselineComparison(currentKpis = {}, baselineKpis = null) {
       isBetter: deltaInfo.isBetter,
       severity,
       currentDisplay: formatMetric(current, meta.format),
-      baselineDisplay: hasBaseline ? formatMetric(baseline, meta.format) : "—",
+      baselineDisplay: hasBaseline ? formatMetric(baseline, meta.format) : "-",
       deltaDisplay:
         meta.format === "percent"
           ? `${deltaInfo.rawDelta > 0 ? "+" : ""}${deltaInfo.rawDelta.toFixed(1)} pts`
@@ -309,7 +309,7 @@ export function buildDecisionNarrative({
   return {
     headline:
       serviceLevel < 70
-        ? "Service failure risk — immediate action required"
+        ? "Service failure risk, immediate action required"
         : serviceLevel < 90
         ? "Service degradation detected"
         : "Service stable with emerging risk",

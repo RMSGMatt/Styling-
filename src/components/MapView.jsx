@@ -11,7 +11,7 @@ import { getApiBase } from "../config/apiBase";
 import { loadLatestSnapshot, DEFAULT_DOH_FLOOR } from "./ControlTowerEhancements/SafetyStock/safetyStockStore";
 
 /* ============================================================================
-   0) MAPBOX TOKEN — SET ONCE AT MODULE LOAD
+   0) MAPBOX TOKEN, SET ONCE AT MODULE LOAD
    ============================================================================ */
 console.log("🧭 MapView.jsx MOUNTED");
 
@@ -42,19 +42,19 @@ function safeJson(res) {
 }
 
 /* ============================================================================
-   1b) NOTE ON CACHE-BUSTING — DO NOT APPEND QUERY PARAMS TO locationsUrl
+   1b) NOTE ON CACHE-BUSTING, DO NOT APPEND QUERY PARAMS TO locationsUrl
    - locationsUrl is an S3 presigned URL. AWS SigV4 validates its signature
      by recomputing it over whatever query parameters are actually present
      in the request. Appending ANY extra param (e.g. "&v=..."), however
      cleanly formatted, changes that query string and invalidates the
-     signature — this produces a 403 regardless of the URL otherwise being
+     signature, this produces a 403 regardless of the URL otherwise being
      well-formed. (An earlier version of this file tried to fix a related
      double-"?" malformation by stripping-and-re-appending "&v=..."; that
-     cleaned up the malformation but the underlying signature break — and
-     the 403s — persisted either way, since ANY appended param breaks it.)
+     cleaned up the malformation but the underlying signature break, and
+     the 403s, persisted either way, since ANY appended param breaks it.)
    - To force a fresh network fetch of the same URL on repeated polls
      without touching the URL itself, pass `{ cache: "no-store" }` to
-     fetch() instead — see the two facilities-fetch call sites below.
+     fetch() instead, see the two facilities-fetch call sites below.
    ============================================================================ */
 
 /* ============================================================================
@@ -92,10 +92,10 @@ export default function MapView({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  // Diagnostic only — a random id assigned once per component mount. If
+  // Diagnostic only, a random id assigned once per component mount. If
   // this value changes between console log lines that should logically be
   // from "the same" MapView instance, that proves the whole component
-  // (not just an effect) is unmounting and remounting — which would mean
+  // (not just an effect) is unmounting and remounting, which would mean
   // every effect's closures, including locationsUrl, are starting fresh
   // each time rather than one component instance staying alive and
   // re-rendering with updated props as expected.
@@ -111,11 +111,11 @@ export default function MapView({
 
   // 🚨 Crisis-tier tracking (separate from standard emoji markers)
   // Keyed by source ("USGS" | "GDACS" | "NOAA") so each feed's polling cycle
-  // only clears/rebuilds its own crisis markers — otherwise duplicates stack
+  // only clears/rebuilds its own crisis markers, otherwise duplicates stack
   // up every refresh since the feeds poll independently.
   const facilityCoordsRef = useRef([]); // [{ facility, lat, lng }]
   const crisisMarkersRef = useRef({}); // { [source]: mapboxgl.Marker[] }
-  const crisisSourceIdsRef = useRef({}); // { [source]: string[] } — mapbox source/layer ids
+  const crisisSourceIdsRef = useRef({}); // { [source]: string[] }, mapbox source/layer ids
 
   // NWS zone-based alerts (e.g. Hurricane Warning) ship with geometry: null
   // and only a link to their zone boundary. Zone boundaries are static, so
@@ -145,7 +145,7 @@ export default function MapView({
     lanes: true, // supplier-plant-customer lanes
   });
 
-  // 🩺 Feed health — tracks whether each live feed's last fetch actually
+  // 🩺 Feed health, tracks whether each live feed's last fetch actually
   // succeeded, since a failed fetch previously only logged to console and
   // looked identical in the UI to "there's just nothing to show right now."
   const [feedStatus, setFeedStatus] = useState({
@@ -169,7 +169,7 @@ export default function MapView({
   const [lastUpdated, setLastUpdated] = useState(null);
   const [selectedAlert, setSelectedAlert] = useState(null);
 
-  // 🚨 Crisis banner state — extreme/active events surfaced above the map
+  // 🚨 Crisis banner state, extreme/active events surfaced above the map
   const [activeCrises, setActiveCrises] = useState([]); // [{id, title, lng, lat, magnitude, source, facilities}]
   const [dismissedCrisisIds, setDismissedCrisisIds] = useState(() => new Set());
 
@@ -210,7 +210,7 @@ export default function MapView({
     return "⚠️";
   };
 
-    // 🌐 USGS Earthquakes — emoji by magnitude
+    // 🌐 USGS Earthquakes, emoji by magnitude
   const getEmojiForUSGSQuake = (props = {}) => {
     const mag = Number(props.mag ?? props.magnitude ?? 0);
     if (mag >= 7) return "🔴";
@@ -236,7 +236,7 @@ export default function MapView({
   const CRISIS_QUAKE_MAX_AGE_HOURS = 48; // pulsing/banner window; older events fall back to standard marker
   const CRISIS_FACILITY_CHECK_RADIUS_KM = 250; // "facilities within range" check, independent of the visual radius circle
 
-  // Radius circle drawn on the map scales loosely with magnitude — not a
+  // Radius circle drawn on the map scales loosely with magnitude, not a
   // scientific shake-intensity model, just a visual "this is the affected
   // neighborhood" cue. Swap in a real isoseismal/ShakeMap radius later if needed.
   const crisisVisualRadiusKm = (magnitude) => {
@@ -254,7 +254,7 @@ export default function MapView({
     return level === "red";
   };
 
-  // Haversine distance in km — no turf dependency, kept intentionally minimal.
+  // Haversine distance in km, no turf dependency, kept intentionally minimal.
   const haversineKm = (lat1, lng1, lat2, lng2) => {
     const R = 6371;
     const dLat = ((lat2 - lat1) * Math.PI) / 180;
@@ -325,7 +325,7 @@ export default function MapView({
   };
   applyHealthRef.current = applyHealthColors;
 
-  // Builds a GeoJSON polygon approximating a circle — used for the impact
+  // Builds a GeoJSON polygon approximating a circle, used for the impact
   // radius fill layer. No turf dependency; ~64 points is plenty smooth at
   // globe zoom levels.
   const circleGeoJSON = (lng, lat, radiusKm, points = 64) => {
@@ -352,14 +352,14 @@ export default function MapView({
 
   // ── Crisis → Safety Stock join ──────────────────────────────────────────
   // Turns "here's what's nearby" into "here's what this means for your
-  // inventory." Reads via loadLatestSnapshot() — the same adapter seam
-  // safetyStockStore.js was built around — so when this eventually reads
+  // inventory." Reads via loadLatestSnapshot(), the same adapter seam
+  // safetyStockStore.js was built around, so when this eventually reads
   // live ERP stock levels instead of a manually-uploaded CSV, nothing here
   // needs to change; the seam absorbs that swap entirely.
   //
   // Deliberately quiet by default: a facility with no Safety Stock data,
   // or nothing currently below its floor, renders exactly like it did
-  // before this existed — plain proximity only. Detail only appears when
+  // before this existed, plain proximity only. Detail only appears when
   // there's something actually actionable, so a crisis popup doesn't turn
   // into a full inventory dump for every nearby facility regardless of
   // whether anything's wrong there.
@@ -392,7 +392,7 @@ export default function MapView({
     return `${facilities.length} facility(ies) within ${CRISIS_FACILITY_CHECK_RADIUS_KM}km: ${lines.join(" | ")}`;
   }, []);
 
-  // Bounding-box center of a Polygon/MultiPolygon — used to place a marker
+  // Bounding-box center of a Polygon/MultiPolygon, used to place a marker
   // for NWS zone-based alerts that have no point geometry of their own.
   // Deliberately simple (not a true area centroid): good enough to drop a
   // marker inside the zone, not precise enough for anything beyond that.
@@ -435,7 +435,7 @@ export default function MapView({
       return center;
     } catch (e) {
       console.warn("⚠️ NWS zone centroid resolution failed:", zoneUrl, e);
-      // Not cached on failure — allow retry on the next poll cycle in case
+      // Not cached on failure, allow retry on the next poll cycle in case
       // it was a transient network issue rather than a bad zone id.
       return null;
     }
@@ -666,7 +666,7 @@ export default function MapView({
         return;
       }
 
-      // Impact radius — filled circle + outline, sits below markers
+      // Impact radius, filled circle + outline, sits below markers
       const radiusKm = crisisVisualRadiusKm(magnitude);
       const sourceId = `forc-crisis-${source.toLowerCase()}-${id}`;
       try {
@@ -712,7 +712,7 @@ export default function MapView({
   );
 
   /* ============================================================================
-     7) FETCHERS — ALWAYS USE mapRef.current (no re-init)
+     7) FETCHERS, ALWAYS USE mapRef.current (no re-init)
      ============================================================================ */
   const fetchNOAAAlerts = useCallback(async () => {
     const map = mapRef.current;
@@ -751,10 +751,10 @@ export default function MapView({
         "noaa"
       );
 
-      // 🚨 Crisis tier — NWS "Extreme" severity (its own highest tier). Most
+      // 🚨 Crisis tier, NWS "Extreme" severity (its own highest tier). Most
       // small-scale warnings (Tornado, Flash Flood, Severe Thunderstorm) ship
-      // with their own polygon. Large-scale zone-based products — notably
-      // Hurricane Warning — do not; for those we resolve a centroid from the
+      // with their own polygon. Large-scale zone-based products, notably
+      // Hurricane Warning, do not; for those we resolve a centroid from the
       // zone's own boundary via properties.affectedZones as a fallback.
       const extremeFeats = feats.filter(
         (f) => String(f?.properties?.severity || "").toLowerCase() === "extreme"
@@ -780,7 +780,7 @@ export default function MapView({
             }
           }
 
-          // Fallback: no point/polygon on the alert itself — resolve via
+          // Fallback: no point/polygon on the alert itself, resolve via
           // its first affected zone's boundary instead of skipping it.
           if ((!Number.isFinite(lat) || !Number.isFinite(lng)) && p.affectedZones?.length) {
             const center = await resolveZoneCentroid(p.affectedZones[0]);
@@ -791,7 +791,7 @@ export default function MapView({
           }
 
           if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-            console.warn("⚠️ NOAA Extreme alert could not be located — skipped:", p.event, p.areaDesc);
+            console.warn("⚠️ NOAA Extreme alert could not be located, skipped:", p.event, p.areaDesc);
             return null;
           }
 
@@ -880,7 +880,7 @@ export default function MapView({
         "gdacs"
       );
 
-      // 🚨 Crisis tier — GDACS "Red" alert level events (the agency's own
+      // 🚨 Crisis tier, GDACS "Red" alert level events (the agency's own
       // highest severity tier) get the same pulsing/radius/banner treatment.
       const redFeats = feats.filter((f) => isGdacsRedAlert(f?.properties));
 
@@ -988,7 +988,7 @@ export default function MapView({
     }
   }, [apiUrl, layerVisibility.live, renderPointMarkersFromGeoJSON, markFeedOk, markFeedError]);
 
-    // 🌐 USGS Earthquakes (GeoJSON feed) — independent of backend
+    // 🌐 USGS Earthquakes (GeoJSON feed), independent of backend
   const fetchUSGSEarthquakes = useCallback(async () => {
     const map = mapRef.current;
     if (!map) return;
@@ -1017,7 +1017,7 @@ export default function MapView({
 
       const feats = data?.features || [];
 
-      // Filter by magnitude — only show 5.0+ for supply chain relevance
+      // Filter by magnitude, only show 5.0+ for supply chain relevance
       const MIN_MAGNITUDE = 5.0;
       const filteredFeats = feats.filter((f) => {
         const mag = Number(f?.properties?.mag ?? f?.properties?.magnitude ?? 0);
@@ -1036,7 +1036,7 @@ export default function MapView({
         "usgs"
       );
 
-      // 🚨 Crisis tier — M6.5+ within the last 48h gets a pulsing marker,
+      // 🚨 Crisis tier, M6.5+ within the last 48h gets a pulsing marker,
       // impact radius, and a banner entry above the map.
       const nowMs = Date.now();
       const crisisFeats = feats.filter((f) => {
@@ -1111,7 +1111,7 @@ export default function MapView({
 
 
   /* ============================================================================
-     8) MAP INIT — RUNS EXACTLY ONCE
+     8) MAP INIT, RUNS EXACTLY ONCE
      - Satellite-forward style
      - Full globe view
      - Aggressive padding + resize to prevent bottom clipping
@@ -1177,7 +1177,7 @@ export default function MapView({
           try {
             if (map.getLayer(layerId)) map.setPaintProperty(layerId, prop, value);
           } catch (e) {
-            /* layer/property not present in this style version — skip */
+            /* layer/property not present in this style version, skip */
           }
         };
         tryPaint("background", "background-color", "#04060A");
@@ -1223,12 +1223,12 @@ export default function MapView({
       // Facilities are NOT fetched here on purpose. This effect only runs
       // once at mount (see the empty dependency array below), so any
       // locationsUrl it captured would be permanently frozen at whatever
-      // value existed at that exact instant — almost always null/the
+      // value existed at that exact instant, almost always null/the
       // broken fallback, since locationsUrl is set asynchronously by
       // App.jsx after fetchSimulationHistory resolves. The separate
       // "FACILITIES RELOAD ON URL/TOGGLE CHANGE" effect just below this
       // one has locationsUrl in its dependency array and correctly
-      // re-fires with the current value — including the very first load,
+      // re-fires with the current value, including the very first load,
       // once locationsUrl actually becomes available. A duplicate fetch
       // here previously fired with a stale closure and masked whether the
       // reactive effect was working correctly at all.
@@ -1258,7 +1258,7 @@ export default function MapView({
   useEffect(() => {
     const map = mapRef.current;
     console.log(
-      "[FORC-DEBUG] MapView facilities effect fired — instance:", mountInstanceIdRef.current,
+      "[FORC-DEBUG] MapView facilities effect fired, instance:", mountInstanceIdRef.current,
       "| locationsUrl:", locationsUrl,
       "| layerVisibility.facilities:", layerVisibility.facilities,
       "| map exists:", !!map
@@ -1281,8 +1281,8 @@ export default function MapView({
 
     const run = async () => {
       try {
-        // Fetch the presigned URL as-is — see cache-busting note above.
-        console.log("[FORC-DEBUG] MapView facilities fetch about to run — instance:", mountInstanceIdRef.current, "| URL:", locationsUrl);
+        // Fetch the presigned URL as-is, see cache-busting note above.
+        console.log("[FORC-DEBUG] MapView facilities fetch about to run, instance:", mountInstanceIdRef.current, "| URL:", locationsUrl);
         // Our own /api/files/ URLs require the JWT; presigned S3 URLs must
         // NOT get an Authorization header (S3 rejects the double auth).
         const authHeaders = {};
@@ -1508,7 +1508,7 @@ export default function MapView({
      ============================================================================ */
   return (
     <div className="w-full">
-      {/* 🚨 Crisis banner — active extreme events (M6.5+ quakes, GDACS Red) */}
+      {/* 🚨 Crisis banner, active extreme events (M6.5+ quakes, GDACS Red) */}
       {visibleCrises.length > 0 && (
         <div className="flex flex-col gap-2 mb-3">
           {visibleCrises.map((crisis) => (

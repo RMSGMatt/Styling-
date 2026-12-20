@@ -3,8 +3,8 @@
 // FOR-C v3 · Predictive Risk Analytics Engine
 //
 // Two distinct scoring layers:
-//   FORWARD  — leading indicators 3–18 months ahead of impact
-//   REGIME   — current market conditions (initialises simulation baseline)
+//   FORWARD , leading indicators 3–18 months ahead of impact
+//   REGIME  , current market conditions (initialises simulation baseline)
 //
 // Never mix these into a single composite without explicit labelling.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -30,11 +30,11 @@ export const REGIME_WEIGHTS = {
 // ── Risk grid: Current (Regime) × Future (Forward) ───────────────────────────
 // Replaces the old REGIME_MULTIPLIERS mechanism (1.0×/1.3×/1.6×), removed
 // 2026-08-18 after real user feedback: an opaque multiplier doesn't map to
-// any real-world intuition, and worse, it's symmetric — it couldn't tell
+// any real-world intuition, and worse, it's symmetric, it couldn't tell
 // "stressed now, easing ahead" apart from "calm now, building ahead," even
 // though those are genuinely different situations calling for different
 // responses (the second one is the actual early-warning case this whole
-// platform exists to catch). This grid is authored, not computed — every
+// platform exists to catch). This grid is authored, not computed, every
 // cell is a plain number someone chose, nothing hidden, same principle as
 // a standard Likelihood x Consequence risk matrix. Asymmetric by design:
 // a given move toward higher Future adds more than the same move toward
@@ -173,7 +173,7 @@ export const SIGNAL_STRESS_THRESHOLD = 0.60;
 
 // ── Trigger thresholds ────────────────────────────────────────────────────────
 // Scenarios enter the TriggerQueue when these are breached.
-// Requires signal CONVERGENCE — minimum signals above threshold before firing.
+// Requires signal CONVERGENCE, minimum signals above threshold before firing.
 export const TRIGGER_CONFIG = {
   MLCC_lead_time_extension:          { threshold: 0.60, signal: "spot_lead_times",              minConvergence: 2 },
   automotive_MCU_allocation:         { threshold: 0.60, signal: "capacity_allocation_mix_shift", minConvergence: 2 },
@@ -231,14 +231,17 @@ export function scoreLayer(signals, weights) {
 // Maps a composite score to its display band.
 // ─────────────────────────────────────────────────────────────────────────────
 export function getRiskBand(score) {
-  return RISK_BANDS.find((b) => score <= b.max) || RISK_BANDS[RISK_BANDS.length - 1];
+  // Banded on the shown 0-100 value with the same >= cut-offs as riskLabel100, so a score shown as 80 is CRITICAL here
+  // too (Dec 19, 2026: Risk Intelligence said 80 HIGH while the Dashboard said 80 CRITICAL).
+  const shown = Math.round(Math.min(1, Math.max(0, Number(score) || 0)) * 100) / 100;
+  return RISK_BANDS.find((b) => shown < b.max) || RISK_BANDS[RISK_BANDS.length - 1];
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // evaluateTriggers
 // Checks all trigger rules against current forward + regime signals.
 // Returns triggered scenarios for the TriggerQueue.
-// Enforces convergence — a single signal above threshold is a hypothesis,
+// Enforces convergence, a single signal above threshold is a hypothesis,
 // multiple independent signals converging is a prediction.
 // ─────────────────────────────────────────────────────────────────────────────
 export function evaluateTriggers(forwardSignals, regimeSignals, forwardScore, triggerConfig = TRIGGER_CONFIG) {
@@ -279,10 +282,10 @@ export function computeFullRiskProfile(forwardSignals, regimeSignals, forwardWei
   const forward = scoreLayer(forwardSignals, forwardWeights);
   const regime  = scoreLayer(regimeSignals,  regimeWeights);
 
-  // Current (Regime) x Future (Forward) risk grid — replaces the old
+  // Current (Regime) x Future (Forward) risk grid, replaces the old
   // 1.0x/1.3x/1.6x multiplier mechanism. See computeGridRiskScore's own
   // comment block for why: the multiplier was opaque and, worse,
-  // symmetric — it couldn't distinguish "stressed now, easing ahead"
+  // symmetric, it couldn't distinguish "stressed now, easing ahead"
   // from "calm now, building ahead," even though those call for
   // genuinely different responses.
   const gridResult = computeGridRiskScore(regime.composite * 100, forward.composite * 100);
@@ -297,7 +300,7 @@ export function computeFullRiskProfile(forwardSignals, regimeSignals, forwardWei
   // "building" here is the display term for scenarios where a signal has
   // breached its own threshold but convergence hasn't been met yet. Internally
   // the trigger's `status` field still uses "watch" as its enum value (see
-  // evaluateTriggers) — only the human-facing label changed originally to
+  // evaluateTriggers), only the human-facing label changed originally to
   // avoid colliding with the old "Watch" regime state; kept as-is since the
   // enum value itself isn't user-facing.
   const buildingCount = triggers.filter((t) => t.status === "watch").length;
@@ -370,27 +373,27 @@ export const LITHIUM_TRIGGER_CONFIG = {
 };
 
 // ── Rare Earth Metals signal weights ─────────────────────────────────────────
-// Built 2026-08-16 — only non_china_ree_capacity is genuinely live so far
+// Built 2026-08-16, only non_china_ree_capacity is genuinely live so far
 // (MP Materials capex via SEC XBRL, real and verified). The other five
 // forward signals and three of four regime signals are reasoned
-// placeholders, not yet researched — see MOCK_RARE_EARTH_SIGNAL_DETAIL
+// placeholders, not yet researched, see MOCK_RARE_EARTH_SIGNAL_DETAIL
 // for the explicit "not yet reviewed" labeling on each. freight_rates is
 // REUSED directly from the semiconductor regime signal, not duplicated.
 
 export const RARE_EARTH_FORWARD_WEIGHTS = {
-  non_china_ree_capacity:        0.22, // LIVE — MP Materials capex, SEC XBRL, inverted scoring (growth = de-risking)
-  china_ree_export_policy:       0.20, // Not yet built — same Federal Register technique as raw_material_supply_risk
-  defense_demand_signal:         0.15, // Not yet built — anchored on MP Materials' real, disclosed DoD relationship
-  magnet_capacity_allocation:    0.15, // Not yet built — mirrors capacity_allocation_mix_shift's structure
-  china_refining_concentration:  0.15, // Not yet built — mirrors china_refinery_concentration's structure
-  ev_wind_demand_divergence:     0.13, // Not yet built — mirrors ev_production_forecast_delta's structure
+  non_china_ree_capacity:        0.22, // LIVE, MP Materials capex, SEC XBRL, inverted scoring (growth = de-risking)
+  china_ree_export_policy:       0.20, // Not yet built, same Federal Register technique as raw_material_supply_risk
+  defense_demand_signal:         0.15, // Not yet built, anchored on MP Materials' real, disclosed DoD relationship
+  magnet_capacity_allocation:    0.15, // Not yet built, mirrors capacity_allocation_mix_shift's structure
+  china_refining_concentration:  0.15, // Not yet built, mirrors china_refinery_concentration's structure
+  ev_wind_demand_divergence:     0.13, // Not yet built, mirrors ev_production_forecast_delta's structure
 };
 
 export const RARE_EARTH_REGIME_WEIGHTS = {
-  freight_rates:          0.20, // REUSED directly from semiconductor regime signal — same key, same live data, not duplicated
-  ndpr_oxide_spot_price:  0.30, // Not yet built — likely same paid-data wall as lithium spot pricing (LME/Fastmarkets/Argus)
-  heavy_ree_spot_price:   0.25, // Not yet built — Dy/Tb, the most China-concentrated of all REEs
-  magnet_lead_times:      0.25, // Not yet built — likely no SEC-filer source, same pattern as automotive cell_lead_times
+  freight_rates:          0.20, // REUSED directly from semiconductor regime signal, same key, same live data, not duplicated
+  ndpr_oxide_spot_price:  0.30, // Not yet built, likely same paid-data wall as lithium spot pricing (LME/Fastmarkets/Argus)
+  heavy_ree_spot_price:   0.25, // Not yet built, Dy/Tb, the most China-concentrated of all REEs
+  magnet_lead_times:      0.25, // Not yet built, likely no SEC-filer source, same pattern as automotive cell_lead_times
 };
 
 export const RARE_EARTH_TRIGGER_CONFIG = {
@@ -412,28 +415,28 @@ export const RARE_EARTH_TRIGGER_CONFIG = {
 };
 
 // ── Steel & Aluminum signal weights ──────────────────────────────────────────
-// Built 2026-08-17. Two confirmed strong anchor companies — Nucor Corp
+// Built 2026-08-17. Two confirmed strong anchor companies, Nucor Corp
 // (CIK 0000073309, Delaware, decades of filing history, "the nation's
 // largest recycler," EAF-focused) and Cleveland-Cliffs Inc (CIK
 // 0000764065, Ohio, vertically integrated from iron ore through finished
-// steel) — a stronger starting position than rare earth had (GE Vernova
+// steel), a stronger starting position than rare earth had (GE Vernova
 // only had 2 years of filing history). freight_rates is REUSED directly,
 // not duplicated.
 
 export const STEEL_ALUMINUM_FORWARD_WEIGHTS = {
-  section_232_tariff_pipeline:     0.20, // Not yet built — planned: Federal Register, same technique as raw_material_supply_risk
-  domestic_capacity_expansion:     0.20, // Not yet built — planned: Nucor + Cleveland-Cliffs capex, SEC XBRL, likely inverted (growth = de-risking, same convention as non_china_ree_capacity)
-  china_steel_overcapacity_dumping: 0.18, // Not yet built — planned: Federal Register, AD/CVD determinations
+  section_232_tariff_pipeline:     0.20, // Not yet built, planned: Federal Register, same technique as raw_material_supply_risk
+  domestic_capacity_expansion:     0.20, // Not yet built, planned: Nucor + Cleveland-Cliffs capex, SEC XBRL, likely inverted (growth = de-risking, same convention as non_china_ree_capacity)
+  china_steel_overcapacity_dumping: 0.18, // Not yet built, planned: Federal Register, AD/CVD determinations
   automotive_sheet_demand:         0.15, // Not yet built
   scrap_eaf_dynamics:              0.14, // Not yet built
-  aluminum_capacity_signal:        0.13, // Not yet built — Alcoa/Century Aluminum
+  aluminum_capacity_signal:        0.13, // Not yet built, Alcoa/Century Aluminum
 };
 
 export const STEEL_ALUMINUM_REGIME_WEIGHTS = {
-  freight_rates:       0.20, // REUSED directly from semiconductor regime signal — same key, same live data, not duplicated
-  hrc_spot_price:      0.30, // Not yet built — worth checking CME's real HRC futures data, a genuine exchange-traded contract unlike lithium/rare earth
-  aluminum_spot_price: 0.25, // Not yet built — LME aluminum, likely the same paid-data wall as everything else
-  import_penetration:  0.25, // Not yet built — US Census Bureau foreign trade data, genuinely new territory, likely free
+  freight_rates:       0.20, // REUSED directly from semiconductor regime signal, same key, same live data, not duplicated
+  hrc_spot_price:      0.30, // Not yet built, worth checking CME's real HRC futures data, a genuine exchange-traded contract unlike lithium/rare earth
+  aluminum_spot_price: 0.25, // Not yet built, LME aluminum, likely the same paid-data wall as everything else
+  import_penetration:  0.25, // Not yet built, US Census Bureau foreign trade data, genuinely new territory, likely free
 };
 
 export const STEEL_ALUMINUM_TRIGGER_CONFIG = {
@@ -455,11 +458,11 @@ export const STEEL_ALUMINUM_TRIGGER_CONFIG = {
 };
 
 // ── Automotive Resins & Plastics signal weights ──────────────────────────────
-// Built 2026-08-18. Three confirmed real anchor companies — Celanese Corp
+// Built 2026-08-18. Three confirmed real anchor companies, Celanese Corp
 // (CIK 0001306830, NYSE: CE, acquired most of DuPont's automotive nylon
-// business — Zytel — in a real 2022 $11B deal), Eastman Chemical (CIK
+// business, Zytel, in a real 2022 $11B deal), Eastman Chemical (CIK
 // 0000915389, NYSE: EMN, confirmed decades of filing history), and
-// Trinseo (CIK 0001519061, NYSE: TSE, real ABS/PC-ABS producer) — though
+// Trinseo (CIK 0001519061, NYSE: TSE, real ABS/PC-ABS producer), though
 // Trinseo's real XBRL data confirmed NOT to use the standard capex tag
 // (only balance-sheet PP&E figures, no PaymentsToAcquirePropertyPlantAndEquipment),
 // so domestic_polymer_capacity uses Celanese + Eastman only, same honest
@@ -467,7 +470,7 @@ export const STEEL_ALUMINUM_TRIGGER_CONFIG = {
 // freight_rates is REUSED directly, not duplicated.
 
 export const RESINS_FORWARD_WEIGHTS = {
-  domestic_polymer_capacity:    0.20, // LIVE — Celanese + Eastman capex, SEC XBRL, inverted scoring (growth = de-risking)
+  domestic_polymer_capacity:    0.20, // LIVE, Celanese + Eastman capex, SEC XBRL, inverted scoring (growth = de-risking)
   petrochemical_feedstock_risk: 0.18, // Not yet built
   automotive_resin_demand:      0.16, // Not yet built
   china_polymer_capacity:       0.16, // Not yet built
@@ -499,27 +502,27 @@ export const RESINS_TRIGGER_CONFIG = {
 // Built 2026-08-18. Structurally different from every other commodity in
 // this project: an agricultural product, produced primarily by
 // smallholder farmers across Thailand, Indonesia, Vietnam, and Malaysia
-// — no large, US-listed producer exists to anchor a capex signal the way
+//, no large, US-listed producer exists to anchor a capex signal the way
 // MP Materials, Celanese, or Nucor did. Goodyear Tire & Rubber Co (CIK
 // 0000042582, NYSE, decades of filing history, confirmed real us-gaap
-// PaymentsToAcquirePropertyPlantAndEquipment tag — the 12th company this
+// PaymentsToAcquirePropertyPlantAndEquipment tag, the 12th company this
 // project to use it) anchors tire_manufacturer_demand instead, a
 // demand-side proxy rather than a supply-side one. freight_rates is
 // REUSED directly, not duplicated.
 
 export const RUBBER_FORWARD_WEIGHTS = {
-  tire_manufacturer_demand:      0.20, // LIVE — Goodyear capex, SEC XBRL
-  thai_indonesian_output:        0.18, // Not yet built — no corporate anchor exists, likely analyst-estimate
+  tire_manufacturer_demand:      0.20, // LIVE, Goodyear capex, SEC XBRL
+  thai_indonesian_output:        0.18, // Not yet built, no corporate anchor exists, likely analyst-estimate
   leaf_disease_risk:             0.17, // Not yet built
   synthetic_rubber_substitution: 0.15, // Not yet built
   china_rubber_stockpiling:      0.15, // Not yet built
-  weather_disruption_risk:       0.15, // Not yet built — worth checking NOAA (real, free US government weather data) before assuming analyst-estimate
+  weather_disruption_risk:       0.15, // Not yet built, worth checking NOAA (real, free US government weather data) before assuming analyst-estimate
 };
 
 export const RUBBER_REGIME_WEIGHTS = {
   freight_rates:       0.20, // REUSED directly from semiconductor regime signal
-  rss3_spot_price:     0.30, // Not yet built — Ribbed Smoked Sheet, the standard natural rubber benchmark
-  tsr20_spot_price:    0.28, // Not yet built — Technically Specified Rubber, the other major grade
+  rss3_spot_price:     0.30, // Not yet built, Ribbed Smoked Sheet, the standard natural rubber benchmark
+  tsr20_spot_price:    0.28, // Not yet built, Technically Specified Rubber, the other major grade
   tire_grade_premium:  0.22, // Not yet built
 };
 
@@ -599,7 +602,7 @@ export const GASES_TRIGGER_CONFIG = {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // launchScenarioToSimulation
-// Routes a triggered scenario to the simulation engine via localStorage —
+// Routes a triggered scenario to the simulation engine via localStorage -
 // SimulationDashboard reads "currentScenarioJSON" on mount. Shared so every
 // surface that can launch a scenario (Risk Intelligence's TriggerQueue, the
 // Control Tower trigger banner) uses one code path instead of each keeping
