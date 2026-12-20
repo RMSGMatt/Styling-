@@ -104,7 +104,7 @@ function slopeOf(r) {
 // A decide-by date before today has already passed.
 const isPast = (d) => { if (!d) return false; const t = new Date(); const today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; return String(d).slice(0, 10) < today; };
 
-export default function CostOfWaiting({ apiBase, outputUrls, simulationHistory, hasRun }) {
+export default function CostOfWaiting({ apiBase, outputUrls, simulationHistory, hasRun, sharedLevers, setSharedLevers }) {
   const runId = useMemo(() => findRunId(outputUrls, simulationHistory), [outputUrls, simulationHistory]);
   const [levers, setLevers] = useState(LEVERS.map((l) => ({ ...l, premium: "" })));
   const [unitValue, setUnitValue] = useState("");
@@ -193,7 +193,20 @@ export default function CostOfWaiting({ apiBase, outputUrls, simulationHistory, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target?.sku, target?.facility, apiBase, costsGen]);
 
-  const updateLever = (id, patch) => { setLevers((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l))); setRuns((s) => { const n = { ...s }; if (patch.lt !== undefined) delete n[id]; return n; }); };
+  const updateLever = (id, patch) => {
+    setLevers((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+    setRuns((s) => { const n = { ...s }; if (patch.lt !== undefined) delete n[id]; return n; });
+    // One set of days to arrive: the Verdict's decision clock uses the same numbers (item 35).
+    if (patch.lt !== undefined && setSharedLevers && sharedLevers) setSharedLevers(sharedLevers.map((x) => (x.id === id ? { ...x, days: patch.lt } : x)));
+  };
+  // Days changed on the decision clock: take them here too.
+  useEffect(() => {
+    if (!Array.isArray(sharedLevers)) return;
+    setLevers((ls) => ls.map((l) => {
+      const sh = sharedLevers.find((x) => x.id === l.id);
+      return sh && String(sh.days) !== String(l.lt) ? { ...l, lt: sh.days } : l;
+    }));
+  }, [sharedLevers]);
 
   const uv = Number(unitValue) > 0 ? Number(unitValue) : null;
   const doneIds = levers.filter((l) => runs[l.id]?.status === "done");

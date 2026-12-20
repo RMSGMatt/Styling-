@@ -11,7 +11,7 @@ import CostOfWaiting from "./CostOfWaiting";
 import RunActions from "./RunActions";
 import OptimizeRun from "./OptimizeRun";
 import KpiScorecard from "./KpiScorecard";
-import DecisionClock, { DEFAULT_LEVERS, computeClock } from "./DecisionClock";
+import DecisionClock, { DEFAULT_LEVERS, computeClock, clockDate } from "./DecisionClock";
 import { buildCsv, buildReportHtml, downloadText, openReport } from "./verdictExport";
 
 const HIGH_RISK_MIN_DAYS = 2;
@@ -1608,6 +1608,8 @@ export default function SimulationDashboard({
   const baselineLabel_ = () => `Baseline ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
   // Seconds since the current run started, shown beside the Run button.
   const [runElapsed, setRunElapsed] = useState(0);
+  // How many days a run of your network covers; a longer run shows whether service recovers (item 36).
+  const [runLength, setRunLength] = useState(() => { try { return Number(localStorage.getItem("forc_run_length")) || 180; } catch { return 180; } });
   // Scroll the results card (tabs) into view: used after a run and by "See response options".
   const scrollToResults = () => setTimeout(() => {
     const el = document.getElementById("sim-results");
@@ -2516,7 +2518,7 @@ export default function SimulationDashboard({
     <details className="rounded-xl border border-slate-800 bg-slate-950/45 p-4 mb-4">
       <summary className="cursor-pointer text-sm font-semibold text-slate-100">Cost of waiting: when does acting stop working?</summary>
       <p className="text-xs text-slate-400 mt-2">This replays the scenario many times, so it takes a few minutes the first time and is saved afterwards. Run it ahead of a meeting.</p>
-      <CostOfWaiting apiBase={API_BASE} outputUrls={outputUrls} simulationHistory={simulationHistory} hasRun={hasNarrativeRun} />
+      <CostOfWaiting apiBase={API_BASE} outputUrls={outputUrls} simulationHistory={simulationHistory} hasRun={hasNarrativeRun} sharedLevers={clockLevers} setSharedLevers={setClockLevers} />
     </details>
     <MaterialRiskPanel
       onTimePct={verdictPct}
@@ -2988,7 +2990,8 @@ export default function SimulationDashboard({
     try {
       const token = localStorage.getItem("token") || localStorage.getItem("access_token") || "";
       const useState_ = opts.startState ?? startStateOn;
-      const res = await fetch(`${API_BASE}/api/network-snapshot/sim-inputs?start_state=${useState_ ? 1 : 0}`, { headers: { Authorization: `Bearer ${token}` } });
+      const horizon = opts.horizon ?? runLength;
+      const res = await fetch(`${API_BASE}/api/network-snapshot/sim-inputs?start_state=${useState_ ? 1 : 0}&horizon_days=${horizon}`, { headers: { Authorization: `Bearer ${token}` } });
       if (res.status === 404) return "none";
       const body = await res.json().catch(() => ({}));
       if (!res.ok || body.status !== "ok") {
@@ -3120,7 +3123,7 @@ export default function SimulationDashboard({
       ? " Most open PO lines are a month or more past their promise, so this run assumes a normal pipeline instead of your open POs; real cover may be thinner. Upload a current PO file and run again."
       : " Your file has no open POs, so this run assumes a normal pipeline; real cover may be thinner.") : "";
     const subFull = sub + revText + brokerText + baseText + pipeText;
-    const clock = computeClock(clockLevers, scorecard?.first_shortage_date, scorecard?.disruption_start);
+    const clock = computeClock(clockLevers, clockDate(scorecard?.first_shortage_date, scorecard?.plant_need_by, scorecard?.disruption_start), scorecard?.disruption_start);
     const exportName = (runName || "scenario").replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "") || "scenario";
     const onCsv = () => downloadText(`forc_${exportName}_summary.csv`, buildCsv({ runName, headline, sub: subFull, scorecard, clock, revenue: execRevenueExposure }));
     const onReport = () => {
@@ -3146,7 +3149,7 @@ export default function SimulationDashboard({
           <p className="text-sm text-slate-300 mt-2 max-w-3xl leading-6">{subFull}</p>
         </div>
         {scorecard?.ok && (
-          <DecisionClock firstShortageDate={scorecard?.first_shortage_date} disruptionStart={scorecard?.disruption_start} sku={scorecard?.first_shortage_sku} facility={scorecard?.first_shortage_facility} levers={clockLevers} setLevers={setClockLevers}
+          <DecisionClock firstShortageDate={scorecard?.first_shortage_date} disruptionStart={scorecard?.disruption_start} sku={scorecard?.first_shortage_sku} facility={scorecard?.first_shortage_facility} levers={clockLevers} setLevers={setClockLevers} plantNeedBy={scorecard?.plant_need_by}
             vsCopy={!!scorecard?.compared_to_copy}
             broker={(() => { const p = (scorecard?.distributor?.broker_parts || []).find((x) => String(x.sku).toUpperCase() === String(scorecard?.first_shortage_sku || "").toUpperCase()); return p && p.first ? { first: p.first, units: p.units } : null; })()} />
         )}
@@ -3355,6 +3358,17 @@ export default function SimulationDashboard({
               {!isSimulationReady && <p className="text-[11px] text-amber-300 mt-2">⚠ Upload all six required files before running the simulation.</p>}
               {!isSimulationReady && sampleError && (
                 <p className="text-[11px] text-amber-300 mt-1">Your network could not be loaded into the simulator: {sampleError}</p>
+              )}
+              {startInfo && (
+                <label className="mt-3 flex items-center gap-2 text-xs text-slate-300" data-testid="run-length">
+                  Run length
+                  <select value={runLength} disabled={sampleLoading || isRunning}
+                    onChange={(e) => { const v = Number(e.target.value); setRunLength(v); try { localStorage.setItem("forc_run_length", String(v)); } catch { /* storage unavailable */ } loadNetwork({ keepScenario: true, noRun: true, horizon: v, label: runName || undefined }); }}
+                    className="rounded-md bg-slate-800 border border-slate-600 px-2 py-1 text-xs text-slate-200">
+                    {[90, 180, 270, 365].map((d) => <option key={d} value={d}>{d} days</option>)}
+                  </select>
+                  <span className="text-slate-500">Longer shows whether service recovers.</span>
+                </label>
               )}
               {startInfo && <StartStateNote info={startInfo} busy={sampleLoading || isRunning}
                 onToggle={(on) => { setStartStateOn(on); loadNetwork({ keepScenario: true, noRun: true, startState: on, label: runName || undefined }); }} />}

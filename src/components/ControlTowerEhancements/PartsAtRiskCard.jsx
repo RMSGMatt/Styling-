@@ -19,7 +19,13 @@ export default function PartsAtRiskCard({ apiBase, refreshKey, onSelectSite, onO
       const res = await fetch(`${apiBase}/api/network-parts`, { headers: { Authorization: `Bearer ${token()}` } });
       const body = await res.json().catch(() => ({}));
       setData(body);
-      if (body.status === "ok") setProf(await loadCommodityProfiles(body.skus.map((s) => s.commodity).filter(Boolean)));
+      if (body.status === "ok") {
+        const keys = body.skus.map((s) => s.commodity).filter(Boolean);
+        let pr = await loadCommodityProfiles(keys);
+        // A failed request (server restarting) returns {}: try once more so the parts do not stay "not scored".
+        if (keys.length && !Object.keys(pr).length) { await new Promise((ok) => setTimeout(ok, 5000)); pr = await loadCommodityProfiles(keys); }
+        setProf(pr);
+      }
     } catch { setData({ status: "error" }); }
   }, [apiBase]);
   useEffect(() => { load(); }, [load, refreshKey]);

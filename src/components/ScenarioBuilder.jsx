@@ -52,7 +52,7 @@ function makeDemandShock() {
 }
 
 // ── Single disruption row ─────────────────────────────────────────────
-function DisruptionRow({ disruption, onChange, onRemove, canRemove, availableFacilities }) {
+function DisruptionRow({ disruption, onChange, onRemove, canRemove, availableFacilities, facilityRoles = {} }) {
   const endDate = useMemo(() => {
     if (!disruption.startDate || !disruption.duration) return "";
     const d = new Date(disruption.startDate);
@@ -116,9 +116,16 @@ function DisruptionRow({ disruption, onChange, onRemove, canRemove, availableFac
             onChange={e => update("facility", e.target.value)}
           >
             <option value="">Select facility...</option>
-            {availableFacilities.map(f => (
-              <option key={f} value={f}>{f}</option>
-            ))}
+            {Object.keys(facilityRoles || {}).length === 0
+              ? availableFacilities.map(f => <option key={f} value={f}>{f}</option>)
+              : ["Suppliers", "Plants", "Distribution centers", "Other sites", "Customers"].map(g => {
+                  const list = availableFacilities.filter(f => (facilityRoles[f] || "Other sites") === g);
+                  return list.length ? (
+                    <optgroup key={g} label={g === "Customers" ? "Customers (a disruption here cuts demand, not supply)" : g}>
+                      {list.map(f => <option key={f} value={f}>{f}</option>)}
+                    </optgroup>
+                  ) : null;
+                })}
           </select>
         ) : (
           <input
@@ -431,6 +438,7 @@ export default function ScenarioBuilder({
 
   // Available facilities from locations file
   const [availableFacilities, setAvailableFacilities] = useState([]);
+  const [facilityRoles, setFacilityRoles] = useState({}); // facility -> Suppliers | Plants | Distribution centers | Customers
 
   useEffect(() => {
     if (!locationsFile) return;
@@ -445,6 +453,19 @@ export default function ScenarioBuilder({
         if (!facCol) return;
         const facilities = [...new Set(rows.map(r => String(r[facCol] || "").trim()).filter(Boolean))].sort();
         setAvailableFacilities(facilities);
+        // Role of each site from the Tier / Type column, so the list can show suppliers and plants first (item 29).
+        const roleCol = Object.keys(rows[0] || {}).find(k => ["tier", "type", "role", "facility_type", "site_type"].includes(k.toLowerCase()));
+        const roleOf = (v) => {
+          const t = String(v || "").toLowerCase();
+          if (/tier\s*[2-9]|supplier|vendor|fab|source/.test(t)) return "Suppliers";
+          if (/tier\s*1|plant|factory|mfg|manufactur/.test(t)) return "Plants";
+          if (/dist|dc|warehouse|hub/.test(t)) return "Distribution centers";
+          if (/oem|customer|cust/.test(t)) return "Customers";
+          return "Other sites";
+        };
+        const roles = {};
+        if (roleCol) rows.forEach(r => { const f = String(r[facCol] || "").trim(); if (f) roles[f] = roleOf(r[roleCol]); });
+        setFacilityRoles(roles);
       } catch (e) {
         console.warn("Could not parse locations file:", e);
       }
@@ -730,6 +751,7 @@ export default function ScenarioBuilder({
                   onRemove={() => setDisruptions(prev => prev.filter(x => x.id !== d.id))}
                   canRemove={disruptions.length > 1}
                   availableFacilities={availableFacilities}
+                  facilityRoles={facilityRoles}
                 />
               ))}
               <button

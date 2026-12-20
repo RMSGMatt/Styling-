@@ -20,6 +20,14 @@ const toIso = (d) => {
   return `${y}-${m}-${day}`;
 };
 
+// The date a fix has to arrive by: the day a plant first runs out of a component, when that comes before customers run
+// short (parts must reach the plant, not the customer). Falls back to the customer shortage date (item 34).
+export function clockDate(firstShortageDate, plantNeedBy, disruptionStart) {
+  const p = plantNeedBy?.date;
+  if (p && firstShortageDate && p < firstShortageDate && (!disruptionStart || p >= disruptionStart)) return p;
+  return firstShortageDate;
+}
+
 export function computeClock(levers, firstShortageDate, disruptionStart) {
   if (!firstShortageDate) return [];
   const first = parse(firstShortageDate);
@@ -47,7 +55,7 @@ export function computeClock(levers, firstShortageDate, disruptionStart) {
 
 // broker: a distributor run that already buys this part from the broker ({ first, units }), so the broker row is not a
 // deadline the planner still has to meet. vsCopy: compared with the network without the scenario.
-export default function DecisionClock({ firstShortageDate, disruptionStart, sku, facility, levers, setLevers, broker, vsCopy }) {
+export default function DecisionClock({ firstShortageDate, disruptionStart, sku, facility, levers, setLevers, broker, vsCopy, plantNeedBy }) {
   if (!firstShortageDate) {
     return (
       <div className="rounded-xl border border-slate-800 bg-slate-950/45 p-4" data-testid="decision-clock">
@@ -58,7 +66,9 @@ export default function DecisionClock({ firstShortageDate, disruptionStart, sku,
       </div>
     );
   }
-  const rows = computeClock(levers, firstShortageDate, disruptionStart);
+  const due = clockDate(firstShortageDate, plantNeedBy, disruptionStart);
+  const byPlant = due !== firstShortageDate;
+  const rows = computeClock(levers, due, disruptionStart);
   const replay = rows[0]?.replay;
   const update = (id, days) => setLevers(levers.map((l) => (l.id === id ? { ...l, days } : l)));
   return (
@@ -66,7 +76,13 @@ export default function DecisionClock({ firstShortageDate, disruptionStart, sku,
       <p className="text-[11px] uppercase tracking-[0.18em] text-amber-300/90">Decision clock</p>
       <p className="text-sm text-slate-200 mt-2 leading-6">
         Customers first run short on <span className="font-semibold text-slate-50">{fmtLong(firstShortageDate)}</span>
-        {sku ? <> ({String(sku)}{facility ? ` at ${String(facility)}` : ""})</> : null}. A fix has to arrive before then, so the order has to be placed earlier by however long that fix takes.
+        {sku ? <> ({String(sku)}{facility ? ` at ${String(facility)}` : ""})</> : null}.{" "}
+        {byPlant ? (
+          <>Before that, <span className="font-semibold text-slate-50">{String(plantNeedBy.facility)}</span> runs out of {String(plantNeedBy.sku)} on{" "}
+            <span className="font-semibold text-slate-50">{fmtLong(due)}</span>, so parts have to reach the plant by then. The order-by dates count back from that day.</>
+        ) : (
+          <>A fix has to arrive before then, so the order has to be placed earlier by however long that fix takes.</>
+        )}
       </p>
       {broker && (
         <p className="text-xs text-amber-200/90 mt-2 leading-5">
