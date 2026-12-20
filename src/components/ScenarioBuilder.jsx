@@ -83,7 +83,8 @@ function DisruptionRow({ disruption, onChange, onRemove, canRemove, availableFac
         )}
       </div>
 
-      {/* Type pills */}
+      {/* Type pills: more than one can be on (a fire that also blocks the port), so say so; it looked like a stuck chip. */}
+      <p className="text-[10px] text-slate-400 mb-1">Type: pick one or more</p>
       <div className="flex flex-wrap gap-1.5">
         {DISRUPTION_OPTIONS.map(opt => {
           const active = disruption.types.includes(opt.value);

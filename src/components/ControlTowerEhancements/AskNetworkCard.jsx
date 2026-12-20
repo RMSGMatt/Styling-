@@ -170,8 +170,8 @@ export default function AskNetworkCard({ apiBase, examples = [], simulationHisto
       <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <input value={q} onChange={(e) => setQ(e.target.value)} maxLength={500} disabled={running || out}
                placeholder={aiOff ? "AI features are switched off for this account." : locked ? "Ask your network is part of the Pro and Enterprise plans." : out ? "You have used this month's questions." : (examples[0] || "What if a key supplier is down for three weeks?")}
-               className="flex-1 rounded-lg px-3 py-2 text-sm outline-none" style={{ background: "rgba(2,6,23,0.5)", border: "1px solid rgba(148,163,184,0.25)", color: TEXT }} />
-        <button type="submit" disabled={running || busy || out || !q.trim()} className="px-4 py-2 rounded-lg text-sm font-bold"
+               className="flex-1 min-w-0 rounded-lg px-3 py-2 text-sm outline-none" style={{ background: "rgba(2,6,23,0.5)", border: "1px solid rgba(148,163,184,0.25)", color: TEXT }} />
+        <button type="submit" disabled={running || busy || out || !q.trim()} className="shrink-0 px-4 py-2 rounded-lg text-sm font-bold"
                 style={{ background: "#9CF700", color: "#020617", opacity: running || busy || out || !q.trim() ? 0.5 : 1 }}>
           {running ? "Working…" : "Ask"}
         </button>

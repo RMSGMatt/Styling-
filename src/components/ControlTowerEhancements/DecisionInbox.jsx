@@ -31,7 +31,7 @@ function Row({ tag, tagColor, title, sub, action, onClick }) {
             style={{ textAlign: "left", cursor: "pointer", background: "rgba(2,6,23,0.45)", border: "1px solid rgba(148,163,184,0.18)", borderRadius: 10, padding: "8px 12px", display: "flex", gap: 10, alignItems: "center", width: "100%" }}>
       <Tag label={tag} color={tagColor} />
       <span style={{ minWidth: 0, flex: 1 }}>
-        <span style={{ display: "block", fontSize: 13, color: TEXT, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</span>
+        <span style={{ display: "block", fontSize: 13, color: TEXT, overflowWrap: "anywhere" }}>{title}</span>
         {sub ? <span style={{ display: "block", fontSize: 11, color: DIM, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sub}</span> : null}
       </span>
       <span style={{ fontSize: 12, color: LIME, flexShrink: 0 }}>{action}</span>

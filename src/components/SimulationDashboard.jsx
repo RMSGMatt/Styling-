@@ -1293,7 +1293,7 @@ function MaterialRiskPanel({ runoutRiskData, countermeasuresData, executiveKpis,
       </div>
 
       {mraTab === "countermeasures" && (
-        <div className="grid grid-cols-1 lg:grid-cols-[0.9fr_1.35fr] gap-4 text-xs text-slate-300">
+        <div className="grid grid-cols-1 lg:grid-cols-[0.9fr_1.35fr] gap-4 text-xs text-slate-300 items-start">
           <div className="bg-slate-900/70 border border-slate-600 hover:border-lime-400/60 hover:bg-slate-800/60 transition rounded-xl p-3">
             <p className="font-semibold mb-2 text-slate-50">🔍 Highest Runout Risk (Top 3)</p>
             {uniqueRunoutRows.length === 0 ? (
@@ -3173,9 +3173,9 @@ export default function SimulationDashboard({
       <header className="border-b shadow-lg" style={{ borderColor: "#1E2733", background: "linear-gradient(90deg, #0B0F13 0%, #161B22 45%, #0B0F13 100%)" }}>
         <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between gap-4">
           <div>
-            <h1 className="text-4xl font-extrabold tracking-tight text-white flex items-center gap-2">
-              <span style={{ color: "#9CF700" }}>FOR-C</span>
-              <span className="text-slate-200">Simulation Dashboard</span>
+            <h1 className="text-3xl xl:text-4xl font-extrabold tracking-tight text-white flex flex-wrap items-center gap-x-2">
+              <span className="whitespace-nowrap" style={{ color: "#9CF700" }}>FOR-C</span>
+              <span className="whitespace-nowrap text-slate-200">Simulation Dashboard</span>
             </h1>
             {!presentationMode && <p className="text-sm text-slate-400 mt-1">Run digital twin scenarios, analyze disruption impact, and compare mitigation strategies.</p>}
           </div>

@@ -284,7 +284,7 @@ export default function SafetyStockView() {
           No snapshot loaded yet. Load a network with inventory and average daily usage in Control Tower, or upload a CSV, to see current safety stock status.
         </div>
       ) : (
-        <div id="tour-ss-table" className="rounded-2xl border overflow-hidden" style={{ borderColor: "rgba(159,214,58,0.2)" }}>
+        <div id="tour-ss-table" className="rounded-2xl border overflow-x-auto" style={{ borderColor: "rgba(159,214,58,0.2)" }}>
           <table className="w-full text-sm">
             <thead>
               <tr style={{ background: "rgba(9,25,19,0.6)" }}>

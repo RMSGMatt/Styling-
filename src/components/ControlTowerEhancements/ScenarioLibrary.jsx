@@ -600,10 +600,10 @@ export default function ScenarioLibrary({ userPlan, getCurrentScenario, onApplyS
         {/* List header */}
         <div className="mt-5 rounded-xl border border-emerald-900/40 overflow-hidden">
           <div className="grid grid-cols-12 gap-2 bg-[#04120e] px-3 py-2 text-[11px] text-emerald-200 border-b border-emerald-900/40">
-            <div className="col-span-5 font-semibold">Scenario</div>
+            <div className="col-span-4 font-semibold">Scenario</div>
             <div className="col-span-3 font-semibold">Tags</div>
             <div className="col-span-2 font-semibold">Updated</div>
-            <div className="col-span-2 font-semibold text-right">Actions</div>
+            <div className="col-span-3 font-semibold text-right">Actions</div>
           </div>
 
           {/* Rows */}
@@ -619,7 +619,7 @@ export default function ScenarioLibrary({ userPlan, getCurrentScenario, onApplyS
                   className="grid grid-cols-12 gap-2 px-3 py-3 bg-[#020617] hover:bg-[#04120e] transition"
                 >
                   {/* Scenario */}
-                  <div className="col-span-5 min-w-0">
+                  <div className="col-span-4 min-w-0">
                     <div className="flex items-center gap-2 min-w-0">
                       <div className="h-2 w-2 rounded-full" style={{ background: BRAND }} aria-hidden="true" />
                       <div className="text-sm font-bold text-slate-100 truncate">
@@ -653,7 +653,7 @@ export default function ScenarioLibrary({ userPlan, getCurrentScenario, onApplyS
                   </div>
 
                   {/* Actions */}
-                  <div className="col-span-2 flex items-center justify-end gap-2">
+                  <div className="col-span-3 flex flex-wrap items-center justify-end gap-2">
                     <button
                       className={btnPrimary}
                       style={{ background: BRAND }}

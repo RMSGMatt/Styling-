@@ -2052,7 +2052,9 @@ export default function ControlTower({
               {snapshot && (() => {
                 return (
                   <section className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-                    <div className="lg:col-span-2">
+                    {/* min-w-0: a grid item will not shrink below its content without it, so long inbox rows pushed the
+                        right column over them and the page scrolled sideways (Dec 19, 2026 UI pass). */}
+                    <div className="lg:col-span-2 min-w-0">
                       <DecisionInbox items={decisionItems} recommended={recommended}
                                      onOpenChain={openEarlyWarning}
                                      onOpenCommodity={(commodity) => { setRiskIntelFocus({ commodity }); setActiveView("risk"); }}
@@ -2062,7 +2064,7 @@ export default function ControlTower({
                                        if (e && onReloadRun) onReloadRun(e); else if (onRefreshHistory) onRefreshHistory();
                                      }} />
                     </div>
-                    <div className="flex flex-col gap-4" id="tour-ask">
+                    <div className="flex flex-col gap-4 min-w-0" id="tour-ask">
                       <AskNetworkCard compact apiBase={API_BASE_CT} examples={askExamples} simulationHistory={simulationHistory}
                                       onReloadRun={onReloadRun} onRefreshHistory={onRefreshHistory} />
                       <WatchLogCard compact slim />
