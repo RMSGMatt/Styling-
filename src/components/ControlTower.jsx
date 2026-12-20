@@ -1981,6 +1981,9 @@ export default function ControlTower({
                         <div>
                           <h2 className="text-xl font-semibold" style={{ color: "#9FD63A" }}>Network health<SourceChip snapshot={snapshot} /></h2>
                           <div className="text-sm" style={{ color: "#64748B" }}>Last {snapshot.window_days} days to {snapshot.as_of}, compared with the {snapshot.window_days} days before.</div>
+                          {Array.isArray(snapshot.usage_checks) && snapshot.usage_checks.length === 0 && (
+                            <div className="mt-1 text-xs" style={{ color: "#64748B" }}>Data check: daily usage in your inventory file agrees with your orders.</div>
+                          )}
                           {Array.isArray(snapshot.usage_checks) && snapshot.usage_checks.length > 0 && (() => {
                             const c = snapshot.usage_checks;
                             const nm = (x) => String(x || "").replace(/_/g, " ");

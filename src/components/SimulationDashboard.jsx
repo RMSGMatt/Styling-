@@ -3045,8 +3045,13 @@ export default function SimulationDashboard({
     // A run with no disruption that still buys from the broker is not simply healthy: say what holding service costs.
     const dist = scorecard?.distributor;
     const brokerOnly = !d0 && dist?.broker_units > 0;
+    // The inputs fell back to an assumed pipeline (PO file out of date or empty): the result may be rosier than the
+    // network really is, so the Verdict says so instead of a plain "holds" (Dec 19, 2026 UI pass).
+    const assumedPipeline = !!(startInfo && startInfo.on && (startInfo.stale || !startInfo.used));
     const headline = isHealthy && brokerOnly
       ? "Service holds, but only with broker buys."
+      : isHealthy && (scorecard ? !scorecard.disruption_start : !d0)
+      ? (assumedPipeline ? "Your network holds, but on an assumed pipeline: your PO file is out of date." : "Your network holds as planned.")
       : isHealthy
       ? "Service holds through this scenario."
       : vsCopy && !d1
@@ -3065,7 +3070,10 @@ export default function SimulationDashboard({
     const baseText = baseShort ? ` Without the disruption your network already runs short on ${fmt(baseShort.date)} (${baseShort.sku} at ${baseShort.facility}); that is not counted against this scenario.` : "";
     const brokerText = brokerAdded > 0 ? ` The disruption adds ${money(brokerAdded)} in broker buys.`
       : brokerOnly ? ` To get there the broker market supplies ${fmtNumber(dist.broker_units)} units for ${money(dist.broker_spend)} (${money(dist.broker_premium)} above normal cost), on ${dist.broker_parts?.length || 0} part(s).` : "";
-    const subFull = sub + revText + brokerText + baseText;
+    const pipeText = assumedPipeline ? (startInfo.stale
+      ? " Most open PO lines are a month or more past their promise, so this run assumes a normal pipeline instead of your open POs; real cover may be thinner. Upload a current PO file and run again."
+      : " Your file has no open POs, so this run assumes a normal pipeline; real cover may be thinner.") : "";
+    const subFull = sub + revText + brokerText + baseText + pipeText;
     const clock = computeClock(clockLevers, scorecard?.first_shortage_date, scorecard?.disruption_start);
     const exportName = (runName || "scenario").replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "") || "scenario";
     const onCsv = () => downloadText(`forc_${exportName}_summary.csv`, buildCsv({ runName, headline, sub: subFull, scorecard, clock, revenue: execRevenueExposure }));
@@ -3337,11 +3345,14 @@ function StartStateNote({ info, busy, onToggle }) {
   else text = `Started from today's stock and ${info.open_po_lines} open PO lines.` +
     (info.past_due_lines ? ` ${info.past_due_lines} past-due lines are assumed to land in ${info.past_due_days} days.` : "") +
     (assumed.length ? ` ${assumed.length} parts have no open POs, so a normal pipeline was assumed for them. Upload open POs for them to see their real position.` : "");
+  // Ticked but not used: the open POs could not be trusted, so say so beside the box rather than only in the note.
+  const notApplied = info.on && (info.stale || !info.used);
   return (
     <div className="mt-3 text-[11px] text-slate-400 space-y-1">
       <label className="flex items-center gap-2 cursor-pointer">
         <input type="checkbox" checked={!!info.on} disabled={busy} onChange={(e) => onToggle(e.target.checked)} />
         <span className="text-slate-300">Start from today's stock and open POs</span>
+        {notApplied && <span className="px-1.5 py-0.5 rounded text-amber-300" style={{ border: "1px solid rgba(252,211,77,0.4)" }}>not applied</span>}
       </label>
       <p>{text}</p>
       {info.on && info.used && thin.length > 0 && (
