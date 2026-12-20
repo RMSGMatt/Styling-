@@ -10,6 +10,7 @@ export default function PartsAtRiskCard({ apiBase, refreshKey, onSelectSite, onO
   const [data, setData] = useState(null);
   const [prof, setProf] = useState({});
   const [editing, setEditing] = useState(false);
+  const [openPart, setOpenPart] = useState(null); // facility|sku whose supply detail is open
   const [err, setErr] = useState("");
   const token = () => localStorage.getItem("token") || localStorage.getItem("access_token") || "";
 
@@ -110,14 +111,32 @@ export default function PartsAtRiskCard({ apiBase, refreshKey, onSelectSite, onO
           <ul className="mt-3 space-y-2">
             {rows.map((p) => {
               const c = p.commodity ? prof[p.commodity] : null;
+              const k = `${p.facility}|${p.sku}`;
+              const isOpen = openPart === k;
               return (
-                <li key={`${p.facility}|${p.sku}`} className="rounded-xl px-3 py-2 flex items-center gap-3 cursor-pointer" style={{ background: "rgba(2,6,23,0.35)" }} onClick={() => onSelectSite && onSelectSite(p.facility)}>
+                <li key={k} className="rounded-xl" style={{ background: "rgba(2,6,23,0.35)" }}>
+                <div className="px-3 py-2 flex items-center gap-3 cursor-pointer" onClick={() => setOpenPart(isOpen ? null : k)} title="Show this part's supply">
                   <span className="shrink-0 text-xs font-bold rounded-md px-2 py-0.5" style={{ background: `${coverTone(p.days_cover, p.below_safety)}22`, color: coverTone(p.days_cover, p.below_safety) }}>{p.days_cover != null ? `${p.days_cover}d` : "n/a"}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold" style={{ color: "#E2E8F0" }}>{p.sku} <span className="font-normal" style={{ color: "#64748B" }}>at {p.facility.replace(/_/g, " ")}{p.below_safety ? " · below safety stock" : ""}</span></span>
+                    <span className="block text-sm font-semibold" style={{ color: "#E2E8F0" }}>{p.sku} <span className="font-normal" style={{ color: "#64748B" }}>at {p.facility}{p.below_safety ? " · below safety stock" : ""}</span></span>
+                    <span className="block text-xs" style={{ color: p.cover_under_lead ? "#FCA5A5" : "#64748B" }} data-testid="part-lead">
+                      {p.lead_days != null ? `Lead time ${p.lead_days}d` : "No lead time in your POs"}
+                      {p.cover_with_orders != null && p.on_order ? ` · ${p.cover_with_orders}d with open POs` : p.lead_days != null ? " · nothing on order" : ""}
+                      {p.cover_under_lead ? " · cover is shorter than lead time" : ""}
+                    </span>
                   </span>
                   {c ? <span className="shrink-0 text-xs rounded-md px-2 py-0.5 border" style={{ color: c.color, borderColor: `${c.color}66` }} title={LABEL[p.commodity]}>{LABEL[p.commodity] || p.commodity} {c.score}</span>
                      : <span className="shrink-0 text-[11px]" style={{ color: "#64748B" }}>{p.commodity ? "not scored" : "no commodity"}</span>}
+                </div>
+                {isOpen && (
+                  <div className="px-3 pb-3 text-xs grid grid-cols-2 md:grid-cols-4 gap-2" style={{ color: "#CBD5E1" }} data-testid="part-detail">
+                    <div><div style={{ color: "#64748B" }}>On hand</div>{Math.round(p.on_hand).toLocaleString("en-US")} units, {p.days_cover != null ? `${p.days_cover} days` : "usage unknown"}</div>
+                    <div><div style={{ color: "#64748B" }}>Open POs</div>{p.on_order ? `${Math.round(p.on_order).toLocaleString("en-US")} units, cover ${p.cover_with_orders}d` : "None in your data"}</div>
+                    <div><div style={{ color: "#64748B" }}>Supplier lead time</div>{p.lead_days != null ? `${p.lead_days} days (from your POs)` : "Not in your POs"}</div>
+                    <div><div style={{ color: "#64748B" }}>Commodity</div>{p.commodity ? `${LABEL[p.commodity] || p.commodity}${c ? `, risk ${c.score} ${c.level || ""}` : ""}` : "None mapped"} <button type="button" className="underline ml-1" style={{ color: "#94A3B8" }} onClick={() => setEditing(true)}>change</button></div>
+                    {onSelectSite && <div className="col-span-2 md:col-span-4"><button type="button" className="underline" style={{ color: "#9FD63A" }} onClick={() => onSelectSite(p.facility)}>Open {p.facility} on the map</button></div>}
+                  </div>
+                )}
                 </li>
               );
             })}

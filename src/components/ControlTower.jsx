@@ -107,7 +107,7 @@ function UpgradeCtaCard({ plan, onUpgrade }) {
 const GLOBAL_LOCATIONS_URL =
   "https://supply-chain-simulation-files.s3.us-east-2.amazonaws.com/locations.csv";
 
-function KpiCard({ value, label, risk, trend, deltaText }) {
+function KpiCard({ value, label, risk, trend, deltaText, hint, onClick }) {
   const trendLabels = { up: "Better", down: "Worse", neutral: "Flat" };
   const trendColors = {
     up: "bg-emerald-500/15 text-emerald-300",
@@ -130,9 +130,12 @@ function KpiCard({ value, label, risk, trend, deltaText }) {
 
   return (
     <div
-      className="relative overflow-hidden rounded-2xl border p-3.5 transition duration-200 ease-in-out transform hover:-translate-y-1"
+      className={`relative overflow-hidden rounded-2xl border p-3.5 transition duration-200 ease-in-out transform ${onClick ? "hover:-translate-y-1 cursor-pointer" : ""}`}
       style={{ background: "linear-gradient(145deg, rgba(13,31,24,0.85), rgba(6,37,26,0.75))", borderColor: "rgba(148,163,184,0.15)" }}
-      title={`${label} - Click for details`}
+      // Only cards that open something say so; the rest explain the measure (Dec 19, 2026 UI pass, item 17).
+      title={onClick ? `${label}: click to see each supplier` : (hint || label)}
+      onClick={onClick}
+      role={onClick ? "button" : undefined}
     >
       <div className="absolute top-0 left-0 right-0 h-[2px]" style={{ background: accentColor }} />
       <div className="text-[2.25rem] leading-none font-extrabold" style={{ color: "#E2E8F0" }} title={`Current value: ${value}`}>
@@ -145,6 +148,7 @@ function KpiCard({ value, label, risk, trend, deltaText }) {
       {deltaText && (
         <div className="mt-1.5 text-[11px] font-medium" style={{ color: "#64748B" }}>{deltaText}</div>
       )}
+      {onClick && <div className="mt-1 text-[11px] underline" style={{ color: "#9FD63A" }}>By supplier</div>}
       {trend && trendColors[trend] && (
         <div
           className={`absolute top-2 right-2 text-xs px-2 py-0.5 rounded-full ${trendColors[trend]}`}
@@ -178,6 +182,11 @@ function FacilityDrawer({ facility, snapshot, exposure, risk, siteParts, onOpenR
   let status = "No data for this site yet", statusColor = "#64748B";
   if (exps.length) { status = "Exposed to a live hazard"; statusColor = exps.some((e) => e.severity === "high") ? "#EF4444" : "#F59E0B"; }
   else if (pastDue > 0 || overduePos > 0) { status = "Open issues in your data"; statusColor = "#F59E0B"; }
+  // Thin cover is an issue too: the site summary must not say "no open issues" beside parts with days of cover left.
+  else if ((fStat?.min_cover_days != null && fStat.min_cover_days < 14) || Number(fStat?.below_safety || 0) > 0) {
+    status = fStat?.min_cover_days != null && fStat.min_cover_days < 14 ? `Thin cover: lowest part has ${fStat.min_cover_days} days` : "Parts below safety stock";
+    statusColor = fStat?.min_cover_days != null && fStat.min_cover_days < 7 ? "#EF4444" : "#F59E0B";
+  }
   else if (hasData) { status = "No open issues in your data"; statusColor = "#1D625B"; }
   const isSupplier = siteInfo?.type === "supplier";
   const tiles = [
@@ -1376,6 +1385,7 @@ export default function ControlTower({
   const [snapshotState, setSnapshotState] = useState("loading");
   const [showSnapshotCard, setShowSnapshotCard] = useState(false);
   const [moreMetrics, setMoreMetrics] = useState(false);
+  const [showSuppliers, setShowSuppliers] = useState(false); // per-supplier table under Network health
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -1984,11 +1994,14 @@ export default function ControlTower({
                 const head = snapshot.kpis.filter((k) => k.headline).slice(0, 6);
                 const rest = snapshot.kpis.filter((k) => !head.includes(k));
                 const trendMap = { better: "up", worse: "down", flat: "neutral" };
+                const supRows = Array.isArray(snapshot.supplier_breakdown) ? snapshot.supplier_breakdown : [];
                 const card = (k) => (
                   <div key={k.key} id={`kpi-${k.key}`}>
-                    <KpiCard value={snapFmt(k.value, k.unit)} label={k.label}
+                    <KpiCard value={snapFmt(k.value, k.unit)} label={k.label} hint={k.hint}
                       trend={trendMap[k.trend]} risk={k.status === "bad" ? "high" : k.status === "watch" ? "medium" : undefined}
-                      deltaText={snapDelta(k, snapshot.window_days)} />
+                      deltaText={snapDelta(k, snapshot.window_days)}
+                      onClick={supRows.length && ["supplier_on_time", "supplier_on_time_request", "supplier_lead_time", "overdue_pos"].includes(k.key)
+                        ? () => { setShowSuppliers(true); setTimeout(() => document.getElementById("supplier-breakdown")?.scrollIntoView({ behavior: "smooth", block: "center" }), 120); } : undefined} />
                   </div>
                 );
                 return (
@@ -2034,6 +2047,36 @@ export default function ControlTower({
                         </div>
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">{head.map(card)}</div>
+                      {showSuppliers && supRows.length > 0 && (
+                        <div id="supplier-breakdown" className="mt-4 rounded-xl border p-4" style={{ borderColor: "rgba(148,163,184,0.2)", background: "rgba(2,6,23,0.35)" }} data-testid="supplier-breakdown">
+                          <div className="flex items-center justify-between mb-2">
+                            <div className="text-sm font-semibold" style={{ color: "#E2E8F0" }}>By supplier, last {snapshot.window_days} days vs the {snapshot.window_days} before</div>
+                            <button type="button" className="text-xs underline" style={{ color: "#94A3B8" }} onClick={() => setShowSuppliers(false)}>Close</button>
+                          </div>
+                          <div className="overflow-x-auto">
+                            <table className="w-full text-xs">
+                              <thead><tr style={{ color: "#64748B" }} className="text-left">
+                                <th className="py-1 pr-3 font-medium">Supplier</th><th className="py-1 pr-3 font-medium">On-time</th><th className="py-1 pr-3 font-medium">Lead time</th><th className="py-1 pr-3 font-medium">Received</th><th className="py-1 font-medium">Overdue now</th>
+                              </tr></thead>
+                              <tbody>
+                                {supRows.map((r) => {
+                                  const worse = (a, b, higherIsBetter) => a != null && b != null && (higherIsBetter ? a < b - 0.05 : a > b + 0.05);
+                                  return (
+                                    <tr key={r.supplier} className="border-t" style={{ borderColor: "rgba(148,163,184,0.1)", color: "#CBD5E1" }}>
+                                      <td className="py-1.5 pr-3 font-semibold">{r.supplier}</td>
+                                      <td className="py-1.5 pr-3" style={{ color: worse(r.on_time, r.on_time_prior, true) ? "#FCA5A5" : undefined }}>{r.on_time != null ? `${r.on_time}%` : "none received"}{r.on_time_prior != null ? ` (was ${r.on_time_prior}%)` : ""}</td>
+                                      <td className="py-1.5 pr-3" style={{ color: worse(r.lead_time, r.lead_time_prior, false) ? "#FCA5A5" : undefined }}>{r.lead_time != null ? `${r.lead_time}d` : "-"}{r.lead_time_prior != null ? ` (was ${r.lead_time_prior}d)` : ""}</td>
+                                      <td className="py-1.5 pr-3">{r.received} PO{r.received === 1 ? "" : "s"}</td>
+                                      <td className="py-1.5" style={{ color: r.overdue ? "#FCD34D" : undefined }}>{r.overdue}</td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
+                          <div className="mt-2 text-[11px]" style={{ color: "#64748B" }}>Red: worse than the period before. Worst on-time first.</div>
+                        </div>
+                      )}
                     {rest.length > 0 && (
                       <div className="mt-2 text-right">
                         <button type="button" onClick={() => setMoreMetrics(!moreMetrics)} className="text-sm underline" style={{ color: "#94A3B8" }}>
