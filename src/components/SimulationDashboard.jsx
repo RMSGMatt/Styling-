@@ -3120,10 +3120,14 @@ export default function SimulationDashboard({
       : " Your file has no open POs, so this run assumes a normal pipeline; real cover may be thinner.") : "";
     const subFull = sub + revText + brokerText + baseText + pipeText;
     const clock = computeClock(clockLevers, clockDate(scorecard?.first_shortage_date, scorecard?.plant_need_by, scorecard?.disruption_start), scorecard?.disruption_start);
-    const exportName = (runName || "scenario").replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "") || "scenario";
-    const onCsv = () => downloadText(`forc_${exportName}_summary.csv`, buildCsv({ runName, headline, sub: subFull, scorecard, clock, revenue: execRevenueExposure }));
+    // Exports are titled with the run on screen, not the Run name box, which holds the name for the NEXT run: a layered
+    // run printed as "Baseline Dec 21" because that was in the box (Dec 21, 2026, item 60).
+    const shownRun = (simulationHistory || []).find((r) => (r?.run_id || r?.runId) === viewedRunId) || simulationHistory?.[0];
+    const shownRunName = shownRun?.name || shownRun?.run_name || shownRun?.scenario_name || runName || "";
+    const exportName = (shownRunName || "scenario").replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "") || "scenario";
+    const onCsv = () => downloadText(`forc_${exportName}_summary.csv`, buildCsv({ runName: shownRunName, headline, sub: subFull, scorecard, clock, revenue: execRevenueExposure }));
     const onReport = () => {
-      const ok = openReport(buildReportHtml({ runName, headline, sub: subFull, scorecard, clock, revenue: execRevenueExposure, firstShortage: scorecard?.first_shortage_date, dateLabel: new Date().toLocaleDateString("en-US"),
+      const ok = openReport(buildReportHtml({ runName: shownRunName, headline, sub: subFull, scorecard, clock, revenue: execRevenueExposure, firstShortage: scorecard?.first_shortage_date, dateLabel: new Date().toLocaleDateString("en-US"),
         periodStart: runKpis?.simulationStartDate ?? kpis?.simulationStartDate, periodEnd: runKpis?.simulationEndDate ?? kpis?.simulationEndDate,
         assetBase: window.location.origin }));
       if (!ok) alert("Allow pop-ups for this site to open the printable report.");
