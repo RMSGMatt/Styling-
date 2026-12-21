@@ -3151,8 +3151,19 @@ export default function SimulationDashboard({
 
   const renderTabContent = () => {
     if (!hasNarrativeRun) {
+      // Temporary diagnostics (?debugsim=1): why the latest run did not open (Dec 20, 2026). Remove once fixed.
+      const dbg = (() => { try { return new URLSearchParams(window.location.search).has("debugsim"); } catch { return false; } })();
+      const dbgText = dbg ? JSON.stringify({
+        status: simulationStatus, histLen: Array.isArray(simulationHistory) ? simulationHistory.length : -1,
+        latest: simulationHistory?.[0]?.run_id || simulationHistory?.[0]?.id || null, tried: lastRunLoadedRef.current,
+        hasReload: typeof onReloadRun, viewed: viewedRunId || null,
+        flags: ["forc_run_sample", "forc_exposure_sim", "forc_layer_preselect"].filter((k) => { try { return !!localStorage.getItem(k); } catch { return false; } }),
+        exec: [execOnTimePct, execLateUnits, execPeakBacklog, execTtrDays, execRevenueExposure, scorecardFill],
+        urls: Object.keys(outputUrls || {}).length,
+      }) : "";
       return (
         <div className="flex flex-col items-center justify-center py-24 gap-4">
+          {dbg && <pre data-testid="debugsim" className="text-[10px] text-amber-300 whitespace-pre-wrap max-w-xl">{dbgText}</pre>}
           <div className="text-6xl">🎯</div>
           <div className="text-center">
             <p className="text-slate-200 font-semibold text-base mb-2">See what a supply disruption does to your customers</p>
