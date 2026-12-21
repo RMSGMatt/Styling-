@@ -263,6 +263,13 @@ export default function CostOfWaiting({ apiBase, outputUrls, simulationHistory, 
           className="rounded-md bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50">
           {busy ? "Running replays" : doneIds.length ? "Re-run comparison" : "Compare response options"}
         </button>
+        {/* The expected time, before it starts (Dec 20, 2026 UI pass, item 38): the first option runs the full weekly
+            sweep, about 3 minutes; each other option is confirmed by a replay, about a minute. */}
+        {!busy && (
+          <span className="text-[11px] text-slate-400 self-center" data-testid="cow-estimate">
+            {doneIds.length ? "Saved results for this run are shown below. Re-running takes" : "Takes"} about {3 + Math.max(0, levers.length - 1)} minutes for {levers.length} option{levers.length === 1 ? "" : "s"}. Keep this page open while it runs.
+          </span>
+        )}
       </div>
       {(() => {
         const using = costs?.defaults?.length ? costs.defaults : null;

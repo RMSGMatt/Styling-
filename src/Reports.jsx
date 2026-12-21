@@ -484,11 +484,8 @@ export default function Reports(props) {
     const rewriteText = (text) => {
       if (!text || typeof text !== "string") return text;
       let out = text;
-      if (frontendBbi !== null) {
-        out = out.replace(/Network Resilience Score \(NRS\) \d+(\.\d+)?\/100/gi, `BBI Interpretation ${frontendBbi}/100`);
-        out = out.replace(/Network Resilience Score:\s*\d+(\.\d+)?\/100/gi, `Network Resilience Score: ${frontendBbi}/100`);
-        out = out.replace(/BBI \d+(\.\d+)?\/100/gi, `BBI ${frontendBbi}/100`);
-      }
+      // The resilience score is gone from the app (item 48): drop the lines of older reports that quote it.
+      out = out.split("\n").filter((line) => !/Network Resilience Score|\bNRS\b|\bBBI\b/i.test(line)).join("\n");
       if (onTimePct !== null) {
         out = out.replace(/On-time fulfillment:\s*\d+(\.\d+)?%/gi, `On-time fulfillment: ${onTimePct.toFixed(1)}%`);
         out = out.replace(/service at \d+(\.\d+)?%/gi, `service at ${onTimePct.toFixed(1)}%`);
@@ -640,8 +637,10 @@ export default function Reports(props) {
                     </h2>
                     <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm text-slate-300">
                       <div>
-                        <span className="text-slate-500">Run ID:</span>{" "}
-                        <span className="break-all text-slate-100">{selectedRun.runId}</span>
+                        <span className="text-slate-500">Run:</span>{" "}
+                        {/* The full id starts with a UTC date stamp (20261221_...), which disagreed with Created in local
+                            time; show its short code, with the full id on hover (Dec 20, 2026 UI pass, item 48). */}
+                        <span className="break-all text-slate-100" title={selectedRun.runId}>{String(selectedRun.runId || "").split("_").pop() || selectedRun.runId}</span>
                       </div>
                       <div>
                         <span className="text-slate-500">Created:</span>{" "}
@@ -701,29 +700,7 @@ export default function Reports(props) {
                       </div>
                     </div>
 
-                    <div
-                      className="rounded-2xl border border-white/10 px-4 py-3 mb-3"
-                      style={{
-                        borderColor: selectedRunBbiTone.borderColor,
-                        background: selectedRunBbiTone.background,
-                        boxShadow: selectedRunBbiTone.shadow,
-                      }}
-                    >
-                      <div className="flex items-center justify-between gap-3 mb-2">
-                        <div className="text-[11px] uppercase tracking-[0.18em] text-[#9FD63A]">
-                          Network Resilience Score
-                        </div>
-                        <span className={`text-[10px] px-2 py-1 rounded-full ${selectedRunBbiTone.badgeClass}`}>
-                          {selectedRunBbiTone.label}
-                        </span>
-                      </div>
-                      <div className={`text-6xl font-semibold tracking-tight ${selectedRunBbiTone.valueClass}`}>
-                        {selectedRunBbi !== null && selectedRunBbi !== undefined ? `${selectedRunBbi}/100` : "n/a"}
-                      </div>
-                      <div className="text-sm text-slate-300 mt-2">
-                        Derived from service level, backlog severity, missed service days, and TTR.
-                      </div>
-                    </div>
+                    {/* The Network Resilience Score was removed: a second score used nowhere else in the app (item 48). */}
 
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
                       <MetricCard
