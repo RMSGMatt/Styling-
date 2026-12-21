@@ -721,6 +721,20 @@ export default function App() {
     };
   }, []);
 
+  // And the URL with the view: leaving Simulate from the sidebar used to leave /simulation in the address bar, so a
+  // refresh went back to Simulate (Dec 21, 2026 UI pass, item 58). Replace, not push: the app has no back-button handling.
+  // Only on a change of view: on load, the effect below reads the address into the view first.
+  const prevViewRef = useRef(undefined);
+  useEffect(() => {
+    const prev = prevViewRef.current;
+    prevViewRef.current = view;
+    if (!isAuthenticated || prev === undefined || prev === view) return;
+    const want = { control: "/control-tower", simulation: "/simulation", reports: "/reports", about: "/about", admin: "/admin", repository: "/repository" }[view];
+    try {
+      if (want && window.location.pathname !== want) window.history.replaceState(null, "", want);
+    } catch { /* old browser */ }
+  }, [view, isAuthenticated]);
+
   // Keep view in sync with URL path
   useEffect(() => {
     if (!isAuthenticated) return;

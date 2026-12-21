@@ -39,6 +39,7 @@ function sizeSuffix(it, sz) {
 
 export default function ScenarioLayers({ files, apiBase, onRunCombined, onLoadNetwork }) {
   const [items, setItems] = useState([]);
+  const [listLoading, setListLoading] = useState(true);   // the real-event list can take ~20 seconds (item 56)
   const [picked, setPicked] = useState({});
   const [start, setStart] = useState({});
   // How big each disruption is (2026-12-01): a real event's reported or severe case, an early warning as set, or a
@@ -88,7 +89,7 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined, onLoadNe
         list.push({ id: `trigger:${k}`, kind: "trigger", key: k, label: c.label, tag: "Early warning", params: p,
           sub: p.supply_reduction_pct != null ? `${Math.round(p.supply_reduction_pct * 100)}% of supply lost for ${p.duration_weeks} weeks` : "" });
       });
-      if (on) setItems(list);
+      if (on) { setItems(list); setListLoading(false); }
     })();
     return () => { on = false; };
   }, [files?.disruptions, apiBase]);
@@ -211,6 +212,9 @@ export default function ScenarioLayers({ files, apiBase, onRunCombined, onLoadNe
         </p>
       )}
       <div className="border border-slate-700 rounded-md divide-y divide-slate-700">
+        {listLoading && !items.length && (
+          <p className="px-3 py-3 text-xs text-slate-400 animate-pulse" data-testid="layers-loading">Loading disruptions: your network file, real events that reach your sites, and Early Warning scenarios...</p>
+        )}
         {visible.map((it) => (
           <label key={it.id} className="flex items-center gap-3 px-3 py-2 text-xs cursor-pointer hover:bg-slate-800/60">
             <input type="checkbox" checked={!!picked[it.id]} onChange={() => toggle(it.id)} disabled={busy} />

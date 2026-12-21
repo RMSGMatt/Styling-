@@ -117,7 +117,16 @@ export default function CostOfWaiting({ apiBase, outputUrls, simulationHistory, 
   const gen = useRef(0);
 
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  useEffect(() => { gen.current += 1; setRuns({}); setBusy(false); }, [runId]);
+  // The run on screen changed while an analysis ran (a new run finished loading): that analysis keeps going on the
+  // server for the earlier run, and the server takes one at a time, so say so instead of going quiet (item 57).
+  const busyRef = useRef(false);
+  const [leftRunning, setLeftRunning] = useState(false);
+  useEffect(() => { busyRef.current = busy; }, [busy]);
+  useEffect(() => {
+    gen.current += 1;
+    if (busyRef.current) setLeftRunning(true);
+    setRuns({}); setBusy(false);
+  }, [runId]);
 
   const token = () => localStorage.getItem("token") || localStorage.getItem("access_token") || "";
   const setRun = (id, v) => alive.current && setRuns((s) => ({ ...s, [id]: { ...(s[id] || IDLE), ...v } }));
@@ -155,6 +164,7 @@ export default function CostOfWaiting({ apiBase, outputUrls, simulationHistory, 
   const runAll = async () => {
     if (!runId) { setRun(selected, { status: "error", message: "Open a completed run first." }); return; }
     const myGen = gen.current;
+    setLeftRunning(false);
     setBusy(true);
     // The reference option gets the full weekly sweep; the others are estimated by shifting its dates and confirmed by replay.
     const ref = levers.find((l) => l.id === "broker") || levers[0];
@@ -265,6 +275,11 @@ export default function CostOfWaiting({ apiBase, outputUrls, simulationHistory, 
         </button>
         {/* The expected time, before it starts (Dec 20, 2026 UI pass, item 38): the first option runs the full weekly
             sweep, about 3 minutes; each other option is confirmed by a replay, about a minute. */}
+        {!busy && leftRunning && (
+          <span className="text-[11px] text-amber-300 self-center basis-full" data-testid="cow-left-running">
+            A different run opened while the comparison was running. That comparison keeps going on the server for the earlier run, and only one runs at a time, so this one can start in a few minutes.
+          </span>
+        )}
         {!busy && (
           <span className="text-[11px] text-slate-400 self-center" data-testid="cow-estimate">
             {doneIds.length ? "Saved results for this run are shown below. Re-running takes" : "Takes"} about {3 + Math.max(0, levers.length - 1)} minutes for {levers.length} option{levers.length === 1 ? "" : "s"}. Keep this page open while it runs.

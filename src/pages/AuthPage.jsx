@@ -17,6 +17,7 @@ import { useNavigate } from "react-router-dom";
 // -----------------------------
 import { getApiBase } from "../config/apiBase";
 import TwoStepSetup from "../components/auth/TwoStepSetup";
+import { ForgotPassword, SetNewPassword } from "../components/auth/PasswordReset";
 
 const API_BASE = getApiBase();
 
@@ -79,6 +80,14 @@ export default function AuthPage({ onLogin }) {
   const [mfaStep, setMfaStep] = useState(null);
   const [mfaCode, setMfaCode] = useState("");
   const [signupError, setSignupError] = useState("");
+  // Password reset (item 52): "forgot" asks for a link; a link opens this page with ?reset=<token>.
+  const [resetToken] = useState(() => { try { return new URLSearchParams(window.location.search).get("reset") || ""; } catch { return ""; } });
+  const [resetView, setResetView] = useState(() => (resetToken ? "reset" : ""));
+  const [notice, setNotice] = useState("");
+  const leaveReset = (msg) => {
+    setResetView(""); setError(""); setNotice(msg || "");
+    try { if (window.location.search.includes("reset=")) window.history.replaceState(null, "", window.location.pathname); } catch { /* old browser */ }
+  };
 
   const navigate = useNavigate();
 
@@ -229,7 +238,13 @@ export default function AuthPage({ onLogin }) {
           />
         </div>
 
-        {mfaStep ? (
+        {resetView === "forgot" ? (
+          <ForgotPassword apiBase={String(API_BASE || "").trim().replace(/\/+$/, "")} initialEmail={loginEmail} onBack={() => leaveReset("")} />
+        ) : resetView === "reset" ? (
+          <SetNewPassword apiBase={String(API_BASE || "").trim().replace(/\/+$/, "")} token={resetToken}
+                          onDone={(msg) => leaveReset(msg)} onBack={() => leaveReset("")}
+                          onNewLink={() => { leaveReset(""); setResetView("forgot"); }} />
+        ) : mfaStep ? (
           <div>
             <h2 className="text-2xl font-bold text-center mb-4">
               {mfaStep.kind === "code" ? "Enter your code" : "Set up two-step sign-in"}
@@ -317,6 +332,9 @@ export default function AuthPage({ onLogin }) {
           }}
         />
 
+        {mode === "login" && notice && !error && (
+          <div className="text-emerald-300 text-sm mb-2" data-testid="auth-notice">{notice}</div>
+        )}
         {mode === "login" && error && (
           <div className="text-red-400 text-sm mb-2">{error}</div>
         )}
@@ -333,7 +351,7 @@ export default function AuthPage({ onLogin }) {
 
         {mode === "login" && (
           <div className="mt-3 text-xs text-center text-slate-400">
-            Forgot your password? <a className="text-lime-300 hover:underline" href="mailto:support@for-c.com?subject=FOR-C%20password%20reset">Email support</a> and we will reset it.
+            <button className="text-lime-300 hover:underline" onClick={() => { setError(""); setNotice(""); setResetView("forgot"); }}>Forgot your password?</button>
           </div>
         )}
         <div className="mt-4 text-sm text-center">
