@@ -1294,7 +1294,7 @@ function MaterialRiskPanel({ onTimePct, runoutRiskData, countermeasuresData, exe
       </div>
 
       {mraTab === "countermeasures" && (
-        <div className="grid grid-cols-1 lg:grid-cols-[0.9fr_1.35fr] gap-4 text-xs text-slate-300 items-start">
+        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.35fr)] gap-4 text-xs text-slate-300 items-start">
           <div className="bg-slate-900/70 border border-slate-600 hover:border-lime-400/60 hover:bg-slate-800/60 transition rounded-xl p-3">
             <p className="font-semibold mb-2 text-slate-50">🔍 Highest Runout Risk (Top 3)</p>
             {uniqueRunoutRows.length === 0 ? (
