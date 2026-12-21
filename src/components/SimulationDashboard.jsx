@@ -1606,7 +1606,22 @@ export default function SimulationDashboard({
   const [runName, setRunName] = useState("");
   // The run name we filled in ourselves; a typed name replaces it (Dec 19, 2026 UI pass).
   const autoRunNameRef = useRef("");
-  const baselineLabel_ = () => `Baseline ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+  // A run with no scenario still applies the disruptions in the network's own disruptions file. Call it Baseline only
+  // when that file has none; otherwise name the run after them, so the name matches the story (Dec 21, 2026, item 60).
+  const fileDisruptionRowsRef = useRef([]);
+  const fileDisruptionSummary = (rows) => {
+    const r = (rows || []).filter((x) => String(x.facility || x.Facility || "").trim());
+    if (!r.length) return null;
+    const sites = [...new Set(r.map((x) => String(x.facility || x.Facility).trim()))];
+    const starts = r.map((x) => String(x.start_date || x.startDate || "").slice(0, 10)).filter(Boolean).sort();
+    const ends = r.map((x) => String(x.end_date || x.endDate || "").slice(0, 10)).filter(Boolean).sort();
+    return { sites, start: starts[0] || "", end: ends[ends.length - 1] || "" };
+  };
+  const baselineLabel_ = (rows) => {
+    const day = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const fd = fileDisruptionSummary(rows ?? fileDisruptionRowsRef.current);
+    return fd ? `${fd.sites[0]}${fd.sites.length > 1 ? ` +${fd.sites.length - 1}` : ""} disruption (network file) ${day}` : `Baseline ${day}`;
+  };
   // Seconds since the current run started, shown beside the Run button.
   const [runElapsed, setRunElapsed] = useState(0);
   // How many days a run of your network covers; a longer run shows whether service recovers (item 36).
@@ -1870,7 +1885,7 @@ export default function SimulationDashboard({
   useEffect(() => {
     if (!files.disruptions) { setParsedDisruptionsData([]); return; }
     const reader = new FileReader();
-    reader.onload = (e) => { const parsed = Papa.parse(e.target.result.replace(/^\uFEFF/, ''), { header: true, skipEmptyLines: true, transformHeader: (h) => h.replace(/^\uFEFF/, '').trim() }); setParsedDisruptionsData(parsed.data || []); };
+    reader.onload = (e) => { const parsed = Papa.parse(e.target.result.replace(/^\uFEFF/, ''), { header: true, skipEmptyLines: true, transformHeader: (h) => h.replace(/^\uFEFF/, '').trim() }); setParsedDisruptionsData(parsed.data || []); fileDisruptionRowsRef.current = parsed.data || []; };
     reader.readAsText(files.disruptions);
   }, [files.disruptions]);
 
@@ -2990,7 +3005,9 @@ export default function SimulationDashboard({
       setStartInfo({ on: !!useState_, ...(body.summary?.start_state || {}) });
       setNetworkNotes({ distributor: body.summary?.distributor || null, warnings: Array.isArray(body.warnings) ? body.warnings : [] });
       autoLoadedRef.current = true;
-      const label = opts.label || baselineLabel_();
+      let fileRows;
+      try { fileRows = typeof body.files?.disruptions === "string" ? (Papa.parse(body.files.disruptions.replace(/^\uFEFF/, ""), { header: true, skipEmptyLines: true, transformHeader: (h) => h.replace(/^\uFEFF/, "").trim() }).data || []) : undefined; } catch { fileRows = undefined; }
+      const label = opts.label || baselineLabel_(fileRows);
       setRunName(label);
       autoRunNameRef.current = opts.label ? "" : label;
       if (!opts.noRun) {
@@ -3248,7 +3265,9 @@ export default function SimulationDashboard({
       <main ref={mainRef} className={`flex-1 min-w-0 ${embedded ? "w-full" : "max-w-7xl mx-auto px-4 py-4"} space-y-6 ${presentationMode ? "text-lg" : "text-sm"}`}>
 
         <section className={`grid grid-cols-1 gap-4 ${presentationMode ? "" : embedded ? "xl:grid-cols-5" : "lg:grid-cols-5"}`}>
-          <div className={`${presentationMode ? "col-span-1" : embedded ? "xl:col-span-3" : "lg:col-span-3"} min-w-0 rounded-2xl p-4 shadow-xl border`} style={{ background: "linear-gradient(135deg, rgba(18,23,30,0.98), rgba(12,15,20,0.98))", borderColor: "#1E2733" }}>
+          {/* The map card stops at the map's height and stays in view while the inputs beside it scroll, instead of
+              stretching to the inputs' height with an empty block under the map (Dec 21, 2026 UI pass, item 62). */}
+          <div className={`${presentationMode ? "col-span-1" : embedded ? "xl:col-span-3" : "lg:col-span-3"} min-w-0 rounded-2xl p-4 shadow-xl border ${presentationMode ? "" : embedded ? "xl:self-start xl:sticky xl:top-0 xl:z-10" : "lg:self-start lg:sticky lg:top-0 lg:z-10"}`} style={{ background: "linear-gradient(135deg, rgba(18,23,30,0.98), rgba(12,15,20,0.98))", borderColor: "#1E2733" }}>
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-sm font-semibold flex items-center gap-2 text-slate-50"><span style={{ color: "#9CF700" }}>🌐 Network Map</span></h2>
               <div className="text-[11px] text-slate-400">Updated {new Date().toLocaleTimeString()}</div>
@@ -3333,7 +3352,12 @@ export default function SimulationDashboard({
                       className="shrink-0 px-2 py-1 rounded-md border text-[11px] font-semibold text-slate-200 hover:text-white" style={{ borderColor: "#475569" }}>Clear</button>
                   </>
                 ) : (
-                  <span className="text-slate-400">No scenario: the next run is a baseline of your network as it is.</span>
+                  <span className="text-slate-400 min-w-0" style={{ overflowWrap: "anywhere" }}>{(() => {
+                    const fd = fileDisruptionSummary(parsedDisruptionsData);
+                    return fd
+                      ? `No scenario added. The next run includes the disruption in your network file: ${fd.sites.slice(0, 3).join(", ")}${fd.sites.length > 3 ? "..." : ""}${fd.start ? `, ${fd.start}${fd.end ? ` to ${fd.end}` : ""}` : ""}.`
+                      : "No scenario: the next run is a baseline of your network as it is.";
+                  })()}</span>
                 )}
               </div>
               <button

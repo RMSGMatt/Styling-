@@ -91,7 +91,7 @@ export function buildReportHtml({ runName, headline, sub, scorecard, clock, reve
   const longDate = (iso) => { const d = iso ? new Date(`${String(iso).slice(0, 10)}T00:00:00`) : null; return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : (iso || ""); };
   const clockRows = (clock || []).map((c) => `<tr><td>${h(c.label)}</td><td>${h(c.days)} days</td><td>${c.isPast
     ? `<s>${h(longDate(c.orderBy))}</s> <span style="color:#be123c">Already passed: too late unless it can arrive faster.</span>`
-    : `<b>${h(longDate(c.orderBy))}</b>`}${c.beforeDisruption ? " (before the disruption starts)" : ""}</td></tr>`).join("");
+    : `<b>${h(longDate(c.orderBy))}</b>`}${!c.isPast && c.beforeDisruption && c.leadDaysBeforeDisruption != null ? `<br><span style="color:#b45309">${h(c.leadDaysBeforeDisruption)} days before the disruption starts, so it would have to be in place beforehand</span>` : ""}</td></tr>`).join("");
   return `<!doctype html><html><head><meta charset="utf-8"><title>FOR-C scenario summary</title>
 <style>
  body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;margin:32px;max-width:900px}
