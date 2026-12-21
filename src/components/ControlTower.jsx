@@ -1106,8 +1106,10 @@ function runIdOf(run) {
 
 // Latest-run verdict at the top of the Control Tower: the one sentence that matters,
 // four headline measures, and a way in. Reads the saved run through /api/run-kpis.
+// Headlines that match a supply word only by accident (a drug-boat strike, a port director suspended, an interview).
+const OFF_TOPIC_NEWS = /\b(drug|smuggl|survivor|survive|missing captain|whistleblower|suspends director|interview|envoy|peace|lawmaker|election|minister says|football|soccer|murder|court case)/i;
 // Words that mark a headline as about supply, trade, transport or a hazard to production (Live Intel filter).
-const SUPPLY_NEWS = /\b(supply|supplier|shortage|port|ports|shipping|shipyard|freight|cargo|container|vessel|tanker|carrier|logistic|rail|trucking|airfreight|air cargo|strait|canal|tariff|export|import|sanction|embargo|customs|trade|semiconductor|chip|chips|fab|factory|plant|manufactur|production|automaker|carmaker|automotive|mining|rare earth|lithium|steel|aluminum|copper|tungsten|gallium|strike|blockade|earthquake|typhoon|hurricane|flood|wildfire|fire|outage|cyberattack|regulation|bis|price)/i;
+const SUPPLY_NEWS = /\b(supply|supplier|shortage|port congestion|port closure|port of|ports|shipping|shipyard|freight|cargo|container|vessel|tanker|carrier|logistic|rail|trucking|airfreight|air cargo|strait|canal|tariff|export|import|sanction|embargo|customs|trade|semiconductor|chip|chips|fab|factory|plant|manufactur|production|automaker|carmaker|automotive|mining|rare earth|lithium|steel|aluminum|copper|tungsten|gallium|labor strike|dock strike|port strike|blockade|earthquake|typhoon|hurricane|flood|wildfire|factory fire|plant fire|outage|cyberattack|regulation|bis)/i;
 
 function LatestRunVerdict({ simulationHistory, switchView }) {
   const latest = Array.isArray(simulationHistory) ? simulationHistory[0] : null;
@@ -1249,7 +1251,7 @@ export default function ControlTower({
         const data = await res.json();
         if (data.status === "success" && data.headlines?.length) {
           // Supply-relevant headlines only: the feeds also carry crime, sport and politics (Dec 20, 2026 UI pass, item 5).
-          const relevant = data.headlines.filter((h) => SUPPLY_NEWS.test(String(h.title || "")));
+          const relevant = data.headlines.filter((h) => SUPPLY_NEWS.test(String(h.title || "")) && !OFF_TOPIC_NEWS.test(String(h.title || "")));
           setNewsHeadlines(relevant.length >= 4 ? relevant : data.headlines);
         }
       } catch (e) {

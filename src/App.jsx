@@ -2616,7 +2616,8 @@ setSimulationHistory((prev) => {
     setPostRunPhase("primed");
 
     setView("simulation");
-    window.history.pushState(null, "", "/simulation");
+    // Keep any query string (diagnostics such as ?debugsim=1) when the address changes to /simulation.
+    window.history.pushState(null, "", `/simulation${window.location.pathname === "/simulation" ? window.location.search : ""}`);
   };
 
   const handleLogout = () => {

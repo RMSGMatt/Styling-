@@ -67,13 +67,14 @@ export default function BriefsCard({ onOpenRun }) {
       {!list.length && (
         <div style={{ fontSize: 12.5, color: MUTED }}>No briefs yet. One starts on its own when a trigger fires, or generate one from a trigger.</div>
       )}
-      <div style={{ display: "grid", gap: 6 }}>
+      {/* minmax(0, 1fr): the one-line titles are nowrap, and an auto track grew to their full width (Open cut off). */}
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6 }}>
         {shown.map((b) => {
           const [label, color, bg] = badge(b);
           const tr = b.trigger || {};
           return (
             <button key={b.id} type="button" onClick={() => b.status !== "running" && setOpen(b.id)}
-                    style={{ textAlign: "left", cursor: b.status === "running" ? "default" : "pointer", background: "rgba(2,6,23,0.45)", border: "1px solid rgba(148,163,184,0.18)", borderRadius: 10, padding: "8px 12px", display: "flex", gap: 10, alignItems: "center" }}>
+                    style={{ textAlign: "left", cursor: b.status === "running" ? "default" : "pointer", background: "rgba(2,6,23,0.45)", border: "1px solid rgba(148,163,184,0.18)", borderRadius: 10, padding: "8px 12px", display: "flex", gap: 10, alignItems: "center", width: "100%", minWidth: 0 }}>
               <span style={{ fontSize: 10.5, fontWeight: 700, color, background: bg, border: bg === "transparent" ? `1px solid ${color}66` : 0, borderRadius: 20, padding: "2px 8px", whiteSpace: "nowrap", flexShrink: 0 }}>{label}</span>
               <span style={{ minWidth: 0, flex: 1 }}>
                 <span title={b.status === "error" ? b.message || "" : ""} style={{ display: "block", fontSize: 13, color: TEXT, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>

@@ -23,7 +23,12 @@ export default function PartsAtRiskCard({ apiBase, refreshKey, onSelectSite, onO
         const keys = body.skus.map((s) => s.commodity).filter(Boolean);
         let pr = await loadCommodityProfiles(keys);
         // A failed request (server restarting) returns {}: try once more so the parts do not stay "not scored".
-        if (keys.length && !Object.keys(pr).length) { await new Promise((ok) => setTimeout(ok, 5000)); pr = await loadCommodityProfiles(keys); }
+        // The first request after the server has been idle can fail while it scores: try three more times, further apart.
+        for (const wait of [5000, 15000, 30000]) {
+          if (!keys.length || Object.keys(pr).length) break;
+          await new Promise((ok) => setTimeout(ok, wait));
+          pr = await loadCommodityProfiles(keys);
+        }
         setProf(pr);
       }
     } catch { setData({ status: "error" }); }
