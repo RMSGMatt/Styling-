@@ -2907,7 +2907,8 @@ export default function SimulationDashboard({
       if (!cancelled) setScorecard((prev) => prev || { ok: false, reason: "The scorecard could not be loaded. Restart the backend so it has the latest version, then run again." });
     })();
     return () => { cancelled = true; };
-  }, [hasNarrativeRun, simulationStatus, outputUrls, API_BASE, viewedRunId, simulationHistory?.[0]?.run_id]);
+    // Not keyed on hasNarrativeRun: the scorecard itself makes that true, and re-running here clears the scorecard.
+  }, [simulationStatus, outputUrls, API_BASE, viewedRunId, simulationHistory?.[0]?.run_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadSample = async (opts = {}) => {
     setSampleLoading(true);
