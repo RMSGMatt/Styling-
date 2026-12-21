@@ -118,7 +118,7 @@ export default function SupplierScreeningPanel() {
     <div style={S.wrap}>
       <div style={S.header}>
         <div style={{ fontSize: 15, color: "#94A3B8", lineHeight: 1.6 }}>
-          Upload your actual supplier list and screen every row against the same
+          Screen your suppliers against the same
           authoritative signals used throughout Risk Intelligence, UFLPA Entity List,
           State Department Travel Advisories, and AI-scored corridor risk. Results are
           sorted highest-risk-first; hard compliance flags always sort to the top.
@@ -135,8 +135,8 @@ export default function SupplierScreeningPanel() {
           }}>
             <div style={{ fontSize: 28, marginBottom: 10, opacity: 0.4 }}>📄</div>
             <div style={{ fontSize: 15, color: "#94A3B8", marginBottom: 16 }}>
-              Upload a CSV with columns: <code>supplier_name</code>, <code>country_code</code>,
-              and optionally <code>commodity_category</code>.
+              Screen the suppliers already in your network, or upload a list as a CSV with columns{" "}
+              <code>supplier_name</code>, <code>country_code</code> and optionally <code>commodity_category</code>.
             </div>
 
             <input
