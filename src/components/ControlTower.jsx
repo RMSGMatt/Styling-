@@ -1364,6 +1364,8 @@ export default function ControlTower({
     if (embedded) return;
     try { const v = localStorage.getItem("forc_ct_view"); if (v) { localStorage.removeItem("forc_ct_view"); setActiveViewRaw(v); } } catch { /* storage unavailable */ }
   }, [embedded]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Each page opens at its top: the content panel is shared, so its scroll position used to carry over.
+  useEffect(() => { try { document.getElementById("ct-scroll")?.scrollTo(0, 0); } catch { /* old browsers */ } }, [activeView, !!embedded]);
   // The page the sidebar highlights: Simulate when it is shown inside this shell.
   const shownView = embedded ? "simulate" : activeView;
   // From inside an embedded page (Simulate), a sidebar link leaves that page for the Control Tower view it names.
@@ -1911,7 +1913,7 @@ export default function ControlTower({
         </div>
 
         {/* Scrollable content */}
-        <div className="flex-1 overflow-y-auto p-6">
+        <div id="ct-scroll" className="flex-1 overflow-y-auto p-6">
           {embedded ? embedded : (<>
 
           {/* ── v3: Risk Intelligence view ── */}

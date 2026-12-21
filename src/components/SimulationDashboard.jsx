@@ -1777,15 +1777,19 @@ export default function SimulationDashboard({
 
   // Opening Simulate with nothing loaded shows the latest run's verdict instead of an empty page, unless something
   // is about to run (the sample, a launched scenario) or the user came here to layer disruptions.
-  const lastRunLoadedRef = useRef(false);
+  // Keyed on the run tried, not a single yes/no: the first history to arrive can be the browser's local list, and a
+  // reload of an entry from it can come to nothing, so try again when the server's newest run arrives (Dec 20, 2026).
+  const lastRunLoadedRef = useRef(null);
   useEffect(() => {
-    if (lastRunLoadedRef.current || hasNarrativeRun || simulationStatus === "running" || !onReloadRun) return;
+    if (hasNarrativeRun || simulationStatus === "running" || !onReloadRun) return;
     const latest = Array.isArray(simulationHistory) ? simulationHistory[0] : null;
     if (!latest) return;
+    const id = latest.run_id || latest.id || latest.timestamp || latest.created_at || "latest";
+    if (lastRunLoadedRef.current === id) return;
     try {
       if (["forc_run_sample", "forc_exposure_sim", "forc_layer_preselect"].some((k) => localStorage.getItem(k))) return;
     } catch { /* storage unavailable */ }
-    lastRunLoadedRef.current = true;
+    lastRunLoadedRef.current = id;
     onReloadRun(latest);
   }, [hasNarrativeRun, simulationStatus, simulationHistory, onReloadRun]);
   const isHealthy = hasNarrativeRun && verdictPct >= 97;
@@ -3240,8 +3244,8 @@ export default function SimulationDashboard({
       {simTouring && <PageTour steps={TOUR_SIMULATE} onFinish={endSimTour} onSkip={endSimTour} background="#141A21" />}
       <main ref={mainRef} className={`flex-1 min-w-0 ${embedded ? "w-full" : "max-w-7xl mx-auto px-4 py-4"} space-y-6 ${presentationMode ? "text-lg" : "text-sm"}`}>
 
-        <section className={`grid grid-cols-1 gap-4 ${presentationMode ? "" : "lg:grid-cols-5"}`}>
-          <div className={`${presentationMode ? "col-span-1" : "lg:col-span-3"} rounded-2xl p-4 shadow-xl border`} style={{ background: "linear-gradient(135deg, rgba(18,23,30,0.98), rgba(12,15,20,0.98))", borderColor: "#1E2733" }}>
+        <section className={`grid grid-cols-1 gap-4 ${presentationMode ? "" : embedded ? "xl:grid-cols-5" : "lg:grid-cols-5"}`}>
+          <div className={`${presentationMode ? "col-span-1" : embedded ? "xl:col-span-3" : "lg:col-span-3"} min-w-0 rounded-2xl p-4 shadow-xl border`} style={{ background: "linear-gradient(135deg, rgba(18,23,30,0.98), rgba(12,15,20,0.98))", borderColor: "#1E2733" }}>
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-sm font-semibold flex items-center gap-2 text-slate-50"><span style={{ color: "#9CF700" }}>🌐 Network Map</span></h2>
               <div className="text-[11px] text-slate-400">Updated {new Date().toLocaleTimeString()}</div>
@@ -3252,7 +3256,7 @@ export default function SimulationDashboard({
           </div>
 
           {!presentationMode && (
-            <div className="lg:col-span-2 rounded-2xl p-4 border" style={{ background: "linear-gradient(150deg, rgba(18,23,30,0.98), rgba(12,15,20,0.98))", borderColor: "#1E2733" }}>
+            <div className={`${embedded ? "xl:col-span-2" : "lg:col-span-2"} min-w-0 rounded-2xl p-4 border`} style={{ background: "linear-gradient(150deg, rgba(18,23,30,0.98), rgba(12,15,20,0.98))", borderColor: "#1E2733" }}>
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-sm font-semibold text-slate-50">📂 Simulation Inputs</h2>
                 <button type="button" onClick={() => { ["demand", "disruptions", "locations", "processes", "bom", "locationMaterials", "lanes", "unitCosts"].forEach((key) => handleFileChange(key, null)); }} className="px-2.5 py-1 rounded-md text-[11px] font-semibold border transition" style={{ borderColor: "#2A3542", color: "#E2E8F0", backgroundColor: "rgba(2, 6, 23, 0.45)" }}>Clear All</button>
