@@ -214,25 +214,18 @@ export default function AuthPage({ onLogin }) {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#FCFDF8] px-4">
+    <div className="min-h-screen flex items-center justify-center bg-[#0B0F13] px-4">
       <style>{`
         @keyframes blink { 0%, 90%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
         .blinking-eye { animation: blink 5s infinite; transform-origin: center; }
       `}</style>
 
-      <div className="bg-white p-10 rounded-lg shadow-md w-full max-w-md">
+      <div className="bg-[#111B21] border border-[#1f3a2e] text-slate-100 p-10 rounded-lg shadow-xl w-full max-w-md">
         <div className="flex flex-col items-center mb-6 space-y-3">
-          <div className="bg-white p-2 rounded-full">
-            <img
-              src="/eye-logo.png"
-              alt="Eye Logo"
-              className="h-16 w-16 object-contain blinking-eye"
-            />
-          </div>
           <img
-            src="/logo.png"
+            src="/logo-horizontal-dark.png"
             alt="FOR-C Logo"
-            className="h-10 object-contain"
+            className="h-12 w-auto object-contain"
           />
         </div>
 
@@ -243,7 +236,7 @@ export default function AuthPage({ onLogin }) {
             </h2>
             {mfaStep.kind === "code" ? (
               <>
-                <div className="text-sm text-gray-600 mb-3">
+                <div className="text-sm text-slate-400 mb-3">
                   Enter the 6-digit code from your authenticator app, or one of your recovery codes.
                 </div>
                 <input
@@ -253,17 +246,17 @@ export default function AuthPage({ onLogin }) {
                   value={mfaCode}
                   onChange={(e) => setMfaCode(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter" && mfaCode.trim()) handleMfaCode(); }}
-                  className="border w-full p-2 mb-3 rounded text-center tracking-widest text-lg"
+                  className="border border-slate-600 bg-slate-900 text-slate-100 placeholder-slate-500 w-full p-2 mb-3 rounded text-center tracking-widest text-lg"
                 />
-                {error && <div className="text-red-600 text-sm mb-2">{error}</div>}
+                {error && <div className="text-red-400 text-sm mb-2">{error}</div>}
                 <button onClick={handleMfaCode} disabled={!mfaCode.trim()}
-                        className="w-full bg-[#1D625B] text-white py-2 rounded hover:bg-[#155248] disabled:opacity-50">
+                        className="w-full bg-[#9CF700] text-[#020617] font-semibold py-2 rounded hover:brightness-110 disabled:opacity-50">
                   Verify
                 </button>
               </>
             ) : (
               <>
-                <div className="text-sm text-gray-600 mb-3">
+                <div className="text-sm text-slate-400 mb-3">
                   Your organization requires two-step sign-in. Set it up once to continue.
                 </div>
                 <TwoStepSetup
@@ -274,7 +267,7 @@ export default function AuthPage({ onLogin }) {
               </>
             )}
             <div className="mt-4 text-sm text-center">
-              <button className="text-blue-600 hover:underline" onClick={() => { setMfaStep(null); setError(""); }}>
+              <button className="text-lime-300 hover:underline" onClick={() => { setMfaStep(null); setError(""); }}>
                 Back to sign in
               </button>
             </div>
@@ -291,7 +284,7 @@ export default function AuthPage({ onLogin }) {
             placeholder="Full Name"
             value={signupName}
             onChange={(e) => setSignupName(e.target.value)}
-            className="border w-full p-2 mb-3 rounded"
+            className="border border-slate-600 bg-slate-900 text-slate-100 placeholder-slate-500 w-full p-2 mb-3 rounded"
           />
         )}
 
@@ -304,7 +297,7 @@ export default function AuthPage({ onLogin }) {
               ? setLoginEmail(e.target.value)
               : setSignupEmail(e.target.value)
           }
-          className="border w-full p-2 mb-3 rounded"
+          className="border border-slate-600 bg-slate-900 text-slate-100 placeholder-slate-500 w-full p-2 mb-3 rounded"
         />
 
         <input
@@ -316,7 +309,7 @@ export default function AuthPage({ onLogin }) {
               ? setLoginPassword(e.target.value)
               : setSignupPassword(e.target.value)
           }
-          className="border w-full p-2 mb-4 rounded"
+          className="border border-slate-600 bg-slate-900 text-slate-100 placeholder-slate-500 w-full p-2 mb-4 rounded"
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               mode === "login" ? handleLogin() : handleSignup();
@@ -325,25 +318,30 @@ export default function AuthPage({ onLogin }) {
         />
 
         {mode === "login" && error && (
-          <div className="text-red-600 text-sm mb-2">{error}</div>
+          <div className="text-red-400 text-sm mb-2">{error}</div>
         )}
         {mode === "signup" && signupError && (
-          <div className="text-red-600 text-sm mb-2">{signupError}</div>
+          <div className="text-red-400 text-sm mb-2">{signupError}</div>
         )}
 
         <button
           onClick={mode === "login" ? handleLogin : handleSignup}
-          className="w-full bg-[#1D625B] text-white py-2 rounded hover:bg-[#155248]"
+          className="w-full bg-[#9CF700] text-[#020617] font-semibold py-2 rounded hover:brightness-110"
         >
           {mode === "login" ? "Log In" : "Sign Up"}
         </button>
 
+        {mode === "login" && (
+          <div className="mt-3 text-xs text-center text-slate-400">
+            Forgot your password? <a className="text-lime-300 hover:underline" href="mailto:support@for-c.com?subject=FOR-C%20password%20reset">Email support</a> and we will reset it.
+          </div>
+        )}
         <div className="mt-4 text-sm text-center">
           {mode === "login" ? (
             <>
               Don’t have an account?{" "}
               <button
-                className="text-blue-600 hover:underline"
+                className="text-lime-300 hover:underline"
                 onClick={() => {
                   setError("");
                   setSignupError("");
@@ -357,7 +355,7 @@ export default function AuthPage({ onLogin }) {
             <>
               Already have an account?{" "}
               <button
-                className="text-blue-600 hover:underline"
+                className="text-lime-300 hover:underline"
                 onClick={() => {
                   setError("");
                   setSignupError("");

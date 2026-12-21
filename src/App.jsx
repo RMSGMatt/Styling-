@@ -2720,57 +2720,72 @@ setSimulationHistory((prev) => {
       {!isAuthenticated ? (
         <AuthPage onLogin={handleLogin} />
       ) : view === "simulation" ? (
-        <SimulationDashboard
-          viewedRunId={currentlyViewedRunId}
-          lastRunScenarioData={lastRunScenarioData}
-          executiveKpis={{
-            serviceLevelPct: Number(kpis?.onTimeFulfillment ?? 0),
-            demandAtRiskUnits: Number(kpis?.demandAtRiskUnits ?? kpis?.occurrenceUnfulfilledUnits ?? kpis?.lateFulfilledUnits ?? kpis?.peakBacklogUnits ?? 0),
-            unfulfilledDemandUnits: Number(kpis?.peakBacklogUnits ?? 0),
-            missedServiceDays: Number(kpis?.missedServiceDays ?? 0),
-            timeToRecoverDays: Number(kpis?.ttrDays ?? kpis?.timeToRecoverDays ?? 0),
-            timeToSurviveDays: Number(kpis?.ttsDays ?? kpis?.timeToSurviveDays ?? 0),
-            revenueExposure: Number(kpis?.revenueExposure ?? kpis?.estimatedRevenueExposure ?? 0),
-            worstWeeklyServicePct: Number(kpis?.worstWeeklyServicePct ?? (() => { try { const k = typeof simulationHistory?.[0]?.kpis_json === "string" ? JSON.parse(simulationHistory[0].kpis_json) : simulationHistory?.[0]?.kpis_json; return k?.worstWeeklyServicePct ?? 0; } catch { return 0; } })()),
-            falseConfidenceDays: Number(kpis?.falseConfidenceDays ?? (() => { try { const k = typeof simulationHistory?.[0]?.kpis_json === "string" ? JSON.parse(simulationHistory[0].kpis_json) : simulationHistory?.[0]?.kpis_json; return k?.falseConfidenceDays ?? 0; } catch { return 0; } })()),
-            simulationStartDate: kpis?.simulationStartDate ?? null,
-            simulationEndDate: kpis?.simulationEndDate ?? null,
-            horizonWeeks: kpis?.horizonWeeks ?? null,
-            disruptionStartDate: kpis?.disruptionStartDate ?? null,
-            firstServiceImpactDate: kpis?.firstServiceImpactDate ?? null,
-          }}
-          handleFileChange={handleFileChange}
-          handleSubmit={handleSubmit}
-          simulationStatus={simulationStatus}
-          outputUrls={outputUrls}
-          skuOptions={skuOptions || []}
-          selectedSku={selectedSku || []}
-          setSelectedSku={setSelectedSku}
-          selectedOutputType={selectedOutputType}
-          setSelectedOutputType={setSelectedOutputType}
-          chartData={chartData}
-          summaryStats={summaryStats}
-          scenarioImpactSummary={scenarioImpactSummary}
-          simulationHistory={simulationHistory || []}
-          files={files}
-          kpis={kpis}
-          baselineKpis={baselineKpis}
-          baselineOptions={baselineOptions}
-          selectedBaselineRunId={selectedBaselineRunId}
-          setSelectedBaselineRunId={setSelectedBaselineRunId}
-          baselineLabel={baselineLabel}
+        // Simulate sits inside the Control Tower shell: same sidebar and header as every other page (Dec 20, 2026, item 20).
+        <ControlTower
           onLogout={handleLogout}
           switchView={setView}
+          view={view}
+          userRole={userRole}
+          userPlan={userPlan}
+          simulationHistory={simulationHistory}
           onReloadRun={onReloadRun}
-          disruptionImpactData={disruptionImpactData || []}
-          projectedImpactData={projectedImpactData || []}
-          runoutRiskData={runoutRiskData || []}
-          countermeasuresData={countermeasuresData || []}
+          onRefreshHistory={fetchSimulationHistory}
           locationsUrl={locationsUrl}
-          scenarioData={scenarioData}
-          setScenarioData={setScenarioData}
-          selectedFacility={selectedFacility}
-          handleFacilityClick={handleFacilityClick}
+          embedded={(
+            <SimulationDashboard
+              embedded
+              viewedRunId={currentlyViewedRunId}
+              lastRunScenarioData={lastRunScenarioData}
+              executiveKpis={{
+                serviceLevelPct: Number(kpis?.onTimeFulfillment ?? 0),
+                demandAtRiskUnits: Number(kpis?.demandAtRiskUnits ?? kpis?.occurrenceUnfulfilledUnits ?? kpis?.lateFulfilledUnits ?? kpis?.peakBacklogUnits ?? 0),
+                unfulfilledDemandUnits: Number(kpis?.peakBacklogUnits ?? 0),
+                missedServiceDays: Number(kpis?.missedServiceDays ?? 0),
+                timeToRecoverDays: Number(kpis?.ttrDays ?? kpis?.timeToRecoverDays ?? 0),
+                timeToSurviveDays: Number(kpis?.ttsDays ?? kpis?.timeToSurviveDays ?? 0),
+                revenueExposure: Number(kpis?.revenueExposure ?? kpis?.estimatedRevenueExposure ?? 0),
+                worstWeeklyServicePct: Number(kpis?.worstWeeklyServicePct ?? (() => { try { const k = typeof simulationHistory?.[0]?.kpis_json === "string" ? JSON.parse(simulationHistory[0].kpis_json) : simulationHistory?.[0]?.kpis_json; return k?.worstWeeklyServicePct ?? 0; } catch { return 0; } })()),
+                falseConfidenceDays: Number(kpis?.falseConfidenceDays ?? (() => { try { const k = typeof simulationHistory?.[0]?.kpis_json === "string" ? JSON.parse(simulationHistory[0].kpis_json) : simulationHistory?.[0]?.kpis_json; return k?.falseConfidenceDays ?? 0; } catch { return 0; } })()),
+                simulationStartDate: kpis?.simulationStartDate ?? null,
+                simulationEndDate: kpis?.simulationEndDate ?? null,
+                horizonWeeks: kpis?.horizonWeeks ?? null,
+                disruptionStartDate: kpis?.disruptionStartDate ?? null,
+                firstServiceImpactDate: kpis?.firstServiceImpactDate ?? null,
+              }}
+              handleFileChange={handleFileChange}
+              handleSubmit={handleSubmit}
+              simulationStatus={simulationStatus}
+              outputUrls={outputUrls}
+              skuOptions={skuOptions || []}
+              selectedSku={selectedSku || []}
+              setSelectedSku={setSelectedSku}
+              selectedOutputType={selectedOutputType}
+              setSelectedOutputType={setSelectedOutputType}
+              chartData={chartData}
+              summaryStats={summaryStats}
+              scenarioImpactSummary={scenarioImpactSummary}
+              simulationHistory={simulationHistory || []}
+              files={files}
+              kpis={kpis}
+              baselineKpis={baselineKpis}
+              baselineOptions={baselineOptions}
+              selectedBaselineRunId={selectedBaselineRunId}
+              setSelectedBaselineRunId={setSelectedBaselineRunId}
+              baselineLabel={baselineLabel}
+              onLogout={handleLogout}
+              switchView={setView}
+              onReloadRun={onReloadRun}
+              disruptionImpactData={disruptionImpactData || []}
+              projectedImpactData={projectedImpactData || []}
+              runoutRiskData={runoutRiskData || []}
+              countermeasuresData={countermeasuresData || []}
+              locationsUrl={locationsUrl}
+              scenarioData={scenarioData}
+              setScenarioData={setScenarioData}
+              selectedFacility={selectedFacility}
+              handleFacilityClick={handleFacilityClick}
+            />
+          )}
         />
       ) : view === "admin" ? (
         userRole === "admin" ? (

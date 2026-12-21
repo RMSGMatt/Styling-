@@ -27,8 +27,9 @@ import { fetchServerProfiles, signalSetsFromProfile } from "./serverProfiles";
 // added as the sixth+ item. "analysis" and "tools" get a sub-tab bar;
 // "trends" is a single standalone view with nothing to sub-select.
 const GROUPS = [
-  { key: "analysis", label: "Commodity Analysis" },
-  { key: "tools",    label: "AI Tools" },
+  // Named by the job, not the technique (Dec 20, 2026 UI pass, item 45).
+  { key: "analysis", label: "Commodity risk" },
+  { key: "tools",    label: "Countries and suppliers" },
   { key: "trends",   label: "Trends" },
 ];
 // Chokepoints moved to its own sidebar page, Early Warning (EarlyWarningView), so it is one click from anywhere.

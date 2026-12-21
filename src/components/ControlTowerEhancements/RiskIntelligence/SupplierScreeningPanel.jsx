@@ -11,11 +11,15 @@
 import React, { useState, useCallback, useRef } from "react";
 import { getApiBase } from "../../../config/apiBase";
 import { riskColor100 as riskColor, riskLabel100 as riskLabel } from "./riskScoreEngine";
+import { COMMODITY_REGISTRY } from "./commodityRegistry";
 
 const API_BASE = getApiBase();
 
 // riskColor/riskLabel now imported from riskScoreEngine.js, see
 // CorridorRiskPanel.jsx for why this was consolidated.
+
+// Tracker keys (semiconductors_mlcc) shown by their names (Semiconductors & MLCCs).
+const COMMODITY_LABEL = Object.fromEntries(COMMODITY_REGISTRY.map((c) => [c.key, c.label]));
 
 const SAMPLE_CSV = `supplier_name,country_code,commodity_category
 Example Supplier 1,CHN,semiconductor
@@ -204,7 +208,7 @@ export default function SupplierScreeningPanel() {
             }} />
             <style>{`@keyframes forc-ssp-spin { to { transform: rotate(360deg); } }`}</style>
             <div style={{ fontSize: 14, color: "#94A3B8" }}>
-              Screening suppliers against UFLPA, State Dept, and corridor risk...
+              Screening suppliers against UFLPA, State Dept, and corridor risk. This takes about 15 seconds a supplier.
             </div>
           </div>
         )}
@@ -279,7 +283,7 @@ export default function SupplierScreeningPanel() {
                           {r.supplier_name}
                         </div>
                         <div style={{ fontSize: 12, color: "#94A3B8" }}>
-                          {r.country_code} · {r.commodity_category}
+                          {r.country_code}{r.commodity_category ? ` · ${COMMODITY_LABEL[r.commodity_category] || r.commodity_category}` : ""}
                         </div>
                       </div>
 

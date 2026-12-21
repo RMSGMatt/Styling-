@@ -1536,6 +1536,7 @@ function SimTour({ steps, onFinish, onSkip }) {
 }
 
 export default function SimulationDashboard({
+  embedded = false,   // shown inside the Control Tower shell: no own page header (Dec 20, 2026 UI pass, item 20)
   viewedRunId,
   handleFileChange,
   handleSubmit,
@@ -3083,7 +3084,7 @@ export default function SimulationDashboard({
         : "This scenario puts customer service at risk.";
     const sub = isHealthy
       ? `${Math.round(verdictPct)}% of demand ships on time.`
-      : `${hidden ? `That is ${lag} days of looking fine while exposure builds. ` : ""}Over the scenario, ${Math.round(verdictPct)}% of demand ships on time (on the day it is due).`;
+      : `${hidden ? `That is ${lag} days of looking fine while exposure builds. ` : ""}${d0 ? "Over the scenario" : "Over the run"}, ${Math.round(verdictPct)}% of demand ships on time (on the day it is due).`;
     const revText = !isHealthy && execRevenueExposure > 0 ? ` About ${execRevenueExposure >= 1e6 ? `$${(execRevenueExposure / 1e6).toFixed(1)}M` : execRevenueExposure >= 1e3 ? `$${Math.round(execRevenueExposure / 1e3)}k` : `$${Math.round(execRevenueExposure)}`} of revenue is at risk.` : "";
     const fmtNumber = (v) => Number(v || 0).toLocaleString("en-US");
     const money = (v) => (Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : Math.abs(v) >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
@@ -3198,8 +3199,19 @@ export default function SimulationDashboard({
   };
 
   return (
-    <div className="min-h-screen text-slate-50 flex flex-col" style={{ background: "radial-gradient(circle at top left, #1A2028 0, #0B0F13 40%, #0B0F13 100%)" }}>
-      <header className="border-b shadow-lg" style={{ borderColor: "#1E2733", background: "linear-gradient(90deg, #0B0F13 0%, #161B22 45%, #0B0F13 100%)" }}>
+    <div className={embedded ? "text-slate-50 flex flex-col min-w-0" : "min-h-screen text-slate-50 flex flex-col"} style={embedded ? undefined : { background: "radial-gradient(circle at top left, #1A2028 0, #0B0F13 40%, #0B0F13 100%)" }}>
+      {embedded && (
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+          {!presentationMode && <p className="text-sm text-slate-400">Run scenarios on your network, see the impact and compare responses.</p>}
+          <div className="flex items-center gap-3 ml-auto">
+            {!presentationMode && <TourLink onClick={startSimTour} />}
+            <button type="button" id="tour-presentation" onClick={() => setPresentationMode(p => !p)} className="px-3 py-1.5 rounded-full text-xs border transition font-semibold" style={{ borderColor: "#9CF700", color: "#9CF700", backgroundColor: "rgba(2, 6, 23, 0.6)" }}>
+              {presentationMode ? "⬜ Exit Presentation" : "🖥 Presentation Mode"}
+            </button>
+          </div>
+        </div>
+      )}
+      {!embedded && <header className="border-b shadow-lg" style={{ borderColor: "#1E2733", background: "linear-gradient(90deg, #0B0F13 0%, #161B22 45%, #0B0F13 100%)" }}>
         <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl xl:text-4xl font-extrabold tracking-tight text-white flex flex-wrap items-center gap-x-2">
@@ -3223,10 +3235,10 @@ export default function SimulationDashboard({
             )}
           </div>
         </div>
-      </header>
+      </header>}
 
       {simTouring && <PageTour steps={TOUR_SIMULATE} onFinish={endSimTour} onSkip={endSimTour} background="#141A21" />}
-      <main ref={mainRef} className={`flex-1 max-w-7xl mx-auto px-4 py-4 space-y-6 ${presentationMode ? "text-lg" : "text-sm"}`}>
+      <main ref={mainRef} className={`flex-1 min-w-0 ${embedded ? "w-full" : "max-w-7xl mx-auto px-4 py-4"} space-y-6 ${presentationMode ? "text-lg" : "text-sm"}`}>
 
         <section className={`grid grid-cols-1 gap-4 ${presentationMode ? "" : "lg:grid-cols-5"}`}>
           <div className={`${presentationMode ? "col-span-1" : "lg:col-span-3"} rounded-2xl p-4 shadow-xl border`} style={{ background: "linear-gradient(135deg, rgba(18,23,30,0.98), rgba(12,15,20,0.98))", borderColor: "#1E2733" }}>

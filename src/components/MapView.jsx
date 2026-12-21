@@ -84,14 +84,32 @@ export default function MapView({
 
   const mapContainerRef = useRef(null);
   const mapRef = useRef(null);
+  // A fit made while the map is off screen or still loading can leave the camera on the default globe (the dashboard
+  // map sat on Europe and Africa, away from every site): fit once more the first time it scrolls into view, unless the
+  // user has already moved it (Dec 20, 2026 UI pass, item 16).
+  const fittedVisibleRef = useRef(false);
+  const userMovedRef = useRef(false);
   // Keep the map canvas matched to its container when the height prop changes (the dashboard sizes it to its neighbour).
   useEffect(() => {
     const el = mapContainerRef.current;
     if (!el || typeof ResizeObserver === "undefined") return undefined;
     const ro = new ResizeObserver(() => { try { mapRef.current?.resize(); } catch {} });
     ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+    let io = null;
+    if (typeof IntersectionObserver !== "undefined") {
+      io = new IntersectionObserver((entries) => {
+        if (!entries.some((e) => e.isIntersecting) || fittedVisibleRef.current || userMovedRef.current || !autoFit) return;
+        const map = mapRef.current;
+        const b = facilityBoundsRef.current;
+        if (!map || !b) return;
+        fittedVisibleRef.current = true;
+        try { map.resize(); } catch {}
+        fitToBoundsSafe(map, b, { top: 60, bottom: 40, left: fitLeft, right: 60 });
+      }, { threshold: 0.4 });
+      io.observe(el);
+    }
+    return () => { ro.disconnect(); if (io) io.disconnect(); };
+  }, [autoFit, fitLeft]); // eslint-disable-line react-hooks/exhaustive-deps
   // Diagnostic only, a random id assigned once per component mount. If
   // this value changes between console log lines that should logically be
   // from "the same" MapView instance, that proves the whole component
@@ -544,6 +562,7 @@ export default function MapView({
       if (count > 0) {
         facilityBoundsRef.current = bounds;
         if (autoFit) setTimeout(() => fitToBoundsSafe(map, bounds, { top: 60, bottom: 40, left: fitLeft, right: 60 }), 400);
+        fittedVisibleRef.current = false;   // fit again when the map is first on screen (see the observer below)
       }
       if (applyHealthRef.current) applyHealthRef.current();
       if (refilterRef.current) refilterRef.current(); // hazards may have loaded before the sites did
@@ -1153,6 +1172,9 @@ export default function MapView({
       new mapboxgl.NavigationControl({ visualizePitch: true }),
       "top-right"
     );
+
+    map.on("dragstart", (e) => { if (e?.originalEvent) userMovedRef.current = true; });
+    map.on("zoomstart", (e) => { if (e?.originalEvent) userMovedRef.current = true; });
 
     const onLoad = async () => {
       setMapReady(true);

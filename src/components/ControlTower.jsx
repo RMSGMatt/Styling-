@@ -979,6 +979,7 @@ function SnapshotDataCard({ apiBase, onLoaded, onCancel }) {
     <section className="rounded-2xl border px-5 py-4 mb-6" style={{ background: "linear-gradient(150deg, rgba(4,22,17,0.98), rgba(5,34,26,0.98))", borderColor: "rgba(159,214,58,0.3)" }} data-testid="snapshot-card">
       <h2 className="text-lg font-bold" style={{ color: "#9FD63A" }}>{refreshMode ? "Refresh your network data" : "Connect your network data"}</h2>
       <p className="text-sm mt-1" style={{ color: "#94A3B8" }}>{refreshMode ? "Choose only the files that changed. The others keep their last data, and your delivery-window settings carry over." : "Upload exports from your ERP to see live service, supplier and inventory KPIs with real changes. Orders alone is enough to start."}</p>
+      {!refreshMode && <p className="text-xs mt-1" style={{ color: "#64748B" }} data-testid="empty-preview">Once your data is in, this page shows what needs a decision, network health, the parts closest to running out, and live hazards near your sites.</p>}
       <div className="mt-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
         {inputs.map(([key, label, note]) => (
           <label key={key} className="rounded-xl border p-3 text-xs cursor-pointer" style={{ borderColor: "rgba(148,163,184,0.2)", background: "rgba(2,6,23,0.35)", color: "#94A3B8" }}>
@@ -991,7 +992,7 @@ function SnapshotDataCard({ apiBase, onLoaded, onCancel }) {
       </div>
       <div className="mt-4 rounded-xl border p-3" style={{ borderColor: "rgba(148,163,184,0.2)", background: "rgba(2,6,23,0.25)" }} data-testid="model-upload">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <span className="text-sm font-semibold" style={{ color: "#E2E8F0" }}>Simulation model <span className="font-normal text-xs" style={{ color: "#64748B" }}>(optional, needed to simulate your own network)</span></span>
+          <span className="text-sm font-semibold" style={{ color: "#E2E8F0" }}>Simulation model <span className="font-normal text-xs" style={{ color: "#64748B" }}>(optional: a manufacturer needs these to simulate its own network; a distributor simulates without them)</span></span>
           {modelHave && (
             <span className="text-[11px]" style={{ color: modelHave.bom && modelHave.processes ? "#9FD63A" : "#FCD34D" }}>
               {modelHave.bom && modelHave.processes ? "Both files on file" : `On file: ${[modelHave.bom && "bom", modelHave.processes && "processes"].filter(Boolean).join(", ") || "none"}`}
@@ -1008,11 +1009,9 @@ function SnapshotDataCard({ apiBase, onLoaded, onCancel }) {
             </label>
           ))}
         </div>
+        {/* One save for everything: these files go up with the button below (Dec 20, 2026 UI pass, item 2). */}
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <button onClick={async () => { setBusy(true); try { await saveModel(); } finally { setBusy(false); } }} disabled={busy || !anyModelPicked}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold border" style={{ borderColor: "rgba(159,214,58,0.35)", color: "#9FD63A", opacity: busy || !anyModelPicked ? 0.5 : 1 }}>
-            Save model files
-          </button>
+          <span className="text-[11px]" style={{ color: "#64748B" }}>Saved with your other files when you click {refreshMode ? "Refresh with these files" : "Upload and calculate"}.</span>
           {modelMsg && <span className="text-xs" style={{ color: modelMsg.ok ? "#9FD63A" : "#FCA5A5" }}>{modelMsg.text}</span>}
         </div>
       </div>
@@ -1107,6 +1106,9 @@ function runIdOf(run) {
 
 // Latest-run verdict at the top of the Control Tower: the one sentence that matters,
 // four headline measures, and a way in. Reads the saved run through /api/run-kpis.
+// Words that mark a headline as about supply, trade, transport or a hazard to production (Live Intel filter).
+const SUPPLY_NEWS = /\b(supply|supplier|shortage|port|ports|shipping|shipyard|freight|cargo|container|vessel|tanker|carrier|logistic|rail|trucking|airfreight|air cargo|strait|canal|tariff|export|import|sanction|embargo|customs|trade|semiconductor|chip|chips|fab|factory|plant|manufactur|production|automaker|carmaker|automotive|mining|rare earth|lithium|steel|aluminum|copper|tungsten|gallium|strike|blockade|earthquake|typhoon|hurricane|flood|wildfire|fire|outage|cyberattack|regulation|bis|price)/i;
+
 function LatestRunVerdict({ simulationHistory, switchView }) {
   const latest = Array.isArray(simulationHistory) ? simulationHistory[0] : null;
   const runId = (() => {
@@ -1146,11 +1148,15 @@ function LatestRunVerdict({ simulationHistory, switchView }) {
   const shell = "rounded-2xl mt-6 mb-5 px-5 py-4 border";
   const shellStyle = { background: "linear-gradient(150deg, rgba(4,22,17,0.98), rgba(5,34,26,0.98))", borderColor: "rgba(159,214,58,0.3)" };
 
-  if (!runId) {
+  // No run, or a run with no saved result (it failed or was cut off): the getting-started card, not "not available yet"
+  // under a run name (Dec 20, 2026 UI pass, item 1).
+  if (!runId || state === "error") {
+    const lost = runId && (latest?.name || latest?.scenario_name);
     return (
       <section className={shell} style={shellStyle} data-testid="latest-run-verdict">
         <p className="text-[10px] uppercase tracking-widest mb-1.5" style={{ color: "#9FD63A" }}>Scenario simulator</p>
         <p className="text-base font-semibold" style={{ color: "#E2E8F0" }}>Test a disruption on your network.</p>
+        {lost && <p className="text-xs mt-1" style={{ color: "#FCD34D" }}>Your last run, {lost}, has no saved result. Run it again from Simulate.</p>}
         <p className="text-sm mt-1" style={{ color: "#94A3B8" }}>Run the built-in sample to see the answer, the order-by dates and the KPI scorecard in about a minute. No uploads needed.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button onClick={runSample} className="px-4 py-2 rounded-lg text-sm font-bold" style={{ background: "#9CF700", color: "#020617" }}>Run the sample scenario</button>
@@ -1215,6 +1221,7 @@ export default function ControlTower({
   onLogout,
   userPlan,
   locationsUrl,
+  embedded = null,   // a page shown inside this shell instead of a Control Tower view (Simulate), Dec 20, 2026 item 20
 }) {
   const repoRevenue = useRepoRevenue(simulationHistory);
   const [selectedFacility, setSelectedFacility] = useState(null);
@@ -1241,7 +1248,9 @@ export default function ControlTower({
         const res = await fetch(`${API_BASE}/api/news-feed`);
         const data = await res.json();
         if (data.status === "success" && data.headlines?.length) {
-          setNewsHeadlines(data.headlines);
+          // Supply-relevant headlines only: the feeds also carry crime, sport and politics (Dec 20, 2026 UI pass, item 5).
+          const relevant = data.headlines.filter((h) => SUPPLY_NEWS.test(String(h.title || "")));
+          setNewsHeadlines(relevant.length >= 4 ? relevant : data.headlines);
         }
       } catch (e) {
         console.error("❌ News feed failed:", e);
@@ -1345,11 +1354,26 @@ export default function ControlTower({
   const resolvedRole = (localStorage.getItem("role") || "").toString().trim().toLowerCase();
   const isAdmin = resolvedRole === "admin";
 
-  const [activeView, setActiveView] = useState(() => {
+  const [activeView, setActiveViewRaw] = useState(() => {
     // Another screen (Layered disruptions) can ask to open a Control Tower view once.
     try { const v = localStorage.getItem("forc_ct_view"); if (v) { localStorage.removeItem("forc_ct_view"); return v; } } catch { /* storage unavailable */ }
     return view === "reports" ? "reports" : "dashboard";
   });
+  // Back from Simulate with this instance kept: take the view the sidebar link asked for.
+  useEffect(() => {
+    if (embedded) return;
+    try { const v = localStorage.getItem("forc_ct_view"); if (v) { localStorage.removeItem("forc_ct_view"); setActiveViewRaw(v); } } catch { /* storage unavailable */ }
+  }, [embedded]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The page the sidebar highlights: Simulate when it is shown inside this shell.
+  const shownView = embedded ? "simulate" : activeView;
+  // From inside an embedded page (Simulate), a sidebar link leaves that page for the Control Tower view it names.
+  const setActiveView = (v) => {
+    if (embedded) {
+      try { localStorage.setItem("forc_ct_view", typeof v === "function" ? v(activeView) : v); } catch { /* storage unavailable */ }
+      switchView && switchView("control");
+    }
+    setActiveViewRaw(v);
+  };
   // Early Warning: which chain to open (from a Dashboard tile) and the unread alert count for the sidebar badge.
   const [earlyFocus, setEarlyFocus] = useState(null);
   const [cpUnseen, setCpUnseen] = useState(0);
@@ -1728,7 +1752,7 @@ export default function ControlTower({
               <li>
                 <a
                   onClick={() => setActiveView("dashboard")}
-                  className={`block cursor-pointer ${activeView === "dashboard" ? "text-lime-300" : "hover:underline"}`}
+                  className={`block cursor-pointer ${shownView === "dashboard" ? "text-lime-300" : "hover:underline"}`}
                 >
                   📊 Dashboard
                 </a>
@@ -1738,8 +1762,8 @@ export default function ControlTower({
               <li>
                 <a
                   onClick={() => openEarlyWarning(null)}
-                  className={`block cursor-pointer ${activeView === "early" ? "text-lime-300" : "hover:underline"}`}
-                  style={activeView === "early" ? {} : { color: "#9FD63A" }}
+                  className={`block cursor-pointer ${shownView === "early" ? "text-lime-300" : "hover:underline"}`}
+                  style={shownView === "early" ? {} : { color: "#9FD63A" }}
                 >
                   🚨 Early Warning
                   {cpUnseen > 0 && !(snapshot && netCommodities.length > 0 && !netCommodities.some((c) => c.key === "semiconductors_mlcc")) && (
@@ -1756,7 +1780,7 @@ export default function ControlTower({
                     setRiskIntelFocus(null); // clear any stale focus from a previous attention-panel click
                     setActiveView("risk");
                   }}
-                  className={`block cursor-pointer ${activeView === "risk" ? "text-lime-300" : "hover:underline"}`}
+                  className={`block cursor-pointer ${shownView === "risk" ? "text-lime-300" : "hover:underline"}`}
                 >
                   🔭 Risk Intelligence
                 </a>
@@ -1765,7 +1789,7 @@ export default function ControlTower({
               <li>
                 <a
                   onClick={() => setActiveView("safetystock")}
-                  className={`block cursor-pointer ${activeView === "safetystock" ? "text-lime-300" : "hover:underline"}`}
+                  className={`block cursor-pointer ${shownView === "safetystock" ? "text-lime-300" : "hover:underline"}`}
                 >
                   🛡️ Safety Stock
                 </a>
@@ -1778,7 +1802,7 @@ export default function ControlTower({
             <h2 className="text-xs uppercase tracking-wider text-gray-400 mb-2">Simulate</h2>
             <ul className="space-y-2 text-sm">
               <li>
-                <a onClick={() => switchView("simulation")} className="hover:underline block cursor-pointer">
+                <a onClick={() => switchView("simulation")} className={`block cursor-pointer ${shownView === "simulate" ? "text-lime-300" : "hover:underline"}`}>
                   🚀 Simulate
                 </a>
               </li>
@@ -1786,7 +1810,7 @@ export default function ControlTower({
               <li>
                 <a
                   onClick={() => setActiveView("simulations")}
-                  className={`block cursor-pointer ${activeView === "simulations" ? "text-lime-300" : "hover:underline"}`}
+                  className={`block cursor-pointer ${shownView === "simulations" ? "text-lime-300" : "hover:underline"}`}
                 >
                   🧪 Simulation History
                 </a>
@@ -1795,7 +1819,7 @@ export default function ControlTower({
               <li>
                 <a
                   onClick={() => { syncScenarioFromLocal(); setActiveView("scenario"); }}
-                  className={`block cursor-pointer ${activeView === "scenario" ? "text-lime-300" : "hover:underline"}`}
+                  className={`block cursor-pointer ${shownView === "scenario" ? "text-lime-300" : "hover:underline"}`}
                 >
                   📝 Scenario Library
                 </a>
@@ -1810,7 +1834,7 @@ export default function ControlTower({
               <li>
                 <a
                   onClick={() => setActiveView("reports")}
-                  className={`block cursor-pointer ${activeView === "reports" ? "text-lime-300" : "hover:underline"}`}
+                  className={`block cursor-pointer ${shownView === "reports" ? "text-lime-300" : "hover:underline"}`}
                 >
                   📊 Reports
                 </a>
@@ -1819,7 +1843,7 @@ export default function ControlTower({
               <li>
                 <a
                   onClick={() => setActiveView("billing")}
-                  className={`block cursor-pointer ${activeView === "billing" ? "text-lime-300" : "hover:underline"}`}
+                  className={`block cursor-pointer ${shownView === "billing" ? "text-lime-300" : "hover:underline"}`}
                 >
                   💸 Billing
                 </a>
@@ -1835,7 +1859,7 @@ export default function ControlTower({
                 <li>
                   <a
                     onClick={() => setActiveView("admin")}
-                    className={`block cursor-pointer ${activeView === "admin" ? "text-lime-300" : "hover:underline"}`}
+                    className={`block cursor-pointer ${shownView === "admin" ? "text-lime-300" : "hover:underline"}`}
                   >
                     🛠 Admin
                   </a>
@@ -1868,7 +1892,7 @@ export default function ControlTower({
         {/* Sticky header */}
         <div className="sticky top-0 z-10 border-b backdrop-blur" style={{ background: "rgba(2,6,23,0.85)", borderColor: "#123528" }}>
           <div className="flex items-center justify-between px-6 py-3">
-            <h1 className="text-2xl font-bold" style={{ color: "#9FD63A" }}>{({ early: "Early Warning", risk: "Risk Intelligence", safetystock: "Safety Stock", simulations: "Simulation History", scenario: "Scenario Library", reports: "Reports", billing: "Billing", admin: "Admin" })[activeView] || "Control Tower"}</h1>
+            <h1 className="text-2xl font-bold" style={{ color: "#9FD63A" }}>{embedded ? "Simulate" : (({ early: "Early Warning", risk: "Risk Intelligence", safetystock: "Safety Stock", simulations: "Simulation History", scenario: "Scenario Library", reports: "Reports", billing: "Billing", admin: "Admin" })[activeView] || "Control Tower")}</h1>
             <button
               onClick={onLogout || (() => {})}
               className="inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-sm font-medium transition"
@@ -1888,6 +1912,7 @@ export default function ControlTower({
 
         {/* Scrollable content */}
         <div className="flex-1 overflow-y-auto p-6">
+          {embedded ? embedded : (<>
 
           {/* ── v3: Risk Intelligence view ── */}
           {activeView === "risk" && (
@@ -2396,11 +2421,12 @@ export default function ControlTower({
               <AdminPanel />
             </section>
           )}
+          </>)}
 
         </div>
       </main>
 
-      {tourActive && activeView === "dashboard" && (
+      {tourActive && !embedded && activeView === "dashboard" && (
         <PageTour
           steps={TOUR_STEPS_CONTROL_TOWER}
           onFinish={finishTour}
