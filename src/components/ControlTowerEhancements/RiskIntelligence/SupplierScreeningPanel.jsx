@@ -89,6 +89,25 @@ export default function SupplierScreeningPanel() {
     }
   }, [file]);
 
+  // Screen the suppliers already in the loaded network, no CSV needed (Dec 20, 2026 UI pass, item 46).
+  const [skipped, setSkipped] = useState([]);
+  const screenNetwork = useCallback(async () => {
+    setLoading(true); setError(null); setResults(null); setSummary(null); setSkipped([]);
+    try {
+      const token = localStorage.getItem("access_token") || localStorage.getItem("token") || "";
+      const res = await fetch(`${API_BASE}/api/supplier-screening/network`, {
+        method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: "{}",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data.status === "success") { setResults(data.results); setSummary(data.summary); setSkipped(data.skipped || []); }
+      else setError(data.error || (res.status === 402 ? "Supplier screening needs an Enterprise plan." : "Screening failed."));
+    } catch {
+      setError("Could not reach the screening service.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   const S = {
     wrap: { background: "rgba(2,6,23,0.5)", border: "0.5px solid rgba(148,163,184,0.15)", borderRadius: 12, overflow: "hidden" },
     header: { padding: "20px 24px", borderBottom: "0.5px solid rgba(148,163,184,0.15)" },
@@ -128,6 +147,13 @@ export default function SupplierScreeningPanel() {
               style={{ display: "none" }}
             />
 
+            <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap", marginBottom: 12 }}>
+              <button onClick={screenNetwork} data-testid="screen-network"
+                style={{ background: "#9FD63A", color: "#0B1220", border: 0, borderRadius: 8, padding: "10px 18px", fontSize: 14, fontWeight: 700, cursor: "pointer" }}>
+                Screen my network's suppliers
+              </button>
+            </div>
+            <div style={{ fontSize: 12, color: "#64748B", marginBottom: 12 }}>Or upload another list:</div>
             <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
               <button
                 onClick={() => fileInputRef.current?.click()}
@@ -191,6 +217,11 @@ export default function SupplierScreeningPanel() {
 
         {results && !loading && (
           <>
+            {skipped.length > 0 && (
+              <div style={{ fontSize: 13, color: "#FCD34D", marginBottom: 10 }}>
+                Not screened, no country in your locations file: {skipped.join(", ")}.
+              </div>
+            )}
             <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap" }}>
               <div style={{ fontSize: 14, padding: "6px 12px", borderRadius: 20, background: "rgba(148,163,184,0.1)", color: "#94A3B8", fontWeight: 500 }}>
                 {summary.total_screened} screened

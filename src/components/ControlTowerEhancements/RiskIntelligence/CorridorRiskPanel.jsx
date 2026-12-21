@@ -89,10 +89,16 @@ export default function CorridorRiskPanel({ onLaunchScenario }) {
     return () => { cancelled = true; };
   }, []);
 
-  const regions = ["All", ...Array.from(new Set(ORIGINS.map((o) => o.region)))];
-  const filteredOrigins = activeRegion === "All"
-    ? ORIGINS
+  // The network's own supplier countries come first, as their own filter (Dec 20, 2026 UI pass, item 46).
+  const netCountries = new Set((network.sites || []).map((x) => String(x.country || "").toLowerCase()).filter(Boolean));
+  const netOrigins = ORIGINS.filter((o) => netCountries.has(o.name.toLowerCase()) || netCountries.has(o.code.toLowerCase()));
+  const regions = [...(netOrigins.length ? ["Your network"] : []), "All", ...Array.from(new Set(ORIGINS.map((o) => o.region)))];
+  const filteredOrigins = activeRegion === "Your network" ? netOrigins
+    : activeRegion === "All" ? ORIGINS
     : ORIGINS.filter((o) => o.region === activeRegion);
+  // Open on the network's countries once they load, unless the user already picked a region.
+  const regionTouched = React.useRef(false);
+  useEffect(() => { if (!regionTouched.current && netOrigins.length) setActiveRegion("Your network"); }, [netOrigins.length]);
 
   const analyze = useCallback(async (origin, commodity) => {
     setLoading(true);
@@ -302,7 +308,7 @@ export default function CorridorRiskPanel({ onLaunchScenario }) {
             <div style={S.sideLabel}>Region</div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 3 }}>
               {regions.map((r) => (
-                <button key={r} onClick={() => setActiveRegion(r)} style={S.regionBtn(activeRegion === r)}>
+                <button key={r} onClick={() => { regionTouched.current = true; setActiveRegion(r); }} style={S.regionBtn(activeRegion === r)}>
                   {r}
                 </button>
               ))}

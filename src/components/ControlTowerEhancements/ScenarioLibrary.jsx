@@ -154,7 +154,7 @@ function useFocusTrap({ open, onClose }) {
   return { modalRef, firstRef };
 }
 
-export default function ScenarioLibrary({ userPlan, getCurrentScenario, onApplyScenario }) {
+export default function ScenarioLibrary({ userPlan, getCurrentScenario, onApplyScenario, networkType }) {
   const [scenarios, setScenarios] = useState(loadScenarios());
   const scenariosRef = useRef(scenarios);
   scenariosRef.current = scenarios;
@@ -417,6 +417,12 @@ export default function ScenarioLibrary({ userPlan, getCurrentScenario, onApplyS
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [scenarios]);
 
+  // Distributor examples only fit a distributor network: hide them on a manufacturer's unless asked (item 43).
+  const [showOtherType, setShowOtherType] = useState(false);
+  const isDistNet = networkType === "distributor";
+  // Only the distributor examples are hidden: a user's own scenarios carry no network tag, so they always show.
+  const otherType = (s) => !isDistNet && (s.tags || []).some((t) => String(t).toLowerCase() === "distributor");
+  const hiddenCount = networkType ? scenarios.filter(otherType).length : 0;
   const filtered = useMemo(() => {
     const q = searchDebounced.trim().toLowerCase();
     const tagSet = new Set(activeTagFilters);
@@ -429,7 +435,8 @@ export default function ScenarioLibrary({ userPlan, getCurrentScenario, onApplyS
         (s.tags || []).some((t) => (t || "").toLowerCase().includes(q));
 
       const matchTags = tagSet.size === 0 || (s.tags || []).some((t) => tagSet.has(t));
-      return matchQ && matchTags;
+      const matchType = !networkType || showOtherType || !otherType(s);
+      return matchQ && matchTags && matchType;
     });
 
     // Ties (the starter scenarios share one timestamp) fall back to the starter order, then the name,
@@ -445,7 +452,7 @@ export default function ScenarioLibrary({ userPlan, getCurrentScenario, onApplyS
     }
 
     return list;
-  }, [scenarios, searchDebounced, activeTagFilters, sort]);
+  }, [scenarios, searchDebounced, activeTagFilters, sort, networkType, showOtherType]);
 
   function toggleTag(tag) {
     setActiveTagFilters((prev) =>
@@ -608,6 +615,12 @@ export default function ScenarioLibrary({ userPlan, getCurrentScenario, onApplyS
             <div className="col-span-3 font-semibold text-right">Actions</div>
           </div>
 
+          {hiddenCount > 0 && (
+            <div className="px-4 py-2 text-xs text-slate-400 border-b border-emerald-900/30 bg-[#020617]">
+              {showOtherType ? "Showing" : "Hiding"} {hiddenCount} distributor example{hiddenCount === 1 ? "" : "s"}, which do not fit your network.{" "}
+              <button type="button" className="underline text-slate-300" onClick={() => setShowOtherType((v) => !v)}>{showOtherType ? "Hide them" : "Show them"}</button>
+            </div>
+          )}
           {/* Rows */}
           <div className="divide-y divide-emerald-900/30 bg-[#020617]">
             {filtered.length === 0 ? (
@@ -660,9 +673,9 @@ export default function ScenarioLibrary({ userPlan, getCurrentScenario, onApplyS
                       className={`${rowBase} text-white hover:brightness-110`}
                       style={{ background: BRAND }}
                       onClick={() => onApply(s)}
-                      title="Apply this scenario"
+                      title="Run this scenario on your network now (opens Simulate)"
                     >
-                      Apply
+                      Run
                     </button>
 
                     <button

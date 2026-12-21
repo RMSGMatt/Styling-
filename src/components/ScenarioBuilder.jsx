@@ -865,7 +865,8 @@ export default function ScenarioBuilder({
           )}
 
           {/* Actions */}
-          <div className="grid grid-cols-3 gap-2">
+          {/* One save and one run (Dec 20, 2026 UI pass, item 32): Apply on its own was a second way to run. */}
+          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={resetScenario}
@@ -878,18 +879,14 @@ export default function ScenarioBuilder({
               onClick={saveScenarioToBackend}
               className="py-2 rounded-lg text-[11px] font-semibold border border-slate-500 text-slate-100 hover:bg-slate-800/70 transition"
             >
-              💾 Save
-            </button>
-            <button
-              type="button"
-              onClick={applyScenario}
-              className="py-2 rounded-lg text-[11px] font-semibold"
-              style={{ background: "linear-gradient(90deg,#9CF700,#22c55e)", color: "#020617" }}
-            >
-              ✅ Apply
+              💾 Save to library
             </button>
           </div>
 
+          {!onRun && (
+            <button type="button" onClick={applyScenario} className="w-full py-2.5 rounded-xl text-sm font-bold transition"
+              style={{ background: "linear-gradient(90deg,#9CF700,#22c55e)", color: "#020617" }}>✅ Use for the next run</button>
+          )}
           {onRun && (
             <button
               type="button"
@@ -897,7 +894,7 @@ export default function ScenarioBuilder({
               className="w-full py-2.5 rounded-xl text-sm font-bold transition"
               style={{ background: "linear-gradient(90deg,#9CF700,#22c55e)", color: "#020617" }}
             >
-              ▶ Apply & Run Simulation
+              ▶ Run this scenario
             </button>
           )}
         </div>

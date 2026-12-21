@@ -2786,7 +2786,7 @@ export default function SimulationDashboard({
 
           <div className="mb-3">
             <label htmlFor="builder-run-name" className="text-xs text-slate-400 mb-1 block">Name this run (used by Apply &amp; Run)</label>
-            <input id="builder-run-name" type="text" value={runName} onChange={(e) => setRunName(e.target.value)} placeholder="e.g. FAB Taiwan down 60 days"
+            <input id="builder-run-name" type="text" value={runName} onChange={(e) => setRunName(e.target.value)} onFocus={(e) => { if (runName && runName === autoRunNameRef.current) e.target.select(); }} placeholder="e.g. FAB Taiwan down 60 days"
               className="w-full px-3 py-2 rounded-lg text-sm bg-slate-800 border border-slate-600 text-slate-200 placeholder-slate-500 focus:outline-none focus:border-lime-400" />
           </div>
           <ScenarioBuilder
@@ -2808,36 +2808,8 @@ export default function SimulationDashboard({
         </div>
 
         <div className="mt-4">
-          <label htmlFor="scenario-config-name-input" className="text-xs text-slate-400 mb-1 block">
-            Save Scenario Config As <span className="text-slate-500">(a reusable disruption setup, different from Run Name above)</span>
-          </label>
+          <p className="text-xs text-slate-400 mb-1">Load a saved scenario into the builder <span className="text-slate-500">(save new ones with Save to library above)</span></p>
           <div className="flex flex-wrap gap-2 items-center text-xs">
-            <input
-              id="scenario-config-name-input"
-              type="text"
-              placeholder="e.g. Taiwan blockade + MCU shortage"
-              value={scenarioJson?.name || ""}
-              onChange={(e) => setScenarioJson((prev) => ({ ...(prev || {}), name: e.target.value }))}
-              className="px-2 py-1 rounded-md bg-slate-900 border border-slate-700 text-slate-200 placeholder:text-slate-500"
-              style={{ minWidth: "180px" }}
-            />
-          <button
-            type="button"
-            onClick={async () => {
-              try {
-                const finalData = { ...(scenarioData || {}), ...(scenarioJson || {}) };
-                const name = String(finalData.name || "").trim();
-                if (!name) { alert("Scenario must have a name."); return; }
-                finalData.name = name;
-                setScenarioData(finalData);
-                await saveScenario({ name, data: JSON.stringify(finalData) });
-                alert("💾 Scenario Saved!");
-                const res = await listScenarios();
-                setSavedScenarios(res.data || []);
-              } catch (err) { alert(`Save failed: ${err?.response?.data?.message || err?.message || "Unknown error"}`); }
-            }}
-            className="px-3 py-1.5 rounded-md font-semibold bg-lime-400 hover:bg-lime-300 text-slate-900"
-          >💾 Save</button>
           <select value={selectedScenarioId || ""} onChange={(e) => setSelectedScenarioId(e.target.value)} className="px-2 py-1 rounded-md bg-slate-900 border border-slate-700 text-slate-200">
             <option value="">Saved...</option>
             {(savedScenarios || []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -2852,7 +2824,6 @@ export default function SimulationDashboard({
                 let loaded = raw;
                 if (raw?.data && typeof raw.data === "string") { try { loaded = JSON.parse(raw.data); } catch { loaded = raw; } }
                 setScenarioJson(loaded); setScenarioData(loaded);
-                alert(`📥 Scenario "${loaded?.name || raw?.name || ""}" applied!`);
               } catch (err) { alert(`Load failed. ${err?.response?.data?.message || err?.message || ""}`); }
             }}
             className="px-3 py-1.5 rounded-md font-semibold bg-blue-500 hover:bg-blue-400 text-slate-900"
@@ -3332,7 +3303,7 @@ export default function SimulationDashboard({
               </div>
               <div className="mt-3">
                 <label htmlFor="run-name-input" className="text-xs text-slate-400 mb-1 block">Run Name (optional)</label>
-                <input id="run-name-input" type="text" value={runName} onChange={(e) => setRunName(e.target.value)} placeholder="Name this run (e.g. Taiwan Blockade July)" className="w-full px-3 py-2 rounded-lg text-sm bg-slate-800 border border-slate-600 text-slate-200 placeholder-slate-500 focus:outline-none focus:border-lime-400" />
+                <input id="run-name-input" type="text" value={runName} onChange={(e) => setRunName(e.target.value)} onFocus={(e) => { if (runName && runName === autoRunNameRef.current) e.target.select(); }} placeholder="Name this run (e.g. Taiwan Blockade July)" className="w-full px-3 py-2 rounded-lg text-sm bg-slate-800 border border-slate-600 text-slate-200 placeholder-slate-500 focus:outline-none focus:border-lime-400" />
               </div>
               <div className="mt-3 rounded-lg border px-3 py-2 text-xs flex items-center justify-between gap-2" data-testid="next-run-scenario"
                 style={nextRunScenario ? { borderColor: "rgba(251,191,36,0.55)", background: "rgba(120,53,15,0.18)" } : { borderColor: "#2A3542", background: "rgba(2,6,23,0.45)" }}>

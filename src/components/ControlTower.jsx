@@ -1033,7 +1033,7 @@ function SnapshotDataCard({ apiBase, onLoaded, onCancel }) {
 // (The figure saved with a run can be stale, so the repository chips do not use it.)
 // Saved runs do not change, so the answers are kept in the browser: a run with no saved scorecard is not asked
 // for again for a week (which used to fill the console with 404s on every page load).
-const REPO_REVENUE_KEY = "forc_repo_revenue_v1";
+const REPO_REVENUE_KEY = "forc_repo_summary_v2";   // v2: a summary per run (revenue, on-time, first shortage), not revenue alone
 const REPO_REVENUE_MISS_MS = 7 * 864e5;
 const REPO_REVENUE_STORE = (() => {
   try {
@@ -1071,7 +1071,15 @@ function useRepoRevenue(history) {
           const res = await fetch(`${base}/api/run-kpis/${id}`, { headers: { Authorization: `Bearer ${token}` } });
           const body = await res.json().catch(() => ({}));
           if (res.ok && body?.scorecard?.ok) {
-            rememberRepoRevenue(id, typeof body.scorecard.revenue_at_risk === "number" ? body.scorecard.revenue_at_risk : null);
+            const sc = body.scorecard;
+            const onTime = (sc.groups || []).flatMap((g) => g.rows || []).find((x) => x.key === "fill_rate");
+            // What the history row shows: the same numbers as the run's Verdict (Dec 20, 2026 UI pass, item 41).
+            rememberRepoRevenue(id, {
+              rev: typeof sc.revenue_at_risk === "number" ? sc.revenue_at_risk : null,
+              onTime: typeof onTime?.overall === "number" ? onTime.overall : (typeof onTime?.during === "number" ? onTime.during : null),
+              first: sc.first_shortage_date || null, firstSku: sc.first_shortage_sku || null, firstAt: sc.first_shortage_facility || null,
+              scenario: !!sc.disruption_start,
+            });
           } else if (res.status === 404) {
             rememberRepoRevenue(id, null);
           }
@@ -2262,11 +2270,11 @@ export default function ControlTower({
                   )}
                   {Array.isArray(simulationHistory) && simulationHistory.length > 0 ? (
                     simulationHistory.map((run, idx) => {
+                      const sum = repoRevenue[runIdOf(run)] && typeof repoRevenue[runIdOf(run)] === "object" ? repoRevenue[runIdOf(run)] : null;
                       const kpis = run?.kpis || run?.raw?.kpis || {};
                       const svc = Number(kpis?.onTimeFulfillment ?? kpis?.serviceLevelPct ?? 0);
                       const ttr = Number(kpis?.ttrDays ?? kpis?.timeToRecoverDays ?? 0);
-                      const scRev = repoRevenue[runIdOf(run)];
-                      const rev = typeof scRev === "number" ? scRev : 0;
+                      const rev = typeof sum?.rev === "number" ? sum.rev : 0;
                       const nrs = (() => {
                         if (!svc) return null;
                         const backlog = Number(kpis?.peakBacklogUnits ?? kpis?.peakBacklog ?? 0);
@@ -2286,13 +2294,6 @@ export default function ControlTower({
                         <div key={run.id || run.created_at || idx} className="rounded-xl border p-4 transition hover:-translate-y-0.5" style={{ background: "linear-gradient(145deg, rgba(13,31,24,0.85), rgba(6,37,26,0.75))", borderColor: "rgba(148,163,184,0.15)" }}>
                           <div className="flex items-center justify-between gap-3">
                             <div className="flex items-center gap-3 min-w-0 flex-1">
-                              {nrs && (
-                                <div className="shrink-0 w-10 h-10 rounded-xl flex flex-col items-center justify-center border-2"
-                                  style={{ borderColor: nrsColor, background: `${nrsColor}18` }}>
-                                  <span className="text-[11px] font-bold leading-none" style={{ color: nrsColor }}>{nrs}</span>
-                                  <span className="text-[8px] leading-none mt-0.5" style={{ color: nrsColor }}>NRS</span>
-                                </div>
-                              )}
                               <div className="min-w-0">
                                 <div className="font-bold truncate" style={{ color: "#9FD63A" }}>{runLabel}</div>
                                 <div className="text-xs" style={{ color: "#64748B" }}>{(() => { const raw = run.created_at || run.timestamp || ""; if (!/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}$/.test(raw)) return raw; const d = new Date(raw.replace(" ", "T") + "Z"); if (isNaN(d)) return raw; const q = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${q(d.getMonth() + 1)}-${q(d.getDate())} ${q(d.getHours())}:${q(d.getMinutes())}:${q(d.getSeconds())}`; })()} {runId && `· ${runId}`}</div>
@@ -2324,25 +2325,25 @@ export default function ControlTower({
                             </div>
                           </div>
 
-                          {svc > 0 && (
-                            <div className="mt-3 flex flex-wrap gap-2">
-                              <span className={`px-2 py-1 rounded-lg text-xs font-semibold ${svc >= 95 ? "bg-emerald-500/15 text-emerald-300" : svc >= 80 ? "bg-amber-500/15 text-amber-300" : "bg-red-500/15 text-red-300"}`}>
-                                Service {svc.toFixed(1)}%
-                              </span>
-                              {ttr > 0 && (
-                                <span className={`px-2 py-1 rounded-lg text-xs font-semibold ${ttr <= 7 ? "bg-emerald-500/15 text-emerald-300" : ttr <= 30 ? "bg-amber-500/15 text-amber-300" : "bg-red-500/15 text-red-300"}`}>
-                                  TTR {ttr}d
+                          {sum ? (
+                            <div className="mt-3 flex flex-wrap gap-2" data-testid="history-summary">
+                              <span className="px-2 py-1 rounded-lg text-xs font-semibold" style={{ background: "rgba(148,163,184,0.12)", color: "#CBD5E1" }}>{sum.scenario ? "Scenario" : "Baseline"}</span>
+                              {typeof sum.onTime === "number" && (
+                                <span className={`px-2 py-1 rounded-lg text-xs font-semibold ${sum.onTime >= 97 ? "bg-emerald-500/15 text-emerald-300" : sum.onTime >= 85 ? "bg-amber-500/15 text-amber-300" : "bg-red-500/15 text-red-300"}`}>
+                                  On-time delivery {sum.onTime.toFixed(1)}%
                                 </span>
                               )}
+                              <span className={`px-2 py-1 rounded-lg text-xs font-semibold ${sum.first ? "bg-red-500/15 text-red-300" : "bg-emerald-500/15 text-emerald-300"}`}>
+                                {sum.first ? `First shortage ${new Date(`${sum.first}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}${sum.firstSku ? ` (${sum.firstSku}${sum.firstAt ? ` at ${sum.firstAt}` : ""})` : ""}` : "No customer shortage"}
+                              </span>
                               {rev > 0 && (
                                 <span className="px-2 py-1 rounded-lg text-xs font-semibold bg-orange-500/15 text-orange-300">
                                   {rev >= 1e6 ? `$${(rev / 1e6).toFixed(1)}M` : rev >= 1e3 ? `$${Math.round(rev / 1e3)}K` : `$${Math.round(rev)}`} revenue at risk
                                 </span>
                               )}
-                              <span className="px-2 py-1 rounded-lg text-xs font-semibold" style={{ background: `${nrsColor}18`, color: nrsColor }}>
-                                {nrsLabel}
-                              </span>
                             </div>
+                          ) : (
+                            <div className="mt-2 text-xs" style={{ color: "#64748B" }}>{runIdOf(run) && !(runIdOf(run) in repoRevenue) ? "Loading the result..." : "No saved result for this run."}</div>
                           )}
                         </div>
                       );
@@ -2370,6 +2371,7 @@ export default function ControlTower({
                   return scenario;
                 }}
                 onApplyScenario={(data, meta) => applyScenario(data, meta?.name)}
+                networkType={snapshot ? (snapshot.network_type || "manufacturer") : undefined}
               />
             </section>
           )}
