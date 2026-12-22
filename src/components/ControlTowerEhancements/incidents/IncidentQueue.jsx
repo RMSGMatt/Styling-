@@ -1,12 +1,17 @@
 /**
  * Admin: headlines and Federal Register notices offered for the Live Incidents map. Nothing shows on the map until it is
  * approved here. Approving can adjust the title, place, dates and type; the entry then shows from its start to its end.
+ * A supplier-site event (plant fire, outage, flood) can also be listed on Early Warning, matched to each user's network.
  */
 import React, { useEffect, useState } from "react";
 import { getApiBase } from "../../../config/apiBase";
 
 const headers = () => ({ Authorization: `Bearer ${localStorage.getItem("token") || ""}`, "Content-Type": "application/json" });
 const KINDS = ["other", "strike", "tariff", "export_control", "sanction", "port_closure", "contract_expiry"];
+// Early Warning component categories and event types (match incidents.py CATEGORY_LABEL and EW_TYPES)
+const EW_CATS = [["mem", "Memory"], ["mcu", "MCUs"], ["pwr", "Power semis"], ["pas", "Passives"], ["pcb", "PCBs"],
+  ["con", "Connectors"], ["har", "Harnesses"], ["sol", "Solenoids, relays"], ["mot", "Motors"], ["hou", "Housings"]];
+const EW_TYPES = ["fire", "explosion", "outage", "flood", "storm", "quake", "cyberattack", "other"];
 const FILTERS = [
   { id: "pending", label: "Waiting" },
   { id: "approved", label: "Approved" },
@@ -61,6 +66,10 @@ export default function IncidentQueue() {
 
   const entryOf = (c) => ({ ...(c.final || c.proposed || {}), ...(edits[c.id] || {}) });
   const setField = (id, k, v) => setEdits((e) => ({ ...e, [id]: { ...(e[id] || {}), [k]: v } }));
+  const setEW = (c, k, v) => {
+    const cur = entryOf(c).early_warning || { on: false, categories: [], type: "fire", radius_km: 3 };
+    setField(c.id, "early_warning", { ...cur, [k]: v });
+  };
 
   // Typing a place fills the pin from FOR-C's place, airport and country lists; no coordinates to type.
   async function placeTyped(c, value) {
@@ -226,6 +235,43 @@ export default function IncidentQueue() {
                 </select>
                 <input disabled={locked} className={inp + " md:col-span-3"} value={e.alert || ""} onChange={(x) => setField(c.id, "alert", x.target.value)} placeholder="One line for the map (optional)" />
               </div>
+              {(() => {
+                const ew = e.early_warning || {};
+                if (locked && !ew.on) return null;
+                return (
+                  <div className="mt-3 border-t border-[#E5ECE7] pt-3">
+                    <label className="text-sm text-gray-700 flex items-center gap-2">
+                      <input type="checkbox" disabled={locked} checked={!!ew.on} onChange={(x) => setEW(c, "on", x.target.checked)} />
+                      Also add to Early Warning
+                      <span className="text-xs text-gray-500">(a fire, outage or flood at a supplier site; matched to each user's sites and parts)</span>
+                    </label>
+                    {ew.on && (
+                      <div className="grid grid-cols-2 md:grid-cols-6 gap-2 mt-2">
+                        <input disabled={locked} className={inp + " md:col-span-2"} value={ew.company || ""} onChange={(x) => setEW(c, "company", x.target.value)} placeholder="Company or site" />
+                        <select disabled={locked} className={inp} value={ew.type || "fire"} onChange={(x) => setEW(c, "type", x.target.value)}>
+                          {EW_TYPES.map((k) => <option key={k} value={k}>{k}</option>)}
+                        </select>
+                        <label className="text-xs text-gray-500">Radius, km
+                          <input disabled={locked} type="number" min="1" className={inp + " w-full"} value={ew.radius_km ?? 3} onChange={(x) => setEW(c, "radius_km", x.target.value)} />
+                        </label>
+                        <input disabled={locked} className={inp + " md:col-span-2"} value={ew.status || ""} onChange={(x) => setEW(c, "status", x.target.value)} placeholder="Status, e.g. Line 2 stopped; restart date not given" />
+                        <div className="md:col-span-6 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-700">
+                          <span className="text-gray-500">Parts affected:</span>
+                          {EW_CATS.map(([k, label]) => (
+                            <label key={k} className="flex items-center gap-1">
+                              <input type="checkbox" disabled={locked} checked={(ew.categories || []).includes(k)}
+                                onChange={(x) => setEW(c, "categories", x.target.checked ? [...(ew.categories || []), k] : (ew.categories || []).filter((y) => y !== k))} />
+                              {label}
+                            </label>
+                          ))}
+                        </div>
+                        <textarea disabled={locked} rows={2} className={inp + " md:col-span-6"} value={ew.summary || ""} onChange={(x) => setEW(c, "summary", x.target.value)}
+                          placeholder="Summary for Early Warning: what happened and what it supplies (optional; the map line is used if empty)" />
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
               <div className="flex flex-wrap items-center gap-2 mt-3">
                 {c.review ? (
                   <span className="text-xs text-gray-500">
