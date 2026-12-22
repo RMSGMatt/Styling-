@@ -94,7 +94,11 @@ function DecisionTable({ rows, onOpen }) {
                   {g.revenue_at_risk != null ? (
                     <>
                       <div style={{ fontWeight: 600 }}>{money(g.revenue_at_risk)} at risk</div>
-                      <div style={sub}>{Math.round(g.line_down_days)} line-down days</div>
+                      <div style={sub}>
+                        {g.worst_days_down != null
+                          ? `Up to ${Math.round(g.worst_days_down)} days down${g.sites_short ? ` at ${g.sites_short} plant${g.sites_short === 1 ? "" : "s"}` : ""}`
+                          : `${Math.round(g.line_down_days)} line-down days`}
+                      </div>
                     </>
                   ) : <div style={{ color: MUTED }}>Normal orders arrive after you run out</div>}
                 </td>
@@ -104,8 +108,17 @@ function DecisionTable({ rows, onOpen }) {
                   {part ? <div style={sub}>Cheaper: {part.title.toLowerCase()} {money(part.cost)}, still {Math.round(part.line_down_days)} days short</div> : null}
                 </td>
                 <td style={td}>
-                  <div style={{ fontWeight: 700, color: AMBER }}>{day(g.order_by) || "n/a"}</div>
-                  <div style={sub}>{g.order_by ? whenText(g.order_by) : ""}</div>
+                  {g.order_by_passed ? (
+                    <>
+                      <div style={{ fontWeight: 700, color: RED }}>Passed {day(g.order_by)}</div>
+                      <div style={sub}>{g.kind === "own_plan" ? "Expedite now" : "Act now; ask how fast it can still arrive"}</div>
+                    </>
+                  ) : (
+                    <>
+                      <div style={{ fontWeight: 700, color: AMBER }}>{day(g.order_by) || "n/a"}</div>
+                      <div style={sub}>{g.order_by ? whenText(g.order_by) : ""}</div>
+                    </>
+                  )}
                 </td>
                 <td style={{ ...td, textAlign: "right" }}>
                   <button type="button" onClick={() => onOpen(g)}
@@ -122,7 +135,7 @@ function DecisionTable({ rows, onOpen }) {
   );
 }
 
-const STATUS_COLOR = { upcoming: AMBER, ongoing: "#E879F9", recovering: "#2EC4A6" };
+const STATUS_COLOR = { upcoming: AMBER, ongoing: "#E879F9", recovering: "#2EC4A6", recent: "#94A3B8" };
 
 function Incidents({ data }) {
   const [tab, setTab] = useState("touches_you");
@@ -155,7 +168,8 @@ function Incidents({ data }) {
               </span>
             </div>
             <div style={{ fontSize: 12.5, color: MUTED, marginTop: 3 }}>
-              {[x.near ? (tab === "elsewhere" ? null : `Near ${x.near}`) : null, x.source, x.start && x.status !== "upcoming" ? `since ${day(x.start)}` : null].filter(Boolean).join(" · ")}
+              {[x.near ? (tab === "elsewhere" ? null : x.near === "matches your parts" ? "Matches your parts" : `Near ${x.near}`) : null, x.source,
+                x.start && x.status !== "upcoming" ? `${x.status === "recent" ? "" : "since "}${day(x.start)}` : null].filter(Boolean).join(" · ")}
             </div>
           </div>
         )) : <div style={{ fontSize: 13, color: DIM }}>Nothing in this group.</div>}
@@ -235,14 +249,16 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         <div style={{ flex: "1 1 480px" }}>
           <h2 style={{ margin: 0, fontSize: 30, lineHeight: 1.2, color: "#FFFFFF" }}>{title}</h2>
           <div style={{ fontSize: 14, color: MUTED, marginTop: 4 }}>
-            {h.decide_parts ? `${h.decide_parts} part${h.decide_parts === 1 ? "" : "s"} behind them` : "Your parts are covered at today's lead times"}
+            {h.decide_parts ? `${h.decide_parts} purchased part${h.decide_parts === 1 ? "" : "s"} behind them` : "Your parts are covered at today's lead times"}
             {h.watching ? ` · ${h.watching} watching` : ""}{h.fine ? ` · ${h.fine} fine` : ""}
             {res.data_as_of ? ` · stock as of ${day(res.data_as_of)}` : ""}
           </div>
         </div>
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
           {h.revenue_at_risk_max != null && <Stat label="Revenue at risk" value={`${money(h.revenue_at_risk_max)}${h.revenue_rows > 1 ? "+" : ""}`} color={RED} sub="largest single decision" />}
-          {h.earliest_order_by && <Stat label="Earliest order-by" value={day(h.earliest_order_by)} color={AMBER} sub={whenText(h.earliest_order_by)} />}
+          {h.passed > 0
+            ? <Stat label="Order-by dates" value={`${h.passed} passed`} color={RED} sub="act on these first" />
+            : h.earliest_order_by && <Stat label="Earliest order-by" value={day(h.earliest_order_by)} color={AMBER} sub={whenText(h.earliest_order_by)} />}
         </div>
       </div>
 
@@ -254,8 +270,8 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
       )}
 
       <section style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "stretch" }}>
-        <div style={{ ...CARD, flex: "7 1 600px", minWidth: 0, overflow: "hidden" }}>{renderMap ? renderMap(health) : null}</div>
-        <div style={{ flex: "5 1 360px", minWidth: 0, display: "flex" }}><div style={{ flex: 1, display: "flex", flexDirection: "column" }}><Incidents data={res.incidents} /></div></div>
+        <div style={{ ...CARD, flex: "7 1 460px", minWidth: 0, overflow: "hidden" }}>{renderMap ? renderMap(health) : null}</div>
+        <div style={{ flex: "5 1 320px", minWidth: 0, display: "flex" }}><div style={{ flex: 1, display: "flex", flexDirection: "column" }}><Incidents data={res.incidents} /></div></div>
       </section>
 
       <section style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "stretch" }}>
