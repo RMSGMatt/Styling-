@@ -35,6 +35,7 @@ import NetworkFlow from "./ControlTowerEhancements/network/NetworkFlow";
 import PageTour from "./ControlTowerEhancements/tour/PageTour";
 import { EarlyWarningView } from "./ControlTowerEhancements/RiskIntelligence/EarlyWarning";
 import SafetyStockView from "./ControlTowerEhancements/SafetyStock/SafetyStockView";
+import TodayView, { useTodayEnabled } from "./ControlTowerEhancements/today/TodayView";
 import { useSafetyStockAlerts } from "./ControlTowerEhancements/SafetyStock/useSafetyStockAlerts";
 
 ChartJS.register(
@@ -1391,6 +1392,8 @@ export default function ControlTower({
     return () => { live = false; window.removeEventListener("forc-cp-alerts", onAlerts); };
   }, []);
   const openEarlyWarning = (chain) => { setEarlyFocus(chain ? { chain, at: Date.now() } : null); setActiveView("early"); };
+  // Today view (Dec 22, 2026): an extra page, shown only when the account's switch is on. The Dashboard is unchanged.
+  const todayOn = useTodayEnabled();
   const [compareIds, setCompareIds] = useState([]);
   const [showCompare, setShowCompare] = useState(false);
   // Set when the unified attention panel's "Review in Risk Intelligence" is
@@ -1753,6 +1756,16 @@ export default function ControlTower({
           <div>
             <h2 className="text-xs uppercase tracking-wider text-gray-400 mb-2">Monitor</h2>
             <ul className="space-y-2 text-sm">
+              {todayOn && (
+                <li>
+                  <a
+                    onClick={() => setActiveView("today")}
+                    className={`block cursor-pointer ${shownView === "today" ? "text-lime-300" : "hover:underline"}`}
+                  >
+                    ⭐ Today
+                  </a>
+                </li>
+              )}
               <li>
                 <a
                   onClick={() => setActiveView("dashboard")}
@@ -1896,7 +1909,7 @@ export default function ControlTower({
         {/* Sticky header */}
         <div className="sticky top-0 z-10 border-b backdrop-blur" style={{ background: "rgba(2,6,23,0.85)", borderColor: "#123528" }}>
           <div className="flex items-center justify-between px-6 py-3">
-            <h1 className="text-2xl font-bold" style={{ color: "#9FD63A" }}>{embedded ? "Simulate" : (({ early: "Early Warning", risk: "Risk Intelligence", safetystock: "Safety Stock", simulations: "Simulation History", scenario: "Scenario Library", reports: "Reports", billing: "Billing", admin: "Admin" })[activeView] || "Control Tower")}</h1>
+            <h1 className="text-2xl font-bold" style={{ color: "#9FD63A" }}>{embedded ? "Simulate" : (({ today: "Today", early: "Early Warning", risk: "Risk Intelligence", safetystock: "Safety Stock", simulations: "Simulation History", scenario: "Scenario Library", reports: "Reports", billing: "Billing", admin: "Admin" })[activeView] || "Control Tower")}</h1>
             <button
               onClick={onLogout || (() => {})}
               className="inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-sm font-medium transition"
@@ -1925,6 +1938,31 @@ export default function ControlTower({
                 switchView={switchView}
                 initialTab={riskIntelFocus ? "triggers" : undefined}
                 initialCommodity={riskIntelFocus?.commodity}
+              />
+            </section>
+          )}
+
+          {/* ── Today (behind the account switch) ── */}
+          {activeView === "today" && (
+            <section className="mt-2">
+              <TodayView
+                renderMap={(health) => (
+                  <MapView
+                    locationsUrl={snapshotLocationsUrl || locationsUrl || simulationHistory?.[0]?.locations_url || GLOBAL_LOCATIONS_URL}
+                    onFacilitySelect={handleFacilitySelect}
+                    exposedSites={exposedSites}
+                    siteHealth={{ ...mapHealth, ...health }}
+                    lanes={mapLanes}
+                    hazardLinks={hazardLinks}
+                    autoFit
+                    fitLeft={120}
+                    height="460px"
+                  />
+                )}
+                networkStrip={snapshot ? <NetworkFlow snapshot={snapshot} sites={exposure?.sites} apiBase={API_BASE_CT} /> : null}
+                headlines={newsHeadlines}
+                onOpenChain={(id) => openEarlyWarning(id)}
+                onOpenDashboard={() => setActiveView("dashboard")}
               />
             </section>
           )}

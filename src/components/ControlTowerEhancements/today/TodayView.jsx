@@ -1,0 +1,281 @@
+/**
+ * Today (Dec 22, 2026): the buyer's first screen. One row per decision (a chain at Act, or parts whose cover is shorter
+ * than lead time), with when it runs short, what waiting costs, the cheapest fix that closes the gap and the order-by
+ * date; then the map, live incidents sorted by how close they are, the network and its health.
+ *
+ * Additive: shown only when the account's Today switch is on (GET /api/today answers "off" otherwise). Every number
+ * comes from /api/today, which uses the same functions as Early Warning and Parts at risk. The map and the network strip
+ * are the Dashboard's own components, passed in by the Control Tower.
+ */
+import React, { useEffect, useState } from "react";
+import { getApiBase } from "../../../config/apiBase";
+
+const LIME = "#9FD63A";
+const TEXT = "#E2E8F0";
+const MUTED = "#94A3B8";
+const DIM = "#64748B";
+const RED = "#F59E8B";
+const AMBER = "#F5C451";
+const CARD = { background: "#111B21", border: "1px solid #1f3a2e", borderRadius: 14 };
+const token = () => localStorage.getItem("token") || localStorage.getItem("access_token") || "";
+
+const money = (v) => (v == null ? null : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}K` : `$${Math.round(v)}`);
+const day = (iso) => {
+  if (!iso) return null;
+  const [y, m, d] = String(iso).slice(0, 10).split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+};
+const inDays = (iso) => {
+  if (!iso) return null;
+  const t = new Date(); const today = Date.UTC(t.getFullYear(), t.getMonth(), t.getDate());
+  const [y, m, d] = String(iso).slice(0, 10).split("-").map(Number);
+  return Math.round((Date.UTC(y, m - 1, d) - today) / 86400000);
+};
+const whenText = (iso) => {
+  const n = inDays(iso);
+  if (n == null) return "";
+  return n <= 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`;
+};
+
+export function useTodayEnabled() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    let live = true;
+    fetch(`${getApiBase()}/api/today?check=1`, { headers: { Authorization: `Bearer ${token()}` } })
+      .then((r) => r.json()).then((b) => { if (live) setOn(b?.status === "on"); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  return on;
+}
+
+function Stat({ label, value, color, sub }) {
+  return (
+    <div style={{ ...CARD, padding: "12px 18px", minWidth: 150 }}>
+      <div style={{ fontSize: 12, color: MUTED }}>{label}</div>
+      <div style={{ fontSize: 26, fontWeight: 700, color }}>{value}</div>
+      {sub ? <div style={{ fontSize: 12, color: DIM }}>{sub}</div> : null}
+    </div>
+  );
+}
+
+function DecisionTable({ rows, onOpen }) {
+  const th = { textAlign: "left", fontSize: 11.5, fontWeight: 600, letterSpacing: ".04em", textTransform: "uppercase", color: MUTED, padding: "10px 12px", borderBottom: "1px solid #22323A", background: "#0F1C22" };
+  const td = { padding: "12px", borderBottom: "1px solid #1B2A31", verticalAlign: "top", fontSize: 13.5, color: TEXT };
+  const sub = { fontSize: 12, color: MUTED, marginTop: 3 };
+  return (
+    <div style={{ ...CARD, overflowX: "auto" }}>
+      <table style={{ width: "100%", minWidth: 980, borderCollapse: "separate", borderSpacing: 0 }}>
+        <thead>
+          <tr>
+            <th scope="col" style={{ ...th, width: "22%" }}>Decision</th>
+            <th scope="col" style={{ ...th, width: "13%" }}>Runs short</th>
+            <th scope="col" style={{ ...th, width: "15%" }}>If you wait</th>
+            <th scope="col" style={{ ...th, width: "24%" }}>Best fix</th>
+            <th scope="col" style={{ ...th, width: "12%" }}>Order by</th>
+            <th scope="col" style={{ ...th, width: "14%" }}><span style={{ position: "absolute", left: -9999 }}>Open</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((g) => {
+            const fix = g.best_fix || {};
+            const part = g.partial_fix;
+            return (
+              <tr key={g.id}>
+                <th scope="row" style={{ ...td, textAlign: "left", fontWeight: 400 }}>
+                  <div style={{ fontWeight: 700, color: "#FFFFFF", fontSize: 14.5 }}>{g.title}</div>
+                  <div style={sub}>{g.parts.join(", ")}</div>
+                  {g.suppliers?.length ? <div style={sub}>{g.suppliers.join(", ")}</div> : null}
+                </th>
+                <td style={td}>
+                  <div style={{ fontWeight: 600, color: RED }}>{day(g.runs_short) || "n/a"}</div>
+                  <div style={sub}>{g.runs_short ? whenText(g.runs_short) : ""}{g.lead_part && g.parts.length > 1 ? ` · ${g.lead_part} first` : ""}</div>
+                </td>
+                <td style={td}>
+                  {g.revenue_at_risk != null ? (
+                    <>
+                      <div style={{ fontWeight: 600 }}>{money(g.revenue_at_risk)} at risk</div>
+                      <div style={sub}>{Math.round(g.line_down_days)} line-down days</div>
+                    </>
+                  ) : <div style={{ color: MUTED }}>Normal orders arrive after you run out</div>}
+                </td>
+                <td style={td}>
+                  <div style={{ fontWeight: 600, color: LIME }}>{fix.title || "Hold and watch"}</div>
+                  <div style={sub}>{fix.cost != null ? money(fix.cost) : fix.cost_note || ""}</div>
+                  {part ? <div style={sub}>Cheaper: {part.title.toLowerCase()} {money(part.cost)}, still {Math.round(part.line_down_days)} days short</div> : null}
+                </td>
+                <td style={td}>
+                  <div style={{ fontWeight: 700, color: AMBER }}>{day(g.order_by) || "n/a"}</div>
+                  <div style={sub}>{g.order_by ? whenText(g.order_by) : ""}</div>
+                </td>
+                <td style={{ ...td, textAlign: "right" }}>
+                  <button type="button" onClick={() => onOpen(g)}
+                          style={{ padding: "9px 14px", borderRadius: 10, background: LIME, color: "#0B1418", fontWeight: 700, border: "none", cursor: "pointer", fontSize: 13.5 }}>
+                    Open
+                  </button>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const STATUS_COLOR = { upcoming: AMBER, ongoing: "#E879F9", recovering: "#2EC4A6" };
+
+function Incidents({ data }) {
+  const [tab, setTab] = useState("touches_you");
+  const counts = data?.counts || {};
+  const tabs = [["touches_you", "Touches you"], ["near_suppliers", "Near your suppliers"], ["elsewhere", "Elsewhere"]];
+  const list = (data?.[tab] || []).slice(0, 6);
+  return (
+    <div style={{ ...CARD, padding: "16px 18px", display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
+        <h2 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>Live incidents</h2>
+        <span style={{ fontSize: 12, color: DIM }}>{(counts.touches_you || 0) + (counts.near_suppliers || 0) + (counts.elsewhere || 0)} active</span>
+      </div>
+      <div role="group" aria-label="Filter incidents" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        {tabs.map(([k, label]) => (
+          <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}
+                  style={{ fontSize: 12.5, fontWeight: tab === k ? 700 : 500, padding: "7px 12px", borderRadius: 999, cursor: "pointer",
+                           border: `1px solid ${tab === k ? LIME : "#2B3D45"}`, background: tab === k ? "rgba(159,214,58,.12)" : "transparent",
+                           color: tab === k ? "#C4EC7E" : MUTED }}>
+            {label} ({counts[k] || 0})
+          </button>
+        ))}
+      </div>
+      <div style={{ display: "flex", flexDirection: "column" }}>
+        {list.length ? list.map((x, i) => (
+          <div key={i} style={{ padding: "10px 0", borderBottom: i < list.length - 1 ? "1px solid #1B2A31" : "none" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
+              <b style={{ color: "#FFFFFF", fontSize: 13.5 }}>{x.name}</b>
+              <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, color: "#0B1418", background: STATUS_COLOR[x.status] || MUTED, borderRadius: 6, padding: "2px 8px", alignSelf: "flex-start" }}>
+                {x.status === "upcoming" && x.start ? day(x.start) : x.status}
+              </span>
+            </div>
+            <div style={{ fontSize: 12.5, color: MUTED, marginTop: 3 }}>
+              {[x.near ? (tab === "elsewhere" ? null : `Near ${x.near}`) : null, x.source, x.start && x.status !== "upcoming" ? `since ${day(x.start)}` : null].filter(Boolean).join(" · ")}
+            </div>
+          </div>
+        )) : <div style={{ fontSize: 13, color: DIM }}>Nothing in this group.</div>}
+      </div>
+    </div>
+  );
+}
+
+function Health({ items }) {
+  if (!items?.length) return null;
+  const fmt = (x) => (x.value == null ? "n/a" : x.unit === "%" ? `${Number(x.value).toFixed(1)}%` : `${Number(x.value).toFixed(1)} ${x.unit || ""}`.trim());
+  const chg = (x) => {
+    if (x.delta == null) return "";
+    const pts = x.unit === "%" ? "pts" : x.unit || "";
+    return `${x.delta > 0 ? "up" : "down"} ${Math.abs(Number(x.delta)).toFixed(1)} ${pts}`;
+  };
+  return (
+    <div style={{ ...CARD, padding: "16px 18px", flex: "8 1 520px", minWidth: 0 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}>
+        <h2 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>Network health</h2>
+        <span style={{ fontSize: 12, color: DIM }}>last 30 days vs prior 30</span>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
+        {items.map((x) => (
+          <div key={x.key} style={{ background: "#0F1C22", borderRadius: 10, padding: "10px 12px" }}>
+            <div style={{ fontSize: 12, color: MUTED }}>{x.label}</div>
+            <div style={{ fontSize: 20, fontWeight: 700, color: "#FFFFFF" }}>{fmt(x)}</div>
+            <div style={{ fontSize: 12, color: x.trend === "worse" ? RED : x.trend === "better" ? LIME : MUTED }}>{chg(x)}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function TodayView({ renderMap, networkStrip, headlines = [], onOpenChain, onOpenDashboard }) {
+  const [res, setRes] = useState(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    let live = true;
+    fetch(`${getApiBase()}/api/today`, { headers: { Authorization: `Bearer ${token()}` } })
+      .then((r) => r.json()).then((b) => { if (live) setRes(b); })
+      .catch(() => { if (live) setErr("Could not load today's decisions. Refresh to try again."); });
+    return () => { live = false; };
+  }, []);
+
+  if (err) return <div style={{ ...CARD, padding: 16, color: RED }}>{err}</div>;
+  if (!res) return <div style={{ ...CARD, padding: 16, color: MUTED }}>Working out today's decisions from your stock, open POs and the latest signals…</div>;
+  if (res.status === "none") return <div style={{ ...CARD, padding: 16, color: MUTED }}>{res.message}</div>;
+  if (res.status !== "ok") return <div style={{ ...CARD, padding: 16, color: MUTED }}>The Today view is not available. <button type="button" onClick={onOpenDashboard} style={{ color: LIME, background: "none", border: "none", cursor: "pointer", textDecoration: "underline" }}>Open the Dashboard</button></div>;
+
+  const h = res.headline || {};
+  const groups = res.decisions || [];
+  // Map colours: suppliers behind a decision red, behind a watching part amber.
+  const health = {};
+  for (const g of groups) for (const s of g.suppliers || []) health[s] = { status: "bad", reason: `${g.title}: ${g.parts.join(", ")}` };
+  for (const r of res.watching || []) for (const s of r.suppliers || []) if (!health[s.name]) health[s.name] = { status: "watch", reason: `Watching ${r.sku}` };
+  const title = h.decisions
+    ? `${h.decisions} decision${h.decisions === 1 ? "" : "s"} to make${h.earliest_order_by_in_days != null && h.earliest_order_by_in_days <= 0 ? " today" : ""}`
+    : "Nothing needs a decision today";
+  const open = (g) => (g.kind === "chain" ? onOpenChain?.(g.id) : onOpenDashboard?.());
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 20, color: TEXT }}>
+      {headlines.length > 0 && (
+        <div style={{ ...CARD, display: "flex", alignItems: "center", gap: 14, padding: "8px 12px", overflow: "hidden", whiteSpace: "nowrap", fontSize: 12 }}>
+          <span style={{ flexShrink: 0, padding: "3px 9px", borderRadius: 6, background: LIME, color: "#0B1418", fontWeight: 700, letterSpacing: ".06em" }}>LIVE INTEL</span>
+          {headlines.slice(0, 4).map((x, i) => (
+            <a key={i} href={x.link} target="_blank" rel="noreferrer" style={{ color: TEXT, textDecoration: "none" }}>
+              <span style={{ color: "#2EC4A6", marginRight: 6 }}>{x.source}</span>{x.title}
+            </a>
+          ))}
+        </div>
+      )}
+
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: 16 }}>
+        <div style={{ flex: "1 1 480px" }}>
+          <h2 style={{ margin: 0, fontSize: 30, lineHeight: 1.2, color: "#FFFFFF" }}>{title}</h2>
+          <div style={{ fontSize: 14, color: MUTED, marginTop: 4 }}>
+            {h.decide_parts ? `${h.decide_parts} part${h.decide_parts === 1 ? "" : "s"} behind them` : "Your parts are covered at today's lead times"}
+            {h.watching ? ` · ${h.watching} watching` : ""}{h.fine ? ` · ${h.fine} fine` : ""}
+            {res.data_as_of ? ` · stock as of ${day(res.data_as_of)}` : ""}
+          </div>
+        </div>
+        <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+          {h.revenue_at_risk_max != null && <Stat label="Revenue at risk" value={`${money(h.revenue_at_risk_max)}${h.revenue_rows > 1 ? "+" : ""}`} color={RED} sub="largest single decision" />}
+          {h.earliest_order_by && <Stat label="Earliest order-by" value={day(h.earliest_order_by)} color={AMBER} sub={whenText(h.earliest_order_by)} />}
+        </div>
+      </div>
+
+      {groups.length > 0 && (
+        <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <h3 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>Decide now</h3>
+          <DecisionTable rows={groups} onOpen={open} />
+        </section>
+      )}
+
+      <section style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "stretch" }}>
+        <div style={{ ...CARD, flex: "7 1 600px", minWidth: 0, overflow: "hidden" }}>{renderMap ? renderMap(health) : null}</div>
+        <div style={{ flex: "5 1 360px", minWidth: 0, display: "flex" }}><div style={{ flex: 1, display: "flex", flexDirection: "column" }}><Incidents data={res.incidents} /></div></div>
+      </section>
+
+      <section style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "stretch" }}>
+        {networkStrip ? <div style={{ flex: "4 1 320px", minWidth: 0 }}>{networkStrip}</div> : null}
+        <Health items={res.health} />
+      </section>
+
+      {(res.watching || []).length > 0 && (
+        <section style={{ ...CARD, padding: "14px 18px", display: "flex", flexWrap: "wrap", gap: "8px 28px", alignItems: "baseline" }}>
+          <h3 style={{ margin: 0, fontSize: 14.5, color: "#FFFFFF" }}>Watching, no action yet</h3>
+          {res.watching.map((r) => (
+            <span key={r.sku} style={{ fontSize: 13 }}><b style={{ color: "#FFFFFF" }}>{r.sku}</b> · {(r.why[0] || {}).label || "watching"}</span>
+          ))}
+        </section>
+      )}
+
+      <div style={{ fontSize: 12, color: DIM }}>
+        Every number here comes from one run of your stock, open POs and the latest signals ({day(res.generated_at)}), the same figures Early Warning and Parts at risk show.{" "}
+        <button type="button" onClick={onOpenDashboard} style={{ color: LIME, background: "none", border: "none", cursor: "pointer", padding: 0, textDecoration: "underline", fontSize: 12 }}>Open the full Dashboard</button>
+      </div>
+    </div>
+  );
+}
