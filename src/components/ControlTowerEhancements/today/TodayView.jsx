@@ -239,8 +239,7 @@ function Parked({ rows, onChanged }) {
 
 const SEV = { escalate: ["Severe", RED], act: ["Elevated", AMBER], watch: ["Watch", MUTED] };
 
-function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignalActions, onChanged }) {
-  const [openId, setOpenId] = useState(null);
+function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignalActions, onChanged, openId, setOpenId }) {
   const toggle = (id) => setOpenId((x) => (x === id ? null : id));
   const th = { textAlign: "left", fontSize: 11.5, fontWeight: 600, letterSpacing: ".04em", textTransform: "uppercase", color: MUTED, padding: "10px 12px", borderBottom: "1px solid #22323A", background: "#0F1C22" };
   const td = { padding: "12px", borderBottom: "1px solid #1B2A31", verticalAlign: "top", fontSize: 13.5, color: TEXT };
@@ -407,8 +406,20 @@ function Incidents({ data }) {
   );
 }
 
+// Moved enough to matter: 2 points on a percentage, a day on a duration, otherwise 5% of the value (Dec 22, 2026).
+const moved = (x) => {
+  if (x.delta == null) return false;
+  const d = Math.abs(Number(x.delta));
+  if (x.unit === "%") return d >= 2;
+  if (/day/i.test(x.unit || "")) return d >= 1;
+  return x.value ? d >= Math.abs(Number(x.value)) * 0.05 : d > 0;
+};
+
 function Health({ items }) {
+  const [all, setAll] = useState(false);
   if (!items?.length) return null;
+  const shown = all ? items : items.filter(moved);
+  const steady = items.length - items.filter(moved).length;
   const fmt = (x) => (x.value == null ? "n/a" : x.unit === "%" ? `${Number(x.value).toFixed(1)}%` : `${Number(x.value).toFixed(1)} ${x.unit || ""}`.trim());
   const chg = (x) => {
     if (x.delta == null) return "";
@@ -422,7 +433,7 @@ function Health({ items }) {
         <span style={{ fontSize: 12, color: DIM }}>last 30 days vs prior 30</span>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
-        {items.map((x) => (
+        {shown.map((x) => (
           <div key={x.key} style={{ background: "#0F1C22", borderRadius: 10, padding: "10px 12px" }}>
             <div style={{ fontSize: 12, color: MUTED }}>{x.label}</div>
             <div style={{ fontSize: 20, fontWeight: 700, color: "#FFFFFF" }}>{fmt(x)}</div>
@@ -430,7 +441,35 @@ function Health({ items }) {
           </div>
         ))}
       </div>
+      {!all && shown.length === 0 ? <div style={{ fontSize: 13, color: MUTED }}>All {items.length} measures steady.</div> : null}
+      {steady > 0 && (
+        <button type="button" onClick={() => setAll(!all)} style={{ all: "unset", cursor: "pointer", marginTop: 10, fontSize: 12.5, color: MUTED, textDecoration: "underline" }}>
+          {all ? "Show only what moved" : `${steady} other${steady === 1 ? "" : "s"} steady · show all`}
+        </button>
+      )}
     </div>
+  );
+}
+
+// Watch log, decision briefs and the latest run in one card with tabs, so the page ends quietly (Dec 22, 2026).
+function MoreTabs({ sections }) {
+  const tabs = [["briefs", "Decision briefs"], ["watchLog", "Watch log"], ["latestRun", "Latest simulation"]].filter(([k]) => sections[k]);
+  const [tab, setTab] = useState(tabs[0]?.[0]);
+  if (!tabs.length) return null;
+  return (
+    <section style={{ ...CARD, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+      <div role="tablist" aria-label="More" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        {tabs.map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+                  style={{ fontSize: 13, fontWeight: tab === k ? 700 : 500, padding: "7px 13px", borderRadius: 999, cursor: "pointer",
+                           border: `1px solid ${tab === k ? LIME : "#2B3D45"}`, background: tab === k ? "rgba(159,214,58,.12)" : "transparent",
+                           color: tab === k ? "#C4EC7E" : MUTED }}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" style={{ minWidth: 0 }}>{sections[tab]}</div>
+    </section>
   );
 }
 
@@ -441,6 +480,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
   const [res, setRes] = useState(null);
   const [err, setErr] = useState("");
   const [tick, setTick] = useState(0);
+  const [openId, setOpenId] = useState(null);     // the expanded row; its sites are focused on the map
   const reload = () => setTick((t) => t + 1);
   useEffect(() => {
     let live = true;
@@ -465,6 +505,8 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
     ? `${h.decisions} decision${h.decisions === 1 ? "" : "s"} to make${h.earliest_order_by_in_days != null && h.earliest_order_by_in_days <= 0 ? " today" : ""}`
     : "Nothing needs a decision today";
   const open = (g) => (g.kind === "chain" ? onOpenChain?.(g.id) : onOpenDashboard?.());
+  const openRow = groups.find((g) => g.id === openId);
+  const focus = openRow ? [...new Set([...(openRow.suppliers || []), ...((openRow.drill || {}).plants || []).map((p) => p.facility)])] : null;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20, color: TEXT }}>
@@ -505,12 +547,15 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
 
       <SinceStrip since={res.since} />
 
+      {sections.ask ? <section id="today-ask" style={{ minWidth: 0 }}>{sections.ask}</section> : null}
+
       {sections.brief ? <section style={{ minWidth: 0 }}>{sections.brief}</section> : null}
 
       {(groups.length > 0 || signals.length > 0) && (
         <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <h3 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>Decide now</h3>
-          <DecisionTable rows={groups} onOpen={open} renderActions={renderActions} signals={signals} renderSignalActions={renderSignalActions} onChanged={reload} />
+          <DecisionTable rows={groups} onOpen={open} renderActions={renderActions} signals={signals} renderSignalActions={renderSignalActions} onChanged={reload}
+                         openId={openId} setOpenId={setOpenId} />
           <Parked rows={res.parked} onChanged={reload} />
         </section>
       )}
@@ -528,7 +573,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
       {/* Two columns that end level: where (map, then the network) beside what is happening (incidents, then health). */}
       <section style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "stretch" }}>
         <div style={{ flex: "7 1 460px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
-          <div style={{ ...CARD, overflow: "hidden" }}>{renderMap ? renderMap(health) : null}</div>
+          <div style={{ ...CARD, overflow: "hidden" }}>{renderMap ? renderMap(health, focus) : null}</div>
           {networkStrip ? <div style={{ minWidth: 0 }}>{networkStrip}</div> : null}
         </div>
         <div style={{ flex: "5 1 320px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
@@ -537,23 +582,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         </div>
       </section>
 
-      {(sections.ask || sections.watchLog) && (
-        <section style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "stretch" }}>
-          {sections.ask ? <div style={{ flex: "7 1 460px", minWidth: 0 }}>{sections.ask}</div> : null}
-          {sections.watchLog ? <div style={{ flex: "5 1 320px", minWidth: 0 }}>{sections.watchLog}</div> : null}
-        </section>
-      )}
-
-      {(sections.briefs || sections.latestRun) && (
-        <section style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
-          <div>
-            <h3 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>Activity</h3>
-            <div style={{ fontSize: 13, color: MUTED }}>Every decision brief and your latest simulation run.</div>
-          </div>
-          {sections.briefs}
-          {sections.latestRun}
-        </section>
-      )}
+      <MoreTabs sections={sections} />
 
       <div style={{ fontSize: 12, color: DIM }}>
         Every number here comes from one run of your stock, open POs and the latest signals ({res.generated_at ? new Date(res.generated_at).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}), the same figures Early Warning and Parts at risk show.{" "}

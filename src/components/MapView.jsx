@@ -71,6 +71,7 @@ export default function MapView({
   boldLanes = false, // draw healthy lanes thicker and brighter (used by the Simulation tab)
   autoFit = false, // frame the camera on the facilities when they load
   fitLeft = 260, // left padding when auto-fitting (clears the legend)
+  focusSites = null, // optional [siteName]: ring these, dim the rest and frame them (Today view, Dec 22, 2026)
 }) {
   // --------------------------------------------------------------------------
   // API base (canonical, NO localhost fallback)
@@ -147,6 +148,7 @@ export default function MapView({
   // Map-intelligence refs: kept in refs so the feed fetchers (which capture closures once) always see current values.
   const nearOnlyRef = useRef(true);
   const siteHealthRef = useRef({});
+  const focusRef = useRef(null);
   const lastHazardRef = useRef({}); // { [sourceKey]: { map, features, destRef, emojiFn, titleFn } }
   const refilterRef = useRef(null);
   const applyHealthRef = useRef(null);
@@ -332,11 +334,17 @@ export default function MapView({
   const applyHealthColors = () => {
     const health = siteHealthRef.current || {};
     const has = Object.keys(health).length > 0;
+    const focus = focusRef.current;
     facilityMarkersRef.current.forEach((m, idx) => {
       const f = facilityCoordsRef.current[idx];
       if (!f) return;
       const el = m.getElement();
-      const h = health[String(f.facility).trim().toLowerCase()];
+      const key = String(f.facility).trim().toLowerCase();
+      const h = health[key];
+      // Focus never touches transform (Mapbox positions the marker with it): opacity and a ring only.
+      el.style.opacity = focus && !focus.has(key) ? "0.25" : "";
+      el.style.boxShadow = focus && focus.has(key) ? "0 0 0 3px #FFFFFF, 0 0 14px 4px rgba(255,255,255,.55)" : "";
+      el.style.zIndex = focus && focus.has(key) ? "5" : "";
       el.style.background = h && HEALTH_COLORS[h.status] ? HEALTH_COLORS[h.status] : has ? "#64748B" : "#9FD63A";
       el.title = h ? `${f.facility}: ${h.reason}` : has ? `${f.facility}: no data in your files` : "";
     });
@@ -1432,6 +1440,25 @@ export default function MapView({
     applyHealthColors();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [siteHealth]);
+
+  // Focused sites (Today view): ring them, dim the rest, and frame the camera on them. Cleared focus leaves the camera.
+  const focusKey = (focusSites || []).map((x) => String(x).trim().toLowerCase()).sort().join("|");
+  useEffect(() => {
+    focusRef.current = focusKey ? new Set(focusKey.split("|")) : null;
+    applyHealthColors();
+    const map = mapRef.current;
+    if (!map || !focusRef.current) return;
+    const pts = facilityCoordsRef.current.filter((f) => focusRef.current.has(String(f.facility).trim().toLowerCase()) && Number.isFinite(f.lat) && Number.isFinite(f.lng));
+    if (!pts.length) return;
+    try {
+      const b = new mapboxgl.LngLatBounds([pts[0].lng, pts[0].lat], [pts[0].lng, pts[0].lat]);
+      pts.forEach((f) => b.extend([f.lng, f.lat]));
+      fitToBoundsSafe(map, b, { top: 70, bottom: 70, left: fitLeft, right: 70 });
+    } catch (e) {
+      console.warn("focus fit failed:", e);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusKey]);
 
   // Shared helper: create or update a GeoJSON source and its layers once the style is ready.
   const upsertGeo = (map, id, data, layers) => {

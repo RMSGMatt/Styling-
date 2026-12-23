@@ -1953,8 +1953,9 @@ export default function ControlTower({
           {activeView === "today" && (
             <section className="mt-2">
               <TodayView
-                renderMap={(health) => (
+                renderMap={(health, focus) => (
                   <MapView
+                    focusSites={focus}
                     locationsUrl={snapshotLocationsUrl || locationsUrl || simulationHistory?.[0]?.locations_url || GLOBAL_LOCATIONS_URL}
                     onFacilitySelect={handleFacilitySelect}
                     exposedSites={exposedSites}
