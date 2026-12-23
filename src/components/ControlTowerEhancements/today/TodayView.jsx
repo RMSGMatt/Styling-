@@ -748,6 +748,8 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
     ? `${h.decisions} decision${h.decisions === 1 ? "" : "s"} to make${h.earliest_order_by_in_days != null && h.earliest_order_by_in_days <= 0 && !h.in_progress ? " today" : ""}`
     : h.in_progress ? "No new decisions" : "Nothing needs a decision today") + (h.in_progress ? ` · ${h.in_progress} in progress` : "");
   const open = (g) => (g.kind === "chain" ? onOpenChain?.(g.id) : onOpenDashboard?.());
+  const top = groups.find((g) => g.likely && g.likely.revenue_at_risk === h.revenue_likely_max);
+  const topName = top ? top.name || top.title : null;
   const mine = relevantHeadlines(headlines, res.relevance);
   const tickMine = mine.length >= 3;            // too few matches: the general feed, labelled as such
   const tick_ = tickMine ? mine : headlines;
@@ -784,7 +786,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         </div>
       )}
 
-      <div id="today-headline" style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: 16 }}>
+      <div id="today-headline" style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
         <div style={{ flex: "1 1 480px" }}>
           <h2 style={{ margin: 0, fontSize: 30, lineHeight: 1.2, color: "#FFFFFF" }}>{title}</h2>
           <div style={{ fontSize: 14, color: MUTED, marginTop: 4 }}>
@@ -796,7 +798,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         </div>
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
           {h.revenue_at_risk_max != null && (h.revenue_likely_max != null
-            ? <Stat label="Revenue at risk, likely" value={money(h.revenue_likely_max)} color={RED} sub={`up to ${money(h.revenue_at_risk_max)} if nothing arrives${h.revenue_rows > 1 ? " · largest decision" : ""}`} />
+            ? <Stat label="Revenue at risk, likely" value={money(h.revenue_likely_max)} color={RED} sub={`up to ${money(h.revenue_at_risk_max)} if nothing arrives${h.revenue_rows > 1 && topName ? ` · ${topName}, the largest` : ""}`} />
             : <Stat label="Revenue at risk" value={`Up to ${money(h.revenue_at_risk_max)}`} color={RED} sub={h.revenue_rows > 1 ? "largest of your decisions · upper bound" : "upper bound"} />)}
           {h.in_progress > 0 && <Stat label="In progress" value={String(h.in_progress)} color={h.overdue ? RED : AMBER} sub={h.overdue ? `${h.overdue} overdue` : h.closed_week ? `${h.closed_week} closed this week` : "waiting on suppliers"} />}
           {h.passed > 0
