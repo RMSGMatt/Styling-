@@ -634,6 +634,25 @@ function UnifiedAttentionPanel({ kpis, alertsOverride, hasKpiData, ctNarrative, 
 // Tour of the Control Tower (rewritten 2026-11-30 to follow the demo: what needs a decision, the network, its health,
 // the read on it, the feed, the decisions, Ask, the map, then where to go deeper). Steps whose element is not on the
 // page (no network loaded, no agents plan) are skipped.
+// Tour of the Today page (Dec 23, 2026): what needs you, the plan, a row, Start, tracking, where, ask. Steps whose
+// element is not on the page (no decisions, nothing in progress) are skipped.
+const TOUR_STEPS_TODAY = [
+  { id: "headline", target: "today-headline", position: "bottom", title: "What needs you today",
+    body: "How many decisions are open, how many are late, and the most revenue any one of them puts at risk (an upper bound: the full loss if nothing arrives)." },
+  { id: "plan", target: "today-plan", position: "bottom", title: "Today's plan",
+    body: "The decisions in a few sentences: what runs short, when, and the fix that still works." },
+  { id: "table", target: "today-table", position: "top", title: "One row per decision",
+    body: "When it runs short, what waiting costs, the best fix and the date to act by. Click a row to see why, which plants run short and every option with its cost." },
+  { id: "start", target: "today-start", position: "top", title: "Start",
+    body: "Opens a ready draft of the best fix: a request for quote, an expedite request or PO lines, filled from your data. You send it from your own email or ERP." },
+  { id: "progress", target: "today-inprogress", position: "top", title: "In progress",
+    body: "What you have acted on waits here, with its owner and expected date. It closes by itself when your next upload shows the PO or the dates." },
+  { id: "where", target: "today-map", position: "top", title: "Where",
+    body: "Your sites and live incidents sorted by how close they are. Open a row and the map shows its suppliers and plants." },
+  { id: "ask", target: "today-ask", position: "top", title: "Ask your network",
+    body: "Ask in plain words, such as what happens if a supplier is down for six weeks. FOR-C runs it and answers with dates and revenue." },
+];
+
 const TOUR_STEPS_CONTROL_TOWER = [
   { id: "band", target: "tour-band", position: "bottom", title: "What needs a decision today",
     body: "Everything waiting on you in one line: supply chains at Act, decision briefs, KPIs in the red. A teal chip is a risk you have already covered with a buffer." },
@@ -1241,6 +1260,12 @@ export default function ControlTower({
   function finishTour() {
     localStorage.setItem("forc_tour_v2_done", "true");
     setTourActive(false);
+  }
+  // The Today page's own tour, once per browser, the first time Today is shown (Dec 23, 2026).
+  const [todayTour, setTodayTour] = useState(() => localStorage.getItem("forc_tour_today_v1_done") !== "true");
+  function finishTodayTour() {
+    localStorage.setItem("forc_tour_today_v1_done", "true");
+    setTodayTour(false);
   }
 
   const handleFacilitySelect = React.useCallback((facility) => {
@@ -1907,7 +1932,7 @@ export default function ControlTower({
             <ul className="space-y-2 text-sm pt-3">
               <li>
                 <a
-                  onClick={() => { setTourActive(true); setActiveView("dashboard"); }}
+                  onClick={() => { if (todayOn) { setTodayTour(true); setActiveView("today"); } else { setTourActive(true); setActiveView("dashboard"); } }}
                   className="block cursor-pointer hover:underline"
                   style={{ color: "#9FD63A" }}
                 >
@@ -2546,6 +2571,10 @@ export default function ControlTower({
 
         </div>
       </main>
+
+      {todayTour && !embedded && activeView === "today" && (
+        <PageTour steps={TOUR_STEPS_TODAY} onFinish={finishTodayTour} onSkip={finishTodayTour} />
+      )}
 
       {tourActive && !embedded && activeView === "dashboard" && (
         <PageTour

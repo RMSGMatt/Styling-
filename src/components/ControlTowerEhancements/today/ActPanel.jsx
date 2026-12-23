@@ -167,7 +167,7 @@ export function InProgress({ rows, onChanged }) {
   const td = { padding: "12px", borderBottom: "1px solid #1B2A31", verticalAlign: "top", fontSize: 13.5, color: TEXT };
   const sub = { fontSize: 12, color: MUTED, marginTop: 3 };
   return (
-    <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+    <section id="today-inprogress" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <h3 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>In progress</h3>
       <div style={{ ...CARD, overflowX: "auto" }}>
         <table style={{ width: "100%", minWidth: 700, borderCollapse: "separate", borderSpacing: 0 }}>

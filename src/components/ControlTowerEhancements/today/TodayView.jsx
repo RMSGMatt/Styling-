@@ -85,7 +85,7 @@ const lateText = (iso) => { const n = lateDays(iso); return `${n} day${n === 1 ?
 // Options price days down added across plants; the row shows the worst single plant. Named so the two never read as one.
 const PLANT_DAYS_TIP = "Days down added up across every plant short of the part. The row above shows the worst single plant.";
 const STRETCH_SOURCE = { quotes: "live quotes", mixed: "partly live quotes", override: "your setting", default: "default assumption" };
-const STAGE_WORD = { act: ["Act", "Early Warning stage Act: confirmed across signal types; act now."], warning: ["Warning", "Early Warning stage Warning: building; prepare."] };
+const STAGE_WORD = { act: ["Urgent", "Confirmed by several kinds of signal: act now (Early Warning stage Act)."], warning: ["Building", "Signals are building: prepare (Early Warning stage Warning)."] };
 
 // Words that tie a headline to a part category (Dec 23, 2026). Countries and gateways come from the account's network.
 const CATEGORY_WORDS = {
@@ -339,7 +339,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
           </tr>
         </thead>
         <tbody>
-          {rows.map((g) => {
+          {rows.map((g, gi) => {
             const fix = g.best_fix || {};
             const part = g.partial_fix;
             const isOpen = openId === g.id;
@@ -399,7 +399,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                   {part ? <div style={sub}>Cheaper: {part.title.toLowerCase()} {money(part.cost)}, <span title={PLANT_DAYS_TIP}>still {Math.round(part.line_down_days)} plant-days short</span></div> : null}
                   {/* A visible way to act from the closed row (Dec 23, 2026): opens the row with the best fix's draft. */}
                   {g.drafts && Object.keys(g.drafts).length && !(isOpen && actId === g.id) ? (
-                    <button type="button" onClick={() => { setOpenId(g.id); setActId(g.id); }}
+                    <button type="button" id={gi === 0 ? "today-start" : undefined} onClick={() => { setOpenId(g.id); setActId(g.id); }}
                             style={{ marginTop: 8, padding: "6px 12px", borderRadius: 8, background: LIME, color: "#0B1418", fontWeight: 700, border: "none", cursor: "pointer", fontSize: 12.5 }}>
                       Start →
                     </button>
@@ -588,6 +588,59 @@ function MoreTabs({ sections }) {
   );
 }
 
+// What the page looks like while the first answer is worked out: the shape of what is coming, not a line of text.
+function Skeleton() {
+  const bar = (w, h = 14, extra = {}) => <div style={{ width: w, height: h, borderRadius: 6, background: "#16242B", ...extra }} />;
+  return (
+    <div aria-busy="true" aria-label="Loading today's decisions" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+      <style>{`@keyframes forc-sk { 0%,100% { opacity: .55 } 50% { opacity: 1 } } .forc-sk > * { animation: forc-sk 1.4s ease-in-out infinite } @media (prefers-reduced-motion: reduce) { .forc-sk > * { animation: none } }`}</style>
+      <div className="forc-sk" style={{ display: "flex", flexDirection: "column", gap: 10 }}>{bar("55%", 30)}{bar("30%")}</div>
+      <div className="forc-sk" style={{ ...CARD, padding: 18, display: "flex", flexDirection: "column", gap: 10 }}>{bar("20%", 11)}{bar("95%")}{bar("80%")}</div>
+      <div className="forc-sk" style={{ ...CARD, padding: 18, display: "flex", flexDirection: "column", gap: 18 }}>
+        {[0, 1, 2, 3].map((i) => <div key={i} style={{ display: "flex", gap: 24 }}>{bar("26%", 16)}{bar("12%", 16)}{bar("16%", 16)}{bar("22%", 16)}{bar("12%", 16)}</div>)}
+      </div>
+      <div style={{ fontSize: 13, color: MUTED }}>Working out today's decisions from your stock, open POs and the latest signals. The first load of the day can take up to half a minute.</div>
+    </div>
+  );
+}
+
+// First run, no network yet: the two ways in, not a sentence.
+function StartCard({ message, onUpload, onLoaded }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const example = async () => {
+    setBusy(true); setMsg("");
+    try {
+      const r = await fetch(`${getApiBase()}/api/network-snapshot/sample`, { method: "POST", headers: { Authorization: `Bearer ${token()}` } });
+      if (!r.ok) throw new Error();
+      onLoaded?.();
+    } catch { setMsg("Could not load the example network. Try again, or upload your files."); }
+    setBusy(false);
+  };
+  return (
+    <section style={{ ...CARD, padding: "26px 28px", display: "flex", flexDirection: "column", gap: 14, maxWidth: 760 }}>
+      <h2 style={{ margin: 0, fontSize: 24, color: "#FFFFFF" }}>See which parts need a decision today</h2>
+      <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.6, color: TEXT }}>
+        Today reads your stock, open POs and the latest supply signals, and lists each decision with when it runs short, what waiting costs and the cheapest fix, ready to send.
+      </p>
+      <ol style={{ margin: 0, paddingLeft: 20, fontSize: 14, lineHeight: 1.7, color: MUTED }}>
+        <li>Load your network: your own files, or the example network to look around first.</li>
+        <li>Open a row and press Start to get a drafted request for quote, expedite or order.</li>
+        <li>Send it from your own email or ERP; Today tracks it until your data shows it done.</li>
+      </ol>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+        <button type="button" disabled={busy} onClick={example} style={{ padding: "11px 16px", borderRadius: 10, background: LIME, color: "#0B1418", fontWeight: 700, border: "none", cursor: "pointer", fontSize: 14 }}>
+          {busy ? "Loading the example…" : "Try the example network"}
+        </button>
+        <button type="button" onClick={onUpload} style={{ padding: "11px 16px", borderRadius: 10, background: "transparent", color: TEXT, fontWeight: 700, border: "1px solid #2B3D45", cursor: "pointer", fontSize: 14 }}>
+          Upload your files
+        </button>
+      </div>
+      {msg ? <div style={{ fontSize: 13, color: RED }}>{msg}</div> : null}
+    </section>
+  );
+}
+
 // `sections` are the Dashboard's own components, passed in by ControlTower so both pages show the same thing
 // (Dec 22, 2026): brief (the network read and the items with Brief buttons), ask, watchLog, briefs, latestRun.
 export default function TodayView({ renderMap, networkStrip, headlines = [], onOpenChain, onOpenDashboard, sections = {},
@@ -598,16 +651,28 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
   const [openId, setOpenId] = useState(null);     // the expanded row; its sites are focused on the map
   const reload = () => setTick((t) => t + 1);
   useEffect(() => {
-    let live = true;
-    fetch(`${getApiBase()}/api/today`, { headers: { Authorization: `Bearer ${token()}` } })
-      .then((r) => r.json()).then((b) => { if (live) setRes(b); })
-      .catch(() => { if (live) setErr("Could not load today's decisions. Refresh to try again."); });
+    let live = true, fresh = false;
+    const hd = { headers: { Authorization: `Bearer ${token()}` } };
+    // First load: the last result at once (marked Updating…), then today's. A reload after an action skips the old
+    // one, so a row the buyer just moved does not flash back (Dec 23, 2026).
+    if (tick === 0) {
+      fetch(`${getApiBase()}/api/today?cached=1`, hd).then((r) => r.json())
+        .then((b) => { if (live && !fresh && b?.status === "ok") setRes(b); }).catch(() => {});
+    }
+    const load = (n) => fetch(`${getApiBase()}/api/today`, hd).then((r) => r.json())
+      .then((b) => { fresh = true; if (live) { setRes(b); setErr(""); } })
+      .catch(() => {
+        // The server may be waking or restarting: try twice more before saying so.
+        if (live && n < 2) setTimeout(() => live && load(n + 1), 15000);
+        else if (live) setErr("Could not load today's decisions. The server may be restarting: refresh in a minute.");
+      });
+    load(0);
     return () => { live = false; };
   }, [tick]);
 
-  if (err) return <div style={{ ...CARD, padding: 16, color: RED }}>{err}</div>;
-  if (!res) return <div style={{ ...CARD, padding: 16, color: MUTED }}>Working out today's decisions from your stock, open POs and the latest signals…</div>;
-  if (res.status === "none") return <div style={{ ...CARD, padding: 16, color: MUTED }}>{res.message}</div>;
+  if (err && !res) return <div style={{ ...CARD, padding: 16, color: RED }}>{err}</div>;
+  if (!res) return <Skeleton />;
+  if (res.status === "none") return <StartCard message={res.message} onUpload={onOpenDashboard} onLoaded={() => { setRes(null); reload(); }} />;
   if (res.status !== "ok") return <div style={{ ...CARD, padding: 16, color: MUTED }}>The Today view is not available. <button type="button" onClick={onOpenDashboard} style={{ color: LIME, background: "none", border: "none", cursor: "pointer", textDecoration: "underline" }}>Open the Dashboard</button></div>;
 
   const h = res.headline || {};
@@ -656,13 +721,14 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         </div>
       )}
 
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: 16 }}>
+      <div id="today-headline" style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: 16 }}>
         <div style={{ flex: "1 1 480px" }}>
           <h2 style={{ margin: 0, fontSize: 30, lineHeight: 1.2, color: "#FFFFFF" }}>{title}</h2>
           <div style={{ fontSize: 14, color: MUTED, marginTop: 4 }}>
             {h.decide_parts ? `${h.decide_parts} purchased part${h.decide_parts === 1 ? "" : "s"} behind them` : "Your parts are covered at today's lead times"}
             {h.watching ? ` · ${h.watching} watching` : ""}{h.fine ? ` · ${h.fine} fine` : ""}
             {res.data_as_of ? ` · stock as of ${day(res.data_as_of)}` : ""}
+            {res.cached ? <span title="Showing your last result while today's is worked out" style={{ marginLeft: 10, fontSize: 12, fontWeight: 600, color: "#0B1418", background: AMBER, borderRadius: 6, padding: "2px 8px" }}>Updating…</span> : null}
           </div>
         </div>
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
@@ -677,7 +743,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
       <SinceStrip since={res.since} />
 
       {read ? (
-        <section style={{ ...CARD, padding: "14px 18px", borderColor: "rgba(159,214,58,.35)" }}>
+        <section id="today-plan" style={{ ...CARD, padding: "14px 18px", borderColor: "rgba(159,214,58,.35)" }}>
           <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".1em", color: LIME, marginBottom: 6 }}>TODAY'S PLAN</div>
           <div style={{ fontSize: 14.5, lineHeight: 1.55, color: TEXT }}>{read}</div>
         </section>
@@ -685,7 +751,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
 
 
       {(groups.length > 0 || signals.length > 0) && (
-        <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <section id="today-table" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <h3 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>Decide now</h3>
           <DecisionTable rows={groups} onOpen={open} renderActions={renderActions} signals={signals} renderSignalActions={renderSignalActions} onChanged={reload}
                          openId={openId} setOpenId={setOpenId} />
@@ -712,7 +778,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
       )}
 
       {/* Two columns that end level: where (map, then the network) beside what is happening (incidents, then health). */}
-      <section style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start" }}>
+      <section id="today-map" style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start" }}>
         <div style={{ flex: "7 1 460px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
           <div style={{ ...CARD, overflow: "hidden" }}>{renderMap ? renderMap(health, focus) : null}</div>
           {networkStrip ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{networkStrip}</div> : null}
