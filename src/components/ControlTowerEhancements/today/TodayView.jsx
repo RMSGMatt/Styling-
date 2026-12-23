@@ -9,6 +9,7 @@
  */
 import React, { useEffect, useState } from "react";
 import { getApiBase } from "../../../config/apiBase";
+import { ActPanel, InProgress, Closed } from "./ActPanel";
 
 const LIME = "#9FD63A";
 const TEXT = "#E2E8F0";
@@ -272,6 +273,7 @@ function SinceStrip({ since }) {
   for (const x of since.passed) bits.push(`${nm(x.title)}: now late`);
   for (const x of since.earlier) bits.push(`${nm(x.title)}: order-by moved up to ${day(x.to)}`);
   if (since.incidents.length) bits.push(`${since.incidents.length} new incident${since.incidents.length === 1 ? "" : "s"} near you (${since.incidents.slice(0, 2).join("; ")}${since.incidents.length > 2 ? "…" : ""})`);
+  for (const x of since.closed || []) bits.push(`${x.title}: ${x.by === "data" ? "covered, confirmed by your data" : "marked done"}`);
   if (since.resolved.length) bits.push(`${since.resolved.length} off the list (${since.resolved.map((x) => x.title).join(", ")})`);
   return (
     <div style={{ ...CARD, padding: "10px 16px", fontSize: 13.5, color: TEXT, borderColor: bits.length ? "#3A4A2A" : "#1f3a2e" }}>
@@ -315,7 +317,8 @@ function Parked({ rows, onChanged }) {
 const SEV = { escalate: ["Severe", RED], act: ["Elevated", AMBER], watch: ["Watch", MUTED] };
 
 function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignalActions, onChanged, openId, setOpenId }) {
-  const toggle = (id) => setOpenId((x) => (x === id ? null : id));
+  const toggle = (id) => { setOpenId((x) => (x === id ? null : id)); setActId(null); };
+  const [actId, setActId] = useState(null);       // the opened row whose Act panel is showing
   const [showSignals, setShowSignals] = useState(false);
   const elevated = signals.filter((x) => x.severity === "escalate" || x.severity === "act").length;
   const th = { textAlign: "left", fontSize: 11.5, fontWeight: 600, letterSpacing: ".04em", textTransform: "uppercase", color: MUTED, padding: "10px 12px", borderBottom: "1px solid #22323A", background: "#0F1C22" };
@@ -414,6 +417,12 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                   <td colSpan={5} style={{ ...td, padding: "4px 18px 20px 30px" }}>
                     <Drill g={g} />
                     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginTop: 16, paddingTop: 14, borderTop: "1px solid #22323A" }}>
+                      {g.drafts && Object.keys(g.drafts).length && actId !== g.id ? (
+                        <button type="button" onClick={() => setActId(g.id)}
+                                style={{ padding: "9px 15px", borderRadius: 10, background: LIME, color: "#0B1418", fontWeight: 700, border: "none", cursor: "pointer", fontSize: 13.5 }}>
+                          Act on this
+                        </button>
+                      ) : null}
                       <RowMarker g={g} onChanged={onChanged} />
                       <span style={{ flex: 1 }} />
                       {renderActions ? renderActions(g) : null}
@@ -422,6 +431,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                         {g.kind === "chain" ? "Early Warning ›" : "Dashboard ›"}
                       </button>
                     </div>
+                    {actId === g.id ? <ActPanel g={g} onDone={() => { setActId(null); setOpenId(null); onChanged?.(); }} onCancel={() => setActId(null)} /> : null}
                   </td>
                 </tr>
               )}
@@ -599,14 +609,18 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
   const health = {};
   for (const g of groups) for (const s of g.suppliers || []) health[s] = { status: "bad", reason: `${g.title}: ${g.parts.join(", ")}` };
   for (const r of res.watching || []) for (const s of r.suppliers || []) if (!health[s.name]) health[s.name] = { status: "watch", reason: `Watching ${r.sku}` };
-  const title = h.decisions
-    ? `${h.decisions} decision${h.decisions === 1 ? "" : "s"} to make${h.earliest_order_by_in_days != null && h.earliest_order_by_in_days <= 0 ? " today" : ""}`
-    : "Nothing needs a decision today";
+  const title = (h.decisions
+    ? `${h.decisions} decision${h.decisions === 1 ? "" : "s"} to make${h.earliest_order_by_in_days != null && h.earliest_order_by_in_days <= 0 && !h.in_progress ? " today" : ""}`
+    : h.in_progress ? "No new decisions" : "Nothing needs a decision today") + (h.in_progress ? ` · ${h.in_progress} in progress` : "");
   const open = (g) => (g.kind === "chain" ? onOpenChain?.(g.id) : onOpenDashboard?.());
   const mine = relevantHeadlines(headlines, res.relevance);
   const tickMine = mine.length >= 3;            // too few matches: the general feed, labelled as such
   const tick_ = tickMine ? mine : headlines;
-  const read = decisionRead(groups);
+  const inProg = res.in_progress || [];
+  const late = inProg.filter((a) => a.state === "overdue");
+  const read = [decisionRead(groups), inProg.length
+    ? `${inProg.length} action${inProg.length === 1 ? " is" : "s are"} in progress${late.length ? `; ${late.map((a) => a.title).join(" and ")} ${late.length === 1 ? "is" : "are"} past the expected date, so chase or try another option` : ""}.`
+    : ""].filter(Boolean).join(" ");
   const openRow = groups.find((g) => g.id === openId);
   const focus = openRow ? [...new Set([...(openRow.suppliers || []), ...((openRow.drill || {}).plants || []).map((p) => p.facility)])] : null;
 
@@ -646,6 +660,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         </div>
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
           {h.revenue_at_risk_max != null && <Stat label="Revenue at risk" value={`Up to ${money(h.revenue_at_risk_max)}`} color={RED} sub={h.revenue_rows > 1 ? "largest of your decisions · upper bound" : "upper bound"} />}
+          {h.in_progress > 0 && <Stat label="In progress" value={String(h.in_progress)} color={h.overdue ? RED : AMBER} sub={h.overdue ? `${h.overdue} overdue` : h.closed_week ? `${h.closed_week} closed this week` : "waiting on suppliers"} />}
           {h.passed > 0
             ? <Stat label="Order-by dates" value={`${h.passed} late`} color={RED} sub="act on these first" />
             : h.earliest_order_by && <Stat label="Earliest order-by" value={day(h.earliest_order_by)} color={AMBER} sub={whenText(h.earliest_order_by)} />}
@@ -671,6 +686,9 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         </section>
       )}
       {groups.length === 0 && signals.length === 0 && (res.parked || []).length > 0 && <Parked rows={res.parked} onChanged={reload} />}
+
+      <InProgress rows={res.in_progress} onChanged={reload} />
+      <Closed rows={res.closed} />
 
       {/* How the network is running sits under the decisions: the plan above already says what to do (Dec 23, 2026). */}
       {sections.brief ? <section className="forc-today-slot" style={{ minWidth: 0 }}>{sections.brief}</section> : null}
