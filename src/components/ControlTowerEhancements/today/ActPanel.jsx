@@ -107,6 +107,9 @@ export function ActPanel({ g, onDone, onCancel }) {
         <div role="tabpanel" style={{ flex: "3 1 420px", minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ fontSize: 13 }}><span style={{ color: MUTED }}>To:</span> {d.to}</div>
           {d.body ? <div style={{ fontSize: 13 }}><span style={{ color: MUTED }}>Subject:</span> <b style={{ color: "#FFFFFF" }}>{d.subject}</b></div> : null}
+          {d.note ? (
+            <div role="note" style={{ fontSize: 13, color: "#0B1418", background: AMBER, borderRadius: 9, padding: "8px 12px", fontWeight: 600 }}>{d.note}</div>
+          ) : null}
           <Lines cols={d.columns} rows={d.lines} />
           {d.body ? (
             <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12, color: MUTED }}>
