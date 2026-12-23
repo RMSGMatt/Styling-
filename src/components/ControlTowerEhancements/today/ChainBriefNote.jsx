@@ -9,7 +9,7 @@ import BriefButton from "../briefs/BriefButton";
 import { latestBriefFor, useBriefs } from "../briefs/briefStore";
 
 const MUTED = "#94A3B8";
-const DIM = "#64748B";
+const DIM = "#7F8FA4";   // was #64748B (3.4:1); 4.9:1 or better on every Today background (Dec 23, 2026)
 const AMBER = "#F5C451";
 const OLD_DAYS = 3;
 

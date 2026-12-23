@@ -14,7 +14,7 @@ import { ActPanel, InProgress, Closed } from "./ActPanel";
 const LIME = "#9FD63A";
 const TEXT = "#E2E8F0";
 const MUTED = "#94A3B8";
-const DIM = "#64748B";
+const DIM = "#7F8FA4";   // was #64748B (3.4:1); 4.9:1 or better on every Today background (Dec 23, 2026)
 const RED = "#F59E8B";
 const AMBER = "#F5C451";
 const CARD = { background: "#111B21", border: "1px solid #1f3a2e", borderRadius: 14 };
@@ -98,6 +98,22 @@ function Stat({ label, value, color, sub }) {
 const BASIS_TEXT = {
   bom: "Upper bound: every finished good that uses a short part loses its full daily revenue for each day it would be down. Allocation, substitutes and catch-up production usually make the real loss smaller.",
 };
+// An explanation that keyboard and touch users can open too, not only a mouse hover (Dec 23, 2026).
+function Tip({ text, label = "ⓘ" }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span style={{ position: "relative", display: "inline-block" }}>
+      <button type="button" aria-label="Explain" aria-expanded={open} title={text} onClick={(e) => { e.stopPropagation(); setOpen(!open); }}
+              style={{ all: "unset", cursor: "help", color: DIM, fontWeight: 400, padding: "0 2px" }}>{label}</button>
+      {open ? (
+        <span role="note" style={{ position: "absolute", zIndex: 20, left: 0, top: "1.6em", width: 280, background: "#0D181D", border: "1px solid #2B3D45",
+                                   borderRadius: 8, padding: "8px 10px", fontSize: 12, fontWeight: 400, lineHeight: 1.45, color: TEXT, whiteSpace: "normal",
+                                   textTransform: "none", letterSpacing: 0, textAlign: "left" }}>{text}</span>
+      ) : null}
+    </span>
+  );
+}
+
 const likelyText = (share) =>
   `Likely: assumes suppliers on allocation keep shipping ${Math.round(share * 100)}% of your usual volume, so you are short ${Math.round((1 - share) * 100)}% of the time the upper bound counts. The upper bound assumes nothing arrives for the whole quoted stretch. Change the share under Stress tests, Cost settings (Allocation share %).`;
 const basisText = (b) => BASIS_TEXT[b] || "Upper bound from Early Warning's model: daily revenue of the affected products times the days they would be down.";
@@ -224,7 +240,7 @@ function Drill({ g }) {
       </div>
       <div>
         <h4 style={h3}>Options (best fix: the cheapest that closes the gap)</h4>
-        <MiniTable cols={[["opt", "Option"], ["cost", "Cost"], ["left", <span title={PLANT_DAYS_TIP}>Plant-days down ⓘ</span>, "right"], ["last", "Last date it works"], ["risk", "Watch out for"]]}
+        <MiniTable cols={[["opt", "Option"], ["cost", "Cost"], ["left", <span>Plant-days down <Tip text={PLANT_DAYS_TIP} /></span>, "right"], ["last", "Last date it works"], ["risk", "Watch out for"]]}
           rows={(d.options || []).filter((o) => o.key !== "hold" || o.feasible).map((o) => ({
             _style: o.best ? { background: "rgba(159,214,58,.07)" } : null,
             opt: <div><b style={{ color: o.best ? LIME : "#FFFFFF" }}>{o.title}</b>{o.best ? <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: "#0B1418", background: LIME, borderRadius: 6, padding: "1px 6px" }}>Best fix</span> : null}
@@ -427,7 +443,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                         // Likely first, the upper bound beside it (Dec 23, 2026).
                         <>
                           <div style={{ fontWeight: 600 }} title={likelyText(g.likely.share)}>
-                            Likely {money(g.likely.revenue_at_risk)} at risk <span aria-label={likelyText(g.likely.share)} style={{ color: DIM, fontWeight: 400, cursor: "help" }}>ⓘ</span>
+                            Likely {money(g.likely.revenue_at_risk)} at risk <Tip text={likelyText(g.likely.share)} />
                           </div>
                           <div style={sub}>
                             {g.likely.worst_days_down != null ? `About ${Math.round(g.likely.worst_days_down)} days down${g.sites_short ? ` at ${g.sites_short} plant${g.sites_short === 1 ? "" : "s"}` : ""}` : ""}
@@ -439,7 +455,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                       ) : (
                         <>
                           <div style={{ fontWeight: 600 }} title={basisText(g.revenue_basis)}>
-                            Up to {money(g.revenue_at_risk)} at risk <span aria-label={basisText(g.revenue_basis)} style={{ color: DIM, fontWeight: 400, cursor: "help" }}>ⓘ</span>
+                            Up to {money(g.revenue_at_risk)} at risk <Tip text={basisText(g.revenue_basis)} />
                           </div>
                           <div style={sub}>
                             {g.worst_days_down != null
@@ -712,6 +728,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
   const [err, setErr] = useState("");
   const [tick, setTick] = useState(0);
   const [openId, setOpenId] = useState(null);     // the expanded row; its sites are focused on the map
+  const [tickerPaused, setTickerPaused] = useState(false);
   const reload = () => setTick((t) => t + 1);
   useEffect(() => {
     let live = true, fresh = false;
@@ -762,7 +779,8 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
   const focus = openRow ? [...new Set([...(openRow.suppliers || []), ...((openRow.drill || {}).plants || []).map((p) => p.facility)])] : null;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20, color: TEXT }}>
+    <div className="forc-today" style={{ display: "flex", flexDirection: "column", gap: 20, color: TEXT }}>
+      <style>{`.forc-today :focus-visible{outline:2px solid #9FD63A !important;outline-offset:2px;border-radius:4px}`}</style>
       {/* The Dashboard's components bring their own outer margins; on Today the page's gap does the spacing (Dec 22, 2026). */}
       <style>{`.forc-today-slot > * { margin-top: 0 !important; margin-bottom: 0 !important; } .forc-today-slot:empty { display: none; }`}</style>
       {tick_.length > 0 && (
@@ -774,15 +792,23 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
           {/* The Dashboard's ticker: every headline, about 35 px a second, paused on hover (Dec 22, 2026). */}
           <div style={{ overflow: "hidden", flex: 1, minWidth: 0 }}>
             <div className="forc-today-ticker" style={{ display: "inline-flex", gap: 48, whiteSpace: "nowrap",
+              animationPlayState: tickerPaused ? "paused" : undefined,
               animation: `forc-today-ticker ${Math.max(60, Math.round(tick_.reduce((n, x) => n + String(x.source || "").length + String(x.title || "").length, 0) * 0.17 + tick_.length * 1.4))}s linear infinite` }}>
               {[...tick_, ...tick_].map((x, i) => (
-                <a key={i} href={x.link} target="_blank" rel="noreferrer" style={{ color: TEXT, textDecoration: "none", flexShrink: 0 }}>
+                <a key={i} href={x.link} target="_blank" rel="noreferrer" style={{ color: TEXT, textDecoration: "none", flexShrink: 0 }}
+                   aria-hidden={i >= tick_.length ? "true" : undefined} tabIndex={i >= tick_.length ? -1 : undefined}>
                   <span style={{ color: "#2EC4A6", marginRight: 6 }}>{x.source}</span>{x.title}
                 </a>
               ))}
             </div>
           </div>
-          <style>{`@keyframes forc-today-ticker { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } } .forc-today-ticker:hover { animation-play-state: paused !important; } @media (prefers-reduced-motion: reduce) { .forc-today-ticker { animation: none !important; } }`}</style>
+          {/* Moving content needs a way to stop it (WCAG 2.2.2), Dec 23, 2026. */}
+          <button type="button" onClick={() => setTickerPaused(!tickerPaused)} aria-pressed={tickerPaused}
+                  aria-label={tickerPaused ? "Play the news ticker" : "Pause the news ticker"}
+                  style={{ flexShrink: 0, padding: "3px 9px", borderRadius: 6, background: "transparent", color: MUTED, border: "1px solid #2B3D45", cursor: "pointer", fontSize: 12 }}>
+            {tickerPaused ? "Play" : "Pause"}
+          </button>
+          <style>{`@keyframes forc-today-ticker { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } } .forc-today-ticker:hover, .forc-today-ticker:focus-within { animation-play-state: paused !important; } @media (prefers-reduced-motion: reduce) { .forc-today-ticker { animation: none !important; } }`}</style>
         </div>
       )}
 

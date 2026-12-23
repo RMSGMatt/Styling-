@@ -13,7 +13,7 @@ import { getApiBase } from "../../../config/apiBase";
 const LIME = "#9FD63A";
 const TEXT = "#E2E8F0";
 const MUTED = "#94A3B8";
-const DIM = "#64748B";
+const DIM = "#7F8FA4";   // was #64748B (3.4:1); 4.9:1 or better on every Today background (Dec 23, 2026)
 const RED = "#F59E8B";
 const AMBER = "#F5C451";
 const TEAL = "#2EC4A6";
