@@ -17,6 +17,7 @@ const FIELDS = [
   ["alt_price_premium_pct", "Alternate price premium %", "Extra paid per unit from a second source"],
   ["qualification_cost", "Qualification cost $", "One-off cost to qualify a second source"],
   ["qualification_weeks", "Qualification weeks", "Time before a second source can ship"],
+  ["allocation_share_pct", "Allocation share %", "Share of your usual volume a supplier on allocation still ships. Sets the likely figure on the Today page (default 70)"],
 ];
 const input = { width: "100%", background: "#0B1220", color: TEXT, border: `1px solid ${LINE}`, borderRadius: 6, padding: "5px 7px", fontSize: 13 };
 const str = (v) => (v == null ? "" : String(v));

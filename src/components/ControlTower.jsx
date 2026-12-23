@@ -638,7 +638,7 @@ function UnifiedAttentionPanel({ kpis, alertsOverride, hasKpiData, ctNarrative, 
 // element is not on the page (no decisions, nothing in progress) are skipped.
 const TOUR_STEPS_TODAY = [
   { id: "headline", target: "today-headline", position: "bottom", title: "What needs you today",
-    body: "How many decisions are open, how many are late, and the most revenue any one of them puts at risk (an upper bound: the full loss if nothing arrives)." },
+    body: "How many decisions are open, how many are late, and the likely revenue at risk on the largest one, with the upper bound (nothing arrives at all) beside it." },
   { id: "plan", target: "today-plan", position: "bottom", title: "Today's plan",
     body: "The decisions in a few sentences: what runs short, when, and the fix that still works." },
   { id: "table", target: "today-table", position: "top", title: "One row per decision",

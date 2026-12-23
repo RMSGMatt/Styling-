@@ -76,6 +76,8 @@ function Stat({ label, value, color, sub }) {
 const BASIS_TEXT = {
   bom: "Upper bound: every finished good that uses a short part loses its full daily revenue for each day it would be down. Allocation, substitutes and catch-up production usually make the real loss smaller.",
 };
+const likelyText = (share) =>
+  `Likely: assumes suppliers on allocation keep shipping ${Math.round(share * 100)}% of your usual volume, so you are short ${Math.round((1 - share) * 100)}% of the time the upper bound counts. The upper bound assumes nothing arrives for the whole quoted stretch. Change the share under Stress tests, Cost settings (Allocation share %).`;
 const basisText = (b) => BASIS_TEXT[b] || "Upper bound from Early Warning's model: daily revenue of the affected products times the days they would be down.";
 
 // Plain words for the row (Dec 23, 2026): what runs short and when, not the product's stage names.
@@ -120,7 +122,14 @@ function decisionRead(groups) {
     out.push(`${g.name || g.title} runs short on ${day(g.runs_short)}; ${(g.best_fix?.title || "act").toLowerCase()} by ${day(g.order_by)}${g.best_fix?.cost != null ? ` (${money(g.best_fix.cost)})` : ""}.`);
   }
   const own = groups.find((g) => g.kind === "own_plan");
-  if (own) out.push(`${own.parts.length} part${own.parts.length === 1 ? "" : "s"} need${own.parts.length === 1 ? "s" : ""} ${own.order_by_passed ? "expediting now" : `ordering by ${day(own.order_by)}`}: normal orders arrive after you run out, ${own.lead_part} first on ${day(own.runs_short)}.`);
+  if (own) {
+    const n = own.parts.length, s = n === 1 ? "" : "s";
+    const fixKey = own.best_fix?.key;
+    const how = fixKey === "spot" ? "a broker buy covers most of the gap, then order to restart normal supply"
+      : fixKey === "expedite" ? "expedite the late POs, then order to restart normal supply"
+      : own.order_by_passed ? "expedite now" : `order by ${day(own.order_by)}`;
+    out.push(`${n} part${s} run${n === 1 ? "s" : ""} out before a normal order can arrive, ${own.lead_part} first on ${day(own.runs_short)}: ${how}.`);
+  }
   for (const g of groups.filter((x) => x.kind === "incident")) out.push(`${g.title}: confirm the impact with ${g.suppliers.join(", ") || "the supplier"} today.`);
   return out.join(" ");
 }
@@ -377,14 +386,31 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                 <td style={td}>
                   {g.revenue_at_risk != null ? (
                     <>
-                      <div style={{ fontWeight: 600 }} title={basisText(g.revenue_basis)}>
-                        Up to {money(g.revenue_at_risk)} at risk <span aria-label={basisText(g.revenue_basis)} style={{ color: DIM, fontWeight: 400, cursor: "help" }}>ⓘ</span>
-                      </div>
-                      <div style={sub}>
-                        {g.worst_days_down != null
-                          ? `Up to ${Math.round(g.worst_days_down)} days down${g.sites_short ? ` at ${g.sites_short} plant${g.sites_short === 1 ? "" : "s"}` : ""}`
-                          : `${Math.round(g.line_down_days)} line-down days`}
-                      </div>
+                      {g.likely ? (
+                        // Likely first, the upper bound beside it (Dec 23, 2026).
+                        <>
+                          <div style={{ fontWeight: 600 }} title={likelyText(g.likely.share)}>
+                            Likely {money(g.likely.revenue_at_risk)} at risk <span aria-label={likelyText(g.likely.share)} style={{ color: DIM, fontWeight: 400, cursor: "help" }}>ⓘ</span>
+                          </div>
+                          <div style={sub}>
+                            {g.likely.worst_days_down != null ? `About ${Math.round(g.likely.worst_days_down)} days down${g.sites_short ? ` at ${g.sites_short} plant${g.sites_short === 1 ? "" : "s"}` : ""}` : ""}
+                          </div>
+                          <div style={{ ...sub, color: DIM }} title={basisText(g.revenue_basis)}>
+                            Up to {money(g.revenue_at_risk)} and {Math.round(g.worst_days_down || 0)} days if nothing arrives
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div style={{ fontWeight: 600 }} title={basisText(g.revenue_basis)}>
+                            Up to {money(g.revenue_at_risk)} at risk <span aria-label={basisText(g.revenue_basis)} style={{ color: DIM, fontWeight: 400, cursor: "help" }}>ⓘ</span>
+                          </div>
+                          <div style={sub}>
+                            {g.worst_days_down != null
+                              ? `Up to ${Math.round(g.worst_days_down)} days down${g.sites_short ? ` at ${g.sites_short} plant${g.sites_short === 1 ? "" : "s"}` : ""}`
+                              : `${Math.round(g.line_down_days)} line-down days`}
+                          </div>
+                        </>
+                      )}
                       {g.stretch?.sku && g.stretch.quoted_weeks ? (
                         <div style={{ ...sub, color: DIM }}>Driven by {g.stretch.sku}: quoted {g.stretch.quoted_weeks} weeks vs {g.stretch.usual_weeks} usual</div>
                       ) : g.stretch?.weeks ? (
@@ -732,7 +758,9 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
           </div>
         </div>
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-          {h.revenue_at_risk_max != null && <Stat label="Revenue at risk" value={`Up to ${money(h.revenue_at_risk_max)}`} color={RED} sub={h.revenue_rows > 1 ? "largest of your decisions · upper bound" : "upper bound"} />}
+          {h.revenue_at_risk_max != null && (h.revenue_likely_max != null
+            ? <Stat label="Revenue at risk, likely" value={money(h.revenue_likely_max)} color={RED} sub={`up to ${money(h.revenue_at_risk_max)} if nothing arrives${h.revenue_rows > 1 ? " · largest decision" : ""}`} />
+            : <Stat label="Revenue at risk" value={`Up to ${money(h.revenue_at_risk_max)}`} color={RED} sub={h.revenue_rows > 1 ? "largest of your decisions · upper bound" : "upper bound"} />)}
           {h.in_progress > 0 && <Stat label="In progress" value={String(h.in_progress)} color={h.overdue ? RED : AMBER} sub={h.overdue ? `${h.overdue} overdue` : h.closed_week ? `${h.closed_week} closed this week` : "waiting on suppliers"} />}
           {h.passed > 0
             ? <Stat label="Order-by dates" value={`${h.passed} late`} color={RED} sub="act on these first" />
