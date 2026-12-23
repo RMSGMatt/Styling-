@@ -64,9 +64,83 @@ const BASIS_TEXT = {
 };
 const basisText = (b) => BASIS_TEXT[b] || "Upper bound from Early Warning's model: daily revenue of the affected products times the days they would be down.";
 
+const fmtDays = (v) => (v == null ? "n/a" : `${Math.round(v)} day${Math.round(v) === 1 ? "" : "s"}`);
+const STATE_COLOR = { surge: RED, tightening: AMBER, easing: LIME, stable: MUTED, none: MUTED };
+
+function MiniTable({ cols, rows }) {
+  const th = { textAlign: "left", fontSize: 11, fontWeight: 600, letterSpacing: ".04em", textTransform: "uppercase", color: DIM, padding: "6px 10px", borderBottom: "1px solid #22323A" };
+  const td = { padding: "8px 10px", borderBottom: "1px solid #18262C", fontSize: 13, color: TEXT, verticalAlign: "top" };
+  return (
+    <table style={{ width: "100%", borderCollapse: "collapse" }}>
+      <thead><tr>{cols.map((c) => <th key={c[0]} scope="col" style={{ ...th, textAlign: c[2] || "left" }}>{c[1]}</th>)}</tr></thead>
+      <tbody>{rows.map((r, i) => <tr key={i} style={r._style}>{cols.map((c) => <td key={c[0]} style={{ ...td, textAlign: c[2] || "left" }}>{r[c[0]]}</td>)}</tr>)}</tbody>
+    </table>
+  );
+}
+
+// What a row opens to (Dec 22, 2026): why, where it runs short, and every option with the last date it still works.
+function Drill({ g }) {
+  const d = g.drill || {};
+  const h3 = { margin: "0 0 8px", fontSize: 12, fontWeight: 700, letterSpacing: ".05em", textTransform: "uppercase", color: MUTED };
+  if (g.kind !== "chain") {
+    return (
+      <div>
+        <h4 style={h3}>{g.kind === "own_plan" ? "Each part: order by its own date" : "Parts behind this incident"}</h4>
+        <MiniTable cols={[["sku", "Part"], ["cover", "Cover with open POs"], ["lead", "Lead time"], ["out", "Runs out"], ["ob", "Order by"], ["sup", "Supplier"]]}
+          rows={(d.parts || []).map((p) => ({
+            sku: <b>{p.sku}</b>, cover: fmtDays(p.days_cover), lead: fmtDays(p.lead_days), out: day(p.runs_out) || "n/a",
+            ob: p.order_by ? <span style={{ color: p.order_by_passed ? RED : AMBER, fontWeight: 600 }}>{p.order_by_passed ? `Passed ${day(p.order_by)}` : day(p.order_by)}</span> : "n/a",
+            sup: p.suppliers.join(", ") || "n/a" }))} />
+      </div>
+    );
+  }
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 24 }}>
+        <div style={{ flex: "1 1 300px", minWidth: 0 }}>
+          <h4 style={h3}>Why it is at {g.stage === "act" ? "Act" : g.stage}</h4>
+          {d.headline ? <div style={{ fontSize: 13.5, color: TEXT, marginBottom: 8 }}>{d.headline}</div> : null}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
+            {(d.tiers || []).map((t) => (
+              <span key={t.label} style={{ fontSize: 12, padding: "3px 9px", borderRadius: 999, border: "1px solid #2B3D45", color: STATE_COLOR[t.state] || MUTED }}>
+                {t.label}: {t.state || "no reading"}{t.since ? ` since ${day(t.since)}` : ""}
+              </span>
+            ))}
+          </div>
+          {d.window ? <div style={{ fontSize: 12.5, color: MUTED }}>{d.window}</div> : null}
+        </div>
+        <div style={{ flex: "1.4 1 380px", minWidth: 0 }}>
+          <h4 style={h3}>Where it runs short</h4>
+          <MiniTable cols={[["facility", "Plant"], ["sku", "Part"], ["cover", "Cover", "right"], ["short", "Runs short"], ["down", "Days down", "right"]]}
+            rows={(d.plants || []).map((p) => ({ facility: p.facility, sku: p.sku, cover: fmtDays(p.days_cover),
+              short: p.runs_short ? <span style={{ color: RED }}>{day(p.runs_short)}</span> : "covered",
+              down: p.short_days ? Math.round(p.short_days) : "0" }))} />
+        </div>
+      </div>
+      <div>
+        <h4 style={h3}>Options (best fix: the cheapest that closes the gap)</h4>
+        <MiniTable cols={[["opt", "Option"], ["cost", "Cost"], ["left", "Still down", "right"], ["last", "Last date it works"], ["risk", "Watch out for"]]}
+          rows={(d.options || []).filter((o) => o.key !== "hold" || o.feasible).map((o) => ({
+            _style: o.best ? { background: "rgba(159,214,58,.07)" } : null,
+            opt: <div><b style={{ color: o.best ? LIME : "#FFFFFF" }}>{o.title}</b>{o.best ? <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: "#0B1418", background: LIME, borderRadius: 6, padding: "1px 6px" }}>Best fix</span> : null}
+                   {o.how ? <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>{o.how}</div> : null}
+                   {o.feasible === false ? <div style={{ fontSize: 12, color: RED, marginTop: 2 }}>{o.note || "Not possible in time"}</div> : null}</div>,
+            cost: <div>{o.cost != null ? money(o.cost) : "n/a"}{o.cost_note ? <div style={{ fontSize: 12, color: MUTED }}>{o.cost_note}</div> : null}</div>,
+            left: o.line_down_days ? `${Math.round(o.line_down_days)} days` : <span style={{ color: LIME }}>none</span>,
+            last: o.last_date ? <span style={{ color: o.passed ? RED : AMBER, fontWeight: 600 }}>{o.passed ? `Passed ${day(o.last_date)}` : day(o.last_date)}</span>
+                              : <span style={{ color: MUTED }}>no fixed date</span>,
+            risk: <span style={{ fontSize: 12.5, color: MUTED }}>{o.risk || ""}</span> }))} />
+        {d.assumptions ? <div style={{ fontSize: 12, color: DIM, marginTop: 8 }}>{typeof d.assumptions === "string" ? d.assumptions : Object.entries(d.assumptions).filter(([, v]) => v != null && typeof v !== "object").map(([k, v]) => `${k.replace(/_/g, " ")}: ${v}`).join(" · ")}</div> : null}
+      </div>
+    </div>
+  );
+}
+
 const SEV = { escalate: ["Severe", RED], act: ["Elevated", AMBER], watch: ["Watch", MUTED] };
 
 function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignalActions }) {
+  const [openId, setOpenId] = useState(null);
+  const toggle = (id) => setOpenId((x) => (x === id ? null : id));
   const th = { textAlign: "left", fontSize: 11.5, fontWeight: 600, letterSpacing: ".04em", textTransform: "uppercase", color: MUTED, padding: "10px 12px", borderBottom: "1px solid #22323A", background: "#0F1C22" };
   const td = { padding: "12px", borderBottom: "1px solid #1B2A31", verticalAlign: "top", fontSize: 13.5, color: TEXT };
   const sub = { fontSize: 12, color: MUTED, marginTop: 3 };
@@ -87,10 +161,17 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
           {rows.map((g) => {
             const fix = g.best_fix || {};
             const part = g.partial_fix;
+            const isOpen = openId === g.id;
             return (
-              <tr key={g.id}>
-                <th scope="row" style={{ ...td, textAlign: "left", fontWeight: 400 }}>
-                  <div style={{ fontWeight: 700, color: "#FFFFFF", fontSize: 14.5 }}>{g.title}</div>
+              <React.Fragment key={g.id}>
+              <tr onClick={(e) => { if (!e.target.closest("button, a")) toggle(g.id); }}
+                  style={{ cursor: "pointer", background: isOpen ? "#132229" : undefined }}>
+                <th scope="row" style={{ ...td, textAlign: "left", fontWeight: 400, borderBottom: isOpen ? "none" : td.borderBottom }}>
+                  <button type="button" aria-expanded={isOpen} onClick={() => toggle(g.id)}
+                          style={{ all: "unset", cursor: "pointer", fontWeight: 700, color: "#FFFFFF", fontSize: 14.5 }}>
+                    <span aria-hidden="true" style={{ display: "inline-block", width: 14, color: LIME, transform: isOpen ? "rotate(90deg)" : "none", transition: "transform .15s" }}>›</span>
+                    {g.title}
+                  </button>
                   <div style={sub}>{g.parts.join(", ")}</div>
                   {g.suppliers?.length ? <div style={sub}>{g.suppliers.join(", ")}</div> : null}
                   {g.signal ? (
@@ -140,14 +221,20 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                 </td>
                 <td style={{ ...td, textAlign: "right" }}>
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
-                    <button type="button" onClick={() => onOpen(g)}
-                            style={{ padding: "9px 14px", borderRadius: 10, background: LIME, color: "#0B1418", fontWeight: 700, border: "none", cursor: "pointer", fontSize: 13.5 }}>
-                      Open
+                    <button type="button" onClick={() => onOpen(g)} title={g.kind === "chain" ? "Open this chain in Early Warning" : "Open the Dashboard"}
+                            style={{ padding: "8px 12px", borderRadius: 10, background: "transparent", color: LIME, fontWeight: 700, border: `1px solid ${LIME}`, cursor: "pointer", fontSize: 13, whiteSpace: "nowrap" }}>
+                      {g.kind === "chain" ? "Early Warning ›" : "Dashboard ›"}
                     </button>
                     {renderActions ? renderActions(g) : null}
                   </div>
                 </td>
               </tr>
+              {isOpen && (
+                <tr style={{ background: "#132229" }}>
+                  <td colSpan={6} style={{ ...td, padding: "4px 18px 20px 30px" }}><Drill g={g} /></td>
+                </tr>
+              )}
+              </React.Fragment>
             );
           })}
           {/* The Dashboard's other signals (commodity risk triggers, KPI and safety-stock flags), in the same list so
