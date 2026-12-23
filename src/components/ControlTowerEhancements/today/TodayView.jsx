@@ -141,9 +141,9 @@ function Incidents({ data }) {
   const [tab, setTab] = useState("touches_you");
   const counts = data?.counts || {};
   const tabs = [["touches_you", "Touches you"], ["near_suppliers", "Near your suppliers"], ["elsewhere", "Elsewhere"]];
-  const list = (data?.[tab] || []).slice(0, 6);
+  const list = (data?.[tab] || []).slice(0, 15);
   return (
-    <div style={{ ...CARD, padding: "16px 18px", display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+    <div style={{ ...CARD, padding: "16px 18px", display: "flex", flexDirection: "column", gap: 12, minWidth: 0, flex: 1, minHeight: 260 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
         <h2 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>Live incidents</h2>
         <span style={{ fontSize: 12, color: DIM }}>{(counts.touches_you || 0) + (counts.near_suppliers || 0) + (counts.elsewhere || 0)} active</span>
@@ -158,7 +158,7 @@ function Incidents({ data }) {
           </button>
         ))}
       </div>
-      <div style={{ display: "flex", flexDirection: "column" }}>
+      <div style={{ display: "flex", flexDirection: "column", flex: "1 1 0", minHeight: 0, overflowY: "auto" }}>
         {list.length ? list.map((x, i) => (
           <div key={i} style={{ padding: "10px 0", borderBottom: i < list.length - 1 ? "1px solid #1B2A31" : "none" }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
@@ -187,12 +187,12 @@ function Health({ items }) {
     return `${x.delta > 0 ? "up" : "down"} ${Math.abs(Number(x.delta)).toFixed(1)} ${pts}`;
   };
   return (
-    <div style={{ ...CARD, padding: "16px 18px", flex: "8 1 520px", minWidth: 0 }}>
+    <div style={{ ...CARD, padding: "16px 18px", minWidth: 0 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}>
         <h2 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>Network health</h2>
         <span style={{ fontSize: 12, color: DIM }}>last 30 days vs prior 30</span>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
         {items.map((x) => (
           <div key={x.key} style={{ background: "#0F1C22", borderRadius: 10, padding: "10px 12px" }}>
             <div style={{ fontSize: 12, color: MUTED }}>{x.label}</div>
@@ -237,11 +237,18 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
       {headlines.length > 0 && (
         <div style={{ ...CARD, display: "flex", alignItems: "center", gap: 14, padding: "8px 12px", overflow: "hidden", whiteSpace: "nowrap", fontSize: 12 }}>
           <span style={{ flexShrink: 0, padding: "3px 9px", borderRadius: 6, background: LIME, color: "#0B1418", fontWeight: 700, letterSpacing: ".06em" }}>LIVE INTEL</span>
-          {headlines.slice(0, 4).map((x, i) => (
-            <a key={i} href={x.link} target="_blank" rel="noreferrer" style={{ color: TEXT, textDecoration: "none" }}>
-              <span style={{ color: "#2EC4A6", marginRight: 6 }}>{x.source}</span>{x.title}
-            </a>
-          ))}
+          {/* The Dashboard's ticker: every headline, about 35 px a second, paused on hover (Dec 22, 2026). */}
+          <div style={{ overflow: "hidden", flex: 1, minWidth: 0 }}>
+            <div className="forc-today-ticker" style={{ display: "inline-flex", gap: 48, whiteSpace: "nowrap",
+              animation: `forc-today-ticker ${Math.max(60, Math.round(headlines.reduce((n, x) => n + String(x.source || "").length + String(x.title || "").length, 0) * 0.17 + headlines.length * 1.4))}s linear infinite` }}>
+              {[...headlines, ...headlines].map((x, i) => (
+                <a key={i} href={x.link} target="_blank" rel="noreferrer" style={{ color: TEXT, textDecoration: "none", flexShrink: 0 }}>
+                  <span style={{ color: "#2EC4A6", marginRight: 6 }}>{x.source}</span>{x.title}
+                </a>
+              ))}
+            </div>
+          </div>
+          <style>{`@keyframes forc-today-ticker { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } } .forc-today-ticker:hover { animation-play-state: paused !important; } @media (prefers-reduced-motion: reduce) { .forc-today-ticker { animation: none !important; } }`}</style>
         </div>
       )}
 
@@ -269,16 +276,6 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         </section>
       )}
 
-      <section style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "stretch" }}>
-        <div style={{ ...CARD, flex: "7 1 460px", minWidth: 0, overflow: "hidden" }}>{renderMap ? renderMap(health) : null}</div>
-        <div style={{ flex: "5 1 320px", minWidth: 0, display: "flex" }}><div style={{ flex: 1, display: "flex", flexDirection: "column" }}><Incidents data={res.incidents} /></div></div>
-      </section>
-
-      <section style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "stretch" }}>
-        {networkStrip ? <div style={{ flex: "4 1 320px", minWidth: 0 }}>{networkStrip}</div> : null}
-        <Health items={res.health} />
-      </section>
-
       {(res.watching || []).length > 0 && (
         <section style={{ ...CARD, padding: "14px 18px", display: "flex", flexWrap: "wrap", gap: "8px 28px", alignItems: "baseline" }}>
           <h3 style={{ margin: 0, fontSize: 14.5, color: "#FFFFFF" }}>Watching, no action yet</h3>
@@ -288,8 +285,20 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         </section>
       )}
 
+      {/* Two columns that end level: where (map, then the network) beside what is happening (incidents, then health). */}
+      <section style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "stretch" }}>
+        <div style={{ flex: "7 1 460px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
+          <div style={{ ...CARD, overflow: "hidden" }}>{renderMap ? renderMap(health) : null}</div>
+          {networkStrip ? <div style={{ minWidth: 0 }}>{networkStrip}</div> : null}
+        </div>
+        <div style={{ flex: "5 1 320px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
+          <Incidents data={res.incidents} />
+          <Health items={res.health} />
+        </div>
+      </section>
+
       <div style={{ fontSize: 12, color: DIM }}>
-        Every number here comes from one run of your stock, open POs and the latest signals ({day(res.generated_at)}), the same figures Early Warning and Parts at risk show.{" "}
+        Every number here comes from one run of your stock, open POs and the latest signals ({res.generated_at ? new Date(res.generated_at).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}), the same figures Early Warning and Parts at risk show.{" "}
         <button type="button" onClick={onOpenDashboard} style={{ color: LIME, background: "none", border: "none", cursor: "pointer", padding: 0, textDecoration: "underline", fontSize: 12 }}>Open the full Dashboard</button>
       </div>
     </div>
