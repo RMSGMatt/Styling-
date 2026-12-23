@@ -26,6 +26,7 @@ export function scenarioText(p = {}) {
 
 export default function ChainBriefNote({ g, onOpen }) {
   const { briefs } = useBriefs();
+  const [more, setMore] = React.useState(false);
   const b = latestBriefFor(briefs, "chain_act", g.id);
   // A new brief tests the same lead-time stretch the row uses, so the two stay comparable.
   const weeks = g.stretch?.weeks ? Math.max(4, Math.round(g.stretch.weeks)) : 12;
@@ -40,12 +41,13 @@ export default function ChainBriefNote({ g, onOpen }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start", maxWidth: 520 }}>
       {done && b.headline ? (
+        // One line by default; the scenario and full headline on click, so a row stays short (Dec 23, 2026).
         <div style={{ fontSize: 12, color: MUTED, lineHeight: 1.45 }}>
-          <span style={{ color: old ? AMBER : DIM, fontWeight: 600 }}>
-            Stress test, {day(b.created_at)}{old ? ` (${age} days old)` : ""}:
-          </span>{" "}
-          {b.headline}
-          {scenarioText(p) ? <div style={{ color: DIM }}>Different question from the row: {scenarioText(p)}.</div> : null}
+          <button type="button" onClick={() => setMore(!more)} aria-expanded={more} title={more ? "" : b.headline}
+                  style={{ all: "unset", cursor: "pointer", display: "block", ...(more ? {} : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 320 }) }}>
+            <span style={{ color: old ? AMBER : DIM, fontWeight: 600 }}>Stress test, {day(b.created_at)}{old ? ` (${age}d old)` : ""}:</span> {b.headline}
+          </button>
+          {more && scenarioText(p) ? <div style={{ color: DIM }}>A different question from the row: {scenarioText(p)}.</div> : null}
         </div>
       ) : null}
       <BriefButton compact scenario="chain_act" chain={g.id} onOpen={onOpen} config={config} />

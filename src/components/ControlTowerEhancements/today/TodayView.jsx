@@ -80,6 +80,9 @@ const basisText = (b) => BASIS_TEXT[b] || "Upper bound from Early Warning's mode
 // Plain words for the row (Dec 23, 2026): what runs short and when, not the product's stage names.
 const rowTitle = (g) => (g.kind === "chain" && g.name ? `${g.name} shortage${g.runs_short ? ` from ${day(g.runs_short)}` : ""}` : g.title);
 const lateDays = (iso) => { const n = inDays(iso); return n != null && n < 0 ? -n : 0; };
+const lateText = (iso) => { const n = lateDays(iso); return `${n} day${n === 1 ? "" : "s"} late`; };
+// Options price days down added across plants; the row shows the worst single plant. Named so the two never read as one.
+const PLANT_DAYS_TIP = "Days down added up across every plant short of the part. The row above shows the worst single plant.";
 const STRETCH_SOURCE = { quotes: "live quotes", mixed: "partly live quotes", override: "your setting", default: "default assumption" };
 const STAGE_WORD = { act: ["Act", "Early Warning stage Act: confirmed across signal types; act now."], warning: ["Warning", "Early Warning stage Warning: building; prepare."] };
 
@@ -159,7 +162,7 @@ function Drill({ g }) {
         <MiniTable cols={[["sku", "Part"], ["cover", "Cover with open POs"], ["lead", "Lead time"], ["out", "Runs out"], ["ob", "Order by"], ["sup", "Supplier"]]}
           rows={(d.parts || []).map((p) => ({
             sku: <b>{p.sku}</b>, cover: fmtDays(p.days_cover), lead: fmtDays(p.lead_days), out: day(p.runs_out) || "n/a",
-            ob: p.order_by ? <span style={{ color: p.order_by_passed ? RED : AMBER, fontWeight: 600 }}>{p.order_by_passed ? `${lateDays(p.order_by)} days late` : day(p.order_by)}</span> : "n/a",
+            ob: p.order_by ? <span style={{ color: p.order_by_passed ? RED : AMBER, fontWeight: 600 }}>{p.order_by_passed ? lateText(p.order_by) : day(p.order_by)}</span> : "n/a",
             sup: p.suppliers.join(", ") || "n/a" }))} />
       </div>
     );
@@ -189,7 +192,7 @@ function Drill({ g }) {
       </div>
       <div>
         <h4 style={h3}>Options (best fix: the cheapest that closes the gap)</h4>
-        <MiniTable cols={[["opt", "Option"], ["cost", "Cost"], ["left", "Still down", "right"], ["last", "Last date it works"], ["risk", "Watch out for"]]}
+        <MiniTable cols={[["opt", "Option"], ["cost", "Cost"], ["left", <span title={PLANT_DAYS_TIP}>Plant-days down ⓘ</span>, "right"], ["last", "Last date it works"], ["risk", "Watch out for"]]}
           rows={(d.options || []).filter((o) => o.key !== "hold" || o.feasible).map((o) => ({
             _style: o.best ? { background: "rgba(159,214,58,.07)" } : null,
             opt: <div><b style={{ color: o.best ? LIME : "#FFFFFF" }}>{o.title}</b>{o.best ? <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: "#0B1418", background: LIME, borderRadius: 6, padding: "1px 6px" }}>Best fix</span> : null}
@@ -197,8 +200,8 @@ function Drill({ g }) {
                    {o.feasible === false ? <div style={{ fontSize: 12, color: RED, marginTop: 2 }}>{o.note || "Not possible in time"}</div> : null}</div>,
             cost: <div>{o.cost != null ? money(o.cost) : "n/a"}{o.cost_note ? <div style={{ fontSize: 12, color: MUTED }}>{o.cost_note}</div> : null}</div>,
             left: o.line_down_days == null ? <span style={{ color: MUTED }}>does not change supply</span>
-                : o.line_down_days ? `${Math.round(o.line_down_days)} days` : <span style={{ color: LIME }}>none</span>,
-            last: o.last_date ? <span style={{ color: o.passed ? RED : AMBER, fontWeight: 600 }}>{o.passed ? `${lateDays(o.last_date)} days late (${day(o.last_date)})` : day(o.last_date)}</span>
+                : o.line_down_days ? `${Math.round(o.line_down_days)}` : <span style={{ color: LIME }}>none</span>,
+            last: o.last_date ? <span style={{ color: o.passed ? RED : AMBER, fontWeight: 600 }}>{o.passed ? `${lateText(o.last_date)} (${day(o.last_date)})` : day(o.last_date)}</span>
                               : <span style={{ color: MUTED }}>no fixed date</span>,
             risk: <span style={{ fontSize: 12.5, color: MUTED }}>{o.risk || ""}</span> }))} />
         {assumptionText(d.assumptions) ? <div style={{ fontSize: 12, color: DIM, marginTop: 8 }}>Assumes {assumptionText(d.assumptions)}.</div> : null}
@@ -379,8 +382,10 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                           ? `Up to ${Math.round(g.worst_days_down)} days down${g.sites_short ? ` at ${g.sites_short} plant${g.sites_short === 1 ? "" : "s"}` : ""}`
                           : `${Math.round(g.line_down_days)} line-down days`}
                       </div>
-                      {g.stretch?.weeks ? (
-                        <div style={{ ...sub, color: DIM }}>Assumes lead times {g.stretch.weeks} weeks longer ({STRETCH_SOURCE[g.stretch.source] || "assumption"})</div>
+                      {g.stretch?.sku && g.stretch.quoted_weeks ? (
+                        <div style={{ ...sub, color: DIM }}>Driven by {g.stretch.sku}: quoted {g.stretch.quoted_weeks} weeks vs {g.stretch.usual_weeks} usual</div>
+                      ) : g.stretch?.weeks ? (
+                        <div style={{ ...sub, color: DIM }}>Assumes lead times {g.stretch.weeks} weeks longer ({STRETCH_SOURCE[g.stretch.source] || "assumption"}; no live quote)</div>
                       ) : null}
                     </>
                   ) : <div style={{ color: MUTED }}>Normal orders arrive after you run out</div>}
@@ -388,7 +393,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                 <td style={td}>
                   <div style={{ fontWeight: 600, color: LIME }}>{fix.title || "Hold and watch"}</div>
                   <div style={sub}>{fix.cost != null ? money(fix.cost) : fix.cost_note || ""}</div>
-                  {part ? <div style={sub}>Cheaper: {part.title.toLowerCase()} {money(part.cost)}, still {Math.round(part.line_down_days)} days short</div> : null}
+                  {part ? <div style={sub}>Cheaper: {part.title.toLowerCase()} {money(part.cost)}, <span title={PLANT_DAYS_TIP}>still {Math.round(part.line_down_days)} plant-days short</span></div> : null}
                 </td>
                 <td style={td}>
                   {g.order_by_passed ? (
@@ -546,7 +551,7 @@ function Health({ items }) {
 
 // Watch log, decision briefs and the latest run in one card with tabs, so the page ends quietly (Dec 22, 2026).
 function MoreTabs({ sections }) {
-  const tabs = [["briefs", "Decision briefs"], ["watchLog", "Watch log"], ["latestRun", "Latest simulation"]].filter(([k]) => sections[k]);
+  const tabs = [["briefs", "Stress tests"], ["watchLog", "Watch log"], ["latestRun", "Latest simulation"]].filter(([k]) => sections[k]);
   const [tab, setTab] = useState(tabs[0]?.[0]);
   if (!tabs.length) return null;
   return (
@@ -656,7 +661,6 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         </section>
       ) : null}
 
-      {sections.brief ? <section className="forc-today-slot" style={{ minWidth: 0 }}>{sections.brief}</section> : null}
 
       {(groups.length > 0 || signals.length > 0) && (
         <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -667,6 +671,9 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         </section>
       )}
       {groups.length === 0 && signals.length === 0 && (res.parked || []).length > 0 && <Parked rows={res.parked} onChanged={reload} />}
+
+      {/* How the network is running sits under the decisions: the plan above already says what to do (Dec 23, 2026). */}
+      {sections.brief ? <section className="forc-today-slot" style={{ minWidth: 0 }}>{sections.brief}</section> : null}
 
       {sections.ask ? <section id="today-ask" className="forc-today-slot" style={{ minWidth: 0 }}>{sections.ask}</section> : null}
 

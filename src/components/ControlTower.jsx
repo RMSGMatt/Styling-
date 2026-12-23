@@ -2017,7 +2017,7 @@ export default function ControlTower({
                                        onReloadRun={onReloadRun} onRefreshHistory={onRefreshHistory} />,
                   watchLog: <WatchLogCard compact slim />,
                   briefs: (
-                    <BriefsCard onOpenRun={(runId) => {
+                    <BriefsCard asStressTests onOpenRun={(runId) => {
                       const e = (simulationHistory || []).find((x) => (x.run_id || x.id) === runId);
                       if (e && onReloadRun) onReloadRun(e); else if (onRefreshHistory) onRefreshHistory();
                     }} />

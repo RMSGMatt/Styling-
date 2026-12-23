@@ -36,7 +36,9 @@ function badge(b) {
 // Briefs that ask for a decision: a response pays back, or none does and someone should say so.
 const needsDecision = (b) => b.status === "done" && !b.decision && !b.other_network && (b.outcome === "action" || b.outcome === "no_payback");
 
-export default function BriefsCard({ onOpenRun }) {
+// asStressTests (Today view, Dec 23, 2026): the same briefs named as what they are next to Today's rows, scenario
+// simulations, so "Needs decision" does not compete with the decision list. The Dashboard passes nothing; unchanged.
+export default function BriefsCard({ onOpenRun, asStressTests = false }) {
   const { briefs, usage, loaded } = useBriefs();
   const [open, setOpen] = useState(null);
   const [all, setAll] = useState(false);
@@ -57,8 +59,10 @@ export default function BriefsCard({ onOpenRun }) {
   return (
     <section className="mb-6 rounded-xl" style={{ background: "#111B21", border: "1px solid #1f3a2e", padding: 14 }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap", marginBottom: 8 }}>
-        <div style={{ fontSize: 15, fontWeight: 700, color: "#E8F2EC" }}>Decision briefs</div>
-        <div style={{ fontSize: 12.5, color: MUTED }}>{!list.length ? "" : pending ? `${pending} waiting for a decision` : "Nothing waiting for a decision"}</div>
+        <div style={{ fontSize: 15, fontWeight: 700, color: "#E8F2EC" }}>{asStressTests ? "Stress tests" : "Decision briefs"}</div>
+        <div style={{ fontSize: 12.5, color: MUTED }}>{!list.length ? "" : asStressTests
+          ? `Simulations of a disruption scenario, each dated. Your decisions and their dates are in the table above.${pending ? ` ${pending} suggest an action.` : ""}`
+          : pending ? `${pending} waiting for a decision` : "Nothing waiting for a decision"}</div>
         <div style={{ marginLeft: "auto", fontSize: 11.5, color: DIM }}>{usage.used} of {usage.limit} manual briefs this month · automatic briefs are free</div>
         <button type="button" onClick={() => setCosts(true)} style={{ fontSize: 12, fontWeight: 600, color: LIME, background: "transparent", border: "1px solid rgba(159,214,58,0.35)", borderRadius: 8, padding: "3px 10px", cursor: "pointer" }}>
           Cost settings
@@ -70,7 +74,8 @@ export default function BriefsCard({ onOpenRun }) {
       {/* minmax(0, 1fr): the one-line titles are nowrap, and an auto track grew to their full width (Open cut off). */}
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6 }}>
         {shown.map((b) => {
-          const [label, color, bg] = badge(b);
+          const [label0, color, bg] = badge(b);
+          const label = asStressTests && label0 === "Needs decision" ? "Suggests action" : label0;
           const tr = b.trigger || {};
           return (
             <button key={b.id} type="button" onClick={() => b.status !== "running" && setOpen(b.id)}
