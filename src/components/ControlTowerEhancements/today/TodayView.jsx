@@ -136,9 +136,110 @@ function Drill({ g }) {
   );
 }
 
+const addDays = (n) => { const t = new Date(); t.setDate(t.getDate() + n); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
+
+async function putMark(body) {
+  const r = await fetch(`${getApiBase()}/api/today/mark`, { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token()}` }, body: JSON.stringify(body) });
+  const b = await r.json().catch(() => ({}));
+  if (!r.ok || b.status !== "ok") throw new Error(b.error || "Could not save.");
+  return b;
+}
+
+// Decided (with an optional note) or snoozed; the row leaves the list until it gets worse or the date comes (Dec 22, 2026).
+function RowMarker({ g, onChanged }) {
+  const [mode, setMode] = useState(null);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const small = { fontSize: 12, fontWeight: 600, padding: "5px 9px", borderRadius: 8, cursor: "pointer", background: "transparent", border: "1px solid #2B3D45", color: MUTED, whiteSpace: "nowrap" };
+  const send = async (body) => {
+    setBusy(true); setMsg("");
+    try { await putMark({ id: g.id, sig: g.sig, ...body }); setMode(null); onChanged?.(); }
+    catch (e) { setMsg(e.message); }
+    setBusy(false);
+  };
+  if (mode === "decided") {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-end" }}>
+        <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="What did you decide? (optional)" aria-label="Decision note"
+               style={{ width: 210, fontSize: 12, padding: "6px 8px", borderRadius: 8, border: "1px solid #2B3D45", background: "#0F1C22", color: TEXT }} />
+        <div style={{ display: "flex", gap: 6 }}>
+          <button type="button" disabled={busy} onClick={() => send({ status: "decided", note })} style={{ ...small, color: "#0B1418", background: LIME, borderColor: LIME }}>Save</button>
+          <button type="button" onClick={() => setMode(null)} style={small}>Cancel</button>
+        </div>
+        {msg ? <span style={{ fontSize: 11, color: RED }}>{msg}</span> : null}
+      </div>
+    );
+  }
+  if (mode === "snooze") {
+    return (
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
+        {[[3, "3 days"], [7, "1 week"], [14, "2 weeks"]].map(([n, l]) => (
+          <button key={n} type="button" disabled={busy} onClick={() => send({ status: "snoozed", until: addDays(n) })} style={small}>{l}</button>
+        ))}
+        <button type="button" onClick={() => setMode(null)} style={small}>Cancel</button>
+        {msg ? <span style={{ fontSize: 11, color: RED }}>{msg}</span> : null}
+      </div>
+    );
+  }
+  return (
+    <div style={{ display: "flex", gap: 6 }}>
+      <button type="button" onClick={() => setMode("decided")} style={small} title="Take it off the list. It comes back if it gets worse.">Decided ✓</button>
+      <button type="button" onClick={() => setMode("snooze")} style={small} title="Hide it until a date.">Snooze</button>
+    </div>
+  );
+}
+
+function SinceStrip({ since }) {
+  if (!since) return null;
+  const bits = [];
+  if (since.new.length) bits.push(`${since.new.length} new decision${since.new.length === 1 ? "" : "s"} (${since.new.map((x) => x.title).join(", ")})`);
+  for (const x of since.passed) bits.push(`${x.title}: order-by passed`);
+  for (const x of since.earlier) bits.push(`${x.title}: order-by moved up to ${day(x.to)}`);
+  if (since.incidents.length) bits.push(`${since.incidents.length} new incident${since.incidents.length === 1 ? "" : "s"} near you (${since.incidents.slice(0, 2).join("; ")}${since.incidents.length > 2 ? "…" : ""})`);
+  if (since.resolved.length) bits.push(`${since.resolved.length} off the list (${since.resolved.map((x) => x.title).join(", ")})`);
+  return (
+    <div style={{ ...CARD, padding: "10px 16px", fontSize: 13.5, color: TEXT, borderColor: bits.length ? "#3A4A2A" : "#1f3a2e" }}>
+      <b style={{ color: LIME }}>Since {day(since.from)}:</b>{" "}
+      {bits.length ? bits.join(" · ") : <span style={{ color: MUTED }}>no change.</span>}
+    </div>
+  );
+}
+
+function Parked({ rows, onChanged }) {
+  const [open, setOpen] = useState(false);
+  if (!rows?.length) return null;
+  return (
+    <div style={{ fontSize: 13, color: MUTED }}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} style={{ all: "unset", cursor: "pointer", color: MUTED, textDecoration: "underline" }}>
+        {open ? "Hide" : "Show"} decided or snoozed ({rows.length})
+      </button>
+      {open && (
+        <div style={{ ...CARD, marginTop: 8, padding: "6px 14px" }}>
+          {rows.map((g) => (
+            <div key={g.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "8px 0", borderBottom: "1px solid #1B2A31", alignItems: "center" }}>
+              <div>
+                <b style={{ color: "#FFFFFF" }}>{g.title}</b>
+                <div style={{ fontSize: 12 }}>
+                  {g.mark.status === "snoozed" ? `Snoozed until ${day(g.mark.until)}` : "Decided; back if it gets worse"}
+                  {g.mark.at ? ` · ${day(g.mark.at)}` : ""}{g.mark.by ? ` · ${g.mark.by}` : ""}{g.mark.note ? ` · "${g.mark.note}"` : ""}
+                </div>
+              </div>
+              <button type="button" onClick={async () => { try { await putMark({ id: g.id, status: "clear" }); onChanged?.(); } catch (e) { /* stays parked */ } }}
+                      style={{ fontSize: 12, fontWeight: 600, padding: "5px 9px", borderRadius: 8, cursor: "pointer", background: "transparent", border: "1px solid #2B3D45", color: LIME }}>
+                Undo
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 const SEV = { escalate: ["Severe", RED], act: ["Elevated", AMBER], watch: ["Watch", MUTED] };
 
-function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignalActions }) {
+function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignalActions, onChanged }) {
   const [openId, setOpenId] = useState(null);
   const toggle = (id) => setOpenId((x) => (x === id ? null : id));
   const th = { textAlign: "left", fontSize: 11.5, fontWeight: 600, letterSpacing: ".04em", textTransform: "uppercase", color: MUTED, padding: "10px 12px", borderBottom: "1px solid #22323A", background: "#0F1C22" };
@@ -164,7 +265,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
             const isOpen = openId === g.id;
             return (
               <React.Fragment key={g.id}>
-              <tr onClick={(e) => { if (!e.target.closest("button, a")) toggle(g.id); }}
+              <tr onClick={(e) => { if (!e.target.closest("button, a, input")) toggle(g.id); }}
                   style={{ cursor: "pointer", background: isOpen ? "#132229" : undefined }}>
                 <th scope="row" style={{ ...td, textAlign: "left", fontWeight: 400, borderBottom: isOpen ? "none" : td.borderBottom }}>
                   <button type="button" aria-expanded={isOpen} onClick={() => toggle(g.id)}
@@ -226,6 +327,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                       {g.kind === "chain" ? "Early Warning ›" : "Dashboard ›"}
                     </button>
                     {renderActions ? renderActions(g) : null}
+                    <RowMarker g={g} onChanged={onChanged} />
                   </div>
                 </td>
               </tr>
@@ -338,13 +440,15 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
                                     renderActions, signals = [], renderSignalActions }) {
   const [res, setRes] = useState(null);
   const [err, setErr] = useState("");
+  const [tick, setTick] = useState(0);
+  const reload = () => setTick((t) => t + 1);
   useEffect(() => {
     let live = true;
     fetch(`${getApiBase()}/api/today`, { headers: { Authorization: `Bearer ${token()}` } })
       .then((r) => r.json()).then((b) => { if (live) setRes(b); })
       .catch(() => { if (live) setErr("Could not load today's decisions. Refresh to try again."); });
     return () => { live = false; };
-  }, []);
+  }, [tick]);
 
   if (err) return <div style={{ ...CARD, padding: 16, color: RED }}>{err}</div>;
   if (!res) return <div style={{ ...CARD, padding: 16, color: MUTED }}>Working out today's decisions from your stock, open POs and the latest signals…</div>;
@@ -399,14 +503,18 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         </div>
       </div>
 
+      <SinceStrip since={res.since} />
+
       {sections.brief ? <section style={{ minWidth: 0 }}>{sections.brief}</section> : null}
 
       {(groups.length > 0 || signals.length > 0) && (
         <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <h3 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>Decide now</h3>
-          <DecisionTable rows={groups} onOpen={open} renderActions={renderActions} signals={signals} renderSignalActions={renderSignalActions} />
+          <DecisionTable rows={groups} onOpen={open} renderActions={renderActions} signals={signals} renderSignalActions={renderSignalActions} onChanged={reload} />
+          <Parked rows={res.parked} onChanged={reload} />
         </section>
       )}
+      {groups.length === 0 && signals.length === 0 && (res.parked || []).length > 0 && <Parked rows={res.parked} onChanged={reload} />}
 
       {(res.watching || []).length > 0 && (
         <section style={{ ...CARD, padding: "14px 18px", display: "flex", flexWrap: "wrap", gap: "8px 28px", alignItems: "baseline" }}>
