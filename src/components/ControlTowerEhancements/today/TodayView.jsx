@@ -78,6 +78,19 @@ function MiniTable({ cols, rows }) {
   );
 }
 
+// The options' assumptions in words, not keys (Dec 22, 2026).
+function assumptionText(a) {
+  if (!a || typeof a !== "object") return "";
+  const n = (v) => (Number.isInteger(Number(v)) ? Number(v) : Number(v).toFixed(1));
+  const bits = [];
+  if (a.stretch_weeks != null) bits.push(`lead times stretch ${n(a.stretch_weeks)} weeks${a.stretch_source === "quotes" ? " (from live quotes)" : ""}`);
+  if (a.starts_in_days) bits.push(`starting in ${n(a.starts_in_days)} days`);
+  if (a.spot_multiple != null) bits.push(`broker price ${n(a.spot_multiple)}x normal`);
+  if (a.premium_pct != null) bits.push(`${n(a.premium_pct)}% premium to reserve capacity`);
+  if (a.carry_pct != null) bits.push(`${n(a.carry_pct)}% a year to carry extra stock`);
+  return bits.join(", ");
+}
+
 // What a row opens to (Dec 22, 2026): why, where it runs short, and every option with the last date it still works.
 function Drill({ g }) {
   const d = g.drill || {};
@@ -126,11 +139,12 @@ function Drill({ g }) {
                    {o.how ? <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>{o.how}</div> : null}
                    {o.feasible === false ? <div style={{ fontSize: 12, color: RED, marginTop: 2 }}>{o.note || "Not possible in time"}</div> : null}</div>,
             cost: <div>{o.cost != null ? money(o.cost) : "n/a"}{o.cost_note ? <div style={{ fontSize: 12, color: MUTED }}>{o.cost_note}</div> : null}</div>,
-            left: o.line_down_days ? `${Math.round(o.line_down_days)} days` : <span style={{ color: LIME }}>none</span>,
+            left: o.line_down_days == null ? <span style={{ color: MUTED }}>does not change supply</span>
+                : o.line_down_days ? `${Math.round(o.line_down_days)} days` : <span style={{ color: LIME }}>none</span>,
             last: o.last_date ? <span style={{ color: o.passed ? RED : AMBER, fontWeight: 600 }}>{o.passed ? `Passed ${day(o.last_date)}` : day(o.last_date)}</span>
                               : <span style={{ color: MUTED }}>no fixed date</span>,
             risk: <span style={{ fontSize: 12.5, color: MUTED }}>{o.risk || ""}</span> }))} />
-        {d.assumptions ? <div style={{ fontSize: 12, color: DIM, marginTop: 8 }}>{typeof d.assumptions === "string" ? d.assumptions : Object.entries(d.assumptions).filter(([, v]) => v != null && typeof v !== "object").map(([k, v]) => `${k.replace(/_/g, " ")}: ${v}`).join(" · ")}</div> : null}
+        {assumptionText(d.assumptions) ? <div style={{ fontSize: 12, color: DIM, marginTop: 8 }}>Assumes {assumptionText(d.assumptions)}.</div> : null}
       </div>
     </div>
   );
