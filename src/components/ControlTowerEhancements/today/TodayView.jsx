@@ -415,8 +415,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
               {isOpen && (
                 <tr style={{ background: "#132229" }}>
                   <td colSpan={5} style={{ ...td, padding: "4px 18px 20px 30px" }}>
-                    <Drill g={g} />
-                    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginTop: 16, paddingTop: 14, borderTop: "1px solid #22323A" }}>
+                    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginTop: 6, marginBottom: 16, paddingBottom: 14, borderBottom: "1px solid #22323A" }}>
                       {g.drafts && Object.keys(g.drafts).length && actId !== g.id ? (
                         <button type="button" onClick={() => setActId(g.id)}
                                 style={{ padding: "9px 15px", borderRadius: 10, background: LIME, color: "#0B1418", fontWeight: 700, border: "none", cursor: "pointer", fontSize: 13.5 }}>
@@ -432,6 +431,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                       </button>
                     </div>
                     {actId === g.id ? <ActPanel g={g} onDone={() => { setActId(null); setOpenId(null); onChanged?.(); }} onCancel={() => setActId(null)} /> : null}
+                    <Drill g={g} />
                   </td>
                 </tr>
               )}

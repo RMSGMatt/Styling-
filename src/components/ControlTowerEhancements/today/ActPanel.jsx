@@ -56,7 +56,9 @@ function Lines({ cols, rows }) {
 
 export function ActPanel({ g, onDone, onCancel }) {
   const drafts = g.drafts || {};
-  const keys = Object.keys(drafts);
+  // The best fix first, then the usual order (the API returns them in any order).
+  const ORDER = ["spot", "expedite", "reserve", "order"];
+  const keys = Object.keys(drafts).sort((a, b) => (a === g.best_fix?.key ? -1 : b === g.best_fix?.key ? 1 : ORDER.indexOf(a) - ORDER.indexOf(b)));
   const [key, setKey] = useState(keys[0]);
   const [bodies, setBodies] = useState({});
   const [owner, setOwner] = useState("");
@@ -91,7 +93,7 @@ export function ActPanel({ g, onDone, onCancel }) {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 14, paddingTop: 14, borderTop: "1px solid #22323A" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 14, marginBottom: 18, paddingBottom: 18, borderBottom: "1px solid #22323A" }}>
       <div role="tablist" aria-label="Action" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         {keys.map((k) => (
           <button key={k} type="button" role="tab" aria-selected={k === key} onClick={() => setKey(k)}
