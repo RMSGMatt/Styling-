@@ -848,11 +848,12 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
       <section id="today-map" style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start" }}>
         <div style={{ flex: "7 1 460px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
           <div style={{ ...CARD, overflow: "hidden" }}>{renderMap ? renderMap(health, focus) : null}</div>
-          {networkStrip ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{networkStrip}</div> : null}
         </div>
         <div style={{ flex: "5 1 320px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
           <Incidents data={res.incidents} />
           <Health items={res.health} />
+          {/* Under health, not under the map: the two columns end at about the same height (Dec 23, 2026). */}
+          {networkStrip ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{networkStrip}</div> : null}
         </div>
       </section>
 
