@@ -51,6 +51,28 @@ export function useTodayHeadline(enabled) {
   return h;
 }
 
+// The in-app digest (Dec 23, 2026; in-app only, no email): open decisions, how many are late or overdue and what is new,
+// read from the account's saved Today result, so the sidebar badge costs no rebuild. Refreshed every 10 minutes.
+export function useTodayDigest(enabled) {
+  const [d, setD] = useState(null);
+  useEffect(() => {
+    if (!enabled) return undefined;
+    let live = true;
+    const load = () => fetch(`${getApiBase()}/api/today?cached=1`, { headers: { Authorization: `Bearer ${token()}` } })
+      .then((r) => r.json()).then((b) => {
+        if (!live || b?.status !== "ok") return;
+        const h = b.headline || {};
+        const s = b.since || {};
+        setD({ decisions: h.decisions || 0, late: h.passed || 0, overdue: h.overdue || 0, inProgress: h.in_progress || 0,
+               fresh: (s.new || []).length, closed: (s.closed || []).length, from: s.from || null });
+      }).catch(() => {});
+    load();
+    const t = setInterval(load, 600000);
+    return () => { live = false; clearInterval(t); };
+  }, [enabled]);
+  return d;
+}
+
 export function useTodayEnabled() {
   const [on, setOn] = useState(false);
   useEffect(() => {
@@ -274,9 +296,11 @@ function RowMarker({ g, onChanged }) {
   );
 }
 
-function SinceStrip({ since }) {
-  if (!since) return null;
+function SinceStrip({ since, overdue = [] }) {
+  if (!since && !overdue.length) return null;
+  since = since || { new: [], passed: [], earlier: [], incidents: [], resolved: [], closed: [], from: null };
   const bits = [];
+  if (overdue.length) bits.push(`${overdue.length} action${overdue.length === 1 ? "" : "s"} past the expected date (${overdue.map((a) => a.title).join(", ")})`);
   if (since.new.length) bits.push(`${since.new.length} new decision${since.new.length === 1 ? "" : "s"} (${since.new.map((x) => x.title).join(", ")})`);
   const nm = (t) => String(t || "").replace(/ chain at \w+$/, "");
   for (const x of since.passed) bits.push(`${nm(x.title)}: now late`);
@@ -286,7 +310,7 @@ function SinceStrip({ since }) {
   if (since.resolved.length) bits.push(`${since.resolved.length} off the list (${since.resolved.map((x) => x.title).join(", ")})`);
   return (
     <div style={{ ...CARD, padding: "10px 16px", fontSize: 13.5, color: TEXT, borderColor: bits.length ? "#3A4A2A" : "#1f3a2e" }}>
-      <b style={{ color: LIME }}>Since {day(since.from)}:</b>{" "}
+      <b style={{ color: LIME }}>{since.from ? `Since ${day(since.from)}:` : "Today:"}</b>{" "}
       {bits.length ? bits.join(" · ") : <span style={{ color: MUTED }}>no change.</span>}
     </div>
   );
@@ -334,7 +358,20 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
   const td = { padding: "12px", borderBottom: "1px solid #1B2A31", verticalAlign: "top", fontSize: 13.5, color: TEXT };
   const sub = { fontSize: 12, color: MUTED, marginTop: 3 };
   return (
-    <div style={{ ...CARD, overflowX: "auto" }}>
+    <div className="forc-dt" style={{ ...CARD, overflowX: "auto" }}>
+      {/* Below about 900 px the rows become stacked cards with labels instead of squeezed columns (Dec 23, 2026). */}
+      <style>{`.forc-dt{container-type:inline-size}
+@container (max-width: 900px){
+  .forc-dt table{min-width:0 !important}
+  .forc-dt thead{display:none}
+  .forc-dt tbody tr.forc-row{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;padding:10px 4px;border-bottom:1px solid #1B2A31}
+  .forc-dt tbody tr.forc-row > *{border-bottom:none !important;padding:6px 10px !important;width:auto !important}
+  .forc-dt tbody tr.forc-row > th{grid-column:1 / -1}
+  .forc-dt tbody tr.forc-row > td[data-label]::before{content:attr(data-label);display:block;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:#7C8F98;margin-bottom:2px}
+  .forc-dt tbody tr.forc-sub{display:block}
+  .forc-dt tbody tr.forc-sub > td, .forc-dt tbody tr.forc-sub > th{display:block}
+  .forc-dt tbody tr.forc-row > td[colspan]{grid-column:1 / -1}
+}`}</style>
       {/* Five columns so it fits a laptop screen; Decided, Snooze and the link to Early Warning sit in the opened row,
           next to the options (Dec 22, 2026). */}
       <table style={{ width: "100%", minWidth: 700, borderCollapse: "separate", borderSpacing: 0 }}>
@@ -354,7 +391,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
             const isOpen = openId === g.id;
             return (
               <React.Fragment key={g.id}>
-              <tr onClick={(e) => { if (!e.target.closest("button, a, input")) toggle(g.id); }}
+              <tr className="forc-row" onClick={(e) => { if (!e.target.closest("button, a, input")) toggle(g.id); }}
                   style={{ cursor: "pointer", background: isOpen ? "#132229" : undefined }}>
                 <th scope="row" style={{ ...td, textAlign: "left", fontWeight: 400, borderBottom: isOpen ? "none" : td.borderBottom }}>
                   <button type="button" aria-expanded={isOpen} onClick={() => toggle(g.id)}
@@ -379,11 +416,11 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                   ) : null}
                   {renderActions && !isOpen ? <div style={{ marginTop: 8 }}>{renderActions(g)}</div> : null}
                 </th>
-                <td style={td}>
+                <td style={td} data-label="Runs short">
                   <div style={{ fontWeight: 600, color: RED }}>{day(g.runs_short) || "n/a"}</div>
                   <div style={sub}>{g.runs_short ? whenText(g.runs_short) : ""}{g.lead_part && g.parts.length > 1 ? ` · ${g.lead_part} first` : ""}</div>
                 </td>
-                <td style={td}>
+                <td style={td} data-label="If you wait">
                   {g.revenue_at_risk != null ? (
                     <>
                       {g.likely ? (
@@ -419,7 +456,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                     </>
                   ) : <div style={{ color: MUTED }}>Normal orders arrive after you run out</div>}
                 </td>
-                <td style={td}>
+                <td style={td} data-label="Best fix">
                   <div style={{ fontWeight: 600, color: LIME }}>{fix.title || "Hold and watch"}</div>
                   <div style={sub}>{fix.cost != null ? money(fix.cost) : fix.cost_note || ""}</div>
                   {part ? <div style={sub}>Cheaper: {part.title.toLowerCase()} {money(part.cost)}, <span title={PLANT_DAYS_TIP}>still {Math.round(part.line_down_days)} plant-days short</span></div> : null}
@@ -431,7 +468,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                     </button>
                   ) : null}
                 </td>
-                <td style={td}>
+                <td style={td} data-label="Order by">
                   {g.order_by_passed ? (
                     <>
                       <div style={{ fontWeight: 700, color: RED }}>{lateDays(g.order_by)} day{lateDays(g.order_by) === 1 ? "" : "s"} late</div>
@@ -446,7 +483,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                 </td>
               </tr>
               {isOpen && (
-                <tr style={{ background: "#132229" }}>
+                <tr className="forc-sub" style={{ background: "#132229" }}>
                   <td colSpan={5} style={{ ...td, padding: "4px 18px 20px 30px" }}>
                     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginTop: 6, marginBottom: 16, paddingBottom: 14, borderBottom: "1px solid #22323A" }}>
                       {g.drafts && Object.keys(g.drafts).length && actId !== g.id ? (
@@ -474,7 +511,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
           {/* The Dashboard's other signals (commodity risk triggers, KPI and safety-stock flags), in the same list so
               nothing that needs the buyer sits in a second place (Dec 22, 2026). */}
           {signals.length > 0 && (
-            <tr>
+            <tr className="forc-sub">
               <th colSpan={5} scope="colgroup" style={{ ...th, background: "#0D181D", textTransform: "none", letterSpacing: 0, fontSize: 13 }}>
                 <button type="button" aria-expanded={showSignals} onClick={() => setShowSignals(!showSignals)}
                         style={{ all: "unset", cursor: "pointer", color: MUTED }}>
@@ -487,14 +524,14 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
           {(showSignals ? signals : []).map((x) => {
             const [label, color] = SEV[x.severity] || SEV.watch;
             return (
-              <tr key={x.id}>
+              <tr key={x.id} className="forc-row">
                 <th scope="row" style={{ ...td, textAlign: "left", fontWeight: 400 }}>
                   <div style={{ fontWeight: 700, color: "#FFFFFF", fontSize: 14 }}>{x.title}</div>
                   <div style={sub}>{x.sourceTag}{x.sourceMock ? " · sample" : ""}</div>
                   {renderSignalActions ? <div style={{ marginTop: 8 }}>{renderSignalActions(x)}</div> : null}
                 </th>
-                <td colSpan={3} style={{ ...td, color: MUTED }}>{x.detail}</td>
-                <td style={td}><div style={{ fontWeight: 700, color }}>{label}</div></td>
+                <td colSpan={3} style={{ ...td, color: MUTED }} data-label="Detail">{x.detail}</td>
+                <td style={td} data-label="Level"><div style={{ fontWeight: 700, color }}>{label}</div></td>
               </tr>
             );
           })}
@@ -768,7 +805,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         </div>
       </div>
 
-      <SinceStrip since={res.since} />
+      <SinceStrip since={res.since} overdue={(res.in_progress || []).filter((a) => a.state === "overdue")} />
 
       {read ? (
         <section id="today-plan" style={{ ...CARD, padding: "14px 18px", borderColor: "rgba(159,214,58,.35)" }}>

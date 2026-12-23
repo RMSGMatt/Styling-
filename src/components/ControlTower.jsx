@@ -35,7 +35,7 @@ import NetworkFlow from "./ControlTowerEhancements/network/NetworkFlow";
 import PageTour from "./ControlTowerEhancements/tour/PageTour";
 import { EarlyWarningView } from "./ControlTowerEhancements/RiskIntelligence/EarlyWarning";
 import SafetyStockView from "./ControlTowerEhancements/SafetyStock/SafetyStockView";
-import TodayView, { useTodayEnabled, useTodayHeadline } from "./ControlTowerEhancements/today/TodayView";
+import TodayView, { useTodayEnabled, useTodayHeadline, useTodayDigest } from "./ControlTowerEhancements/today/TodayView";
 import ChainBriefNote from "./ControlTowerEhancements/today/ChainBriefNote";
 import { useSafetyStockAlerts } from "./ControlTowerEhancements/SafetyStock/useSafetyStockAlerts";
 
@@ -1430,6 +1430,7 @@ export default function ControlTower({
   const openEarlyWarning = (chain) => { setEarlyFocus(chain ? { chain, at: Date.now() } : null); setActiveView("early"); };
   // Today view (Dec 22, 2026): an extra page, shown only when the account's switch is on. The Dashboard is unchanged.
   const todayOn = useTodayEnabled();
+  const todayDigest = useTodayDigest(todayOn);
   useEffect(() => {
     if (todayOn && !embedded && landedOnDefaultRef.current && !pickedViewRef.current) setActiveViewRaw("today");
   }, [todayOn]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1805,6 +1806,19 @@ export default function ControlTower({
                     className={`block cursor-pointer ${shownView === "today" ? "text-lime-300" : "hover:underline"}`}
                   >
                     ⭐ Today
+                    {todayDigest && todayDigest.decisions > 0 && (() => {
+                      const urgent = todayDigest.late + todayDigest.overdue;
+                      const tip = [`${todayDigest.decisions} decision${todayDigest.decisions === 1 ? "" : "s"} to make`,
+                        todayDigest.late ? `${todayDigest.late} late` : "", todayDigest.overdue ? `${todayDigest.overdue} action${todayDigest.overdue === 1 ? "" : "s"} overdue` : "",
+                        todayDigest.fresh ? `${todayDigest.fresh} new since ${todayDigest.from}` : "", todayDigest.inProgress ? `${todayDigest.inProgress} in progress` : ""].filter(Boolean).join(" · ");
+                      return (
+                        <span title={tip} aria-label={tip} style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, borderRadius: 8, padding: "0 6px",
+                          color: urgent ? "#0B1418" : "#CBD5E1", background: urgent ? "#F59E8B" : "rgba(148,163,184,0.18)",
+                          border: urgent ? "1px solid #F59E8B" : "1px solid rgba(148,163,184,0.35)" }}>
+                          {todayDigest.fresh ? `${todayDigest.fresh} new · ` : ""}{todayDigest.decisions}{urgent ? ` · ${urgent} late` : ""}
+                        </span>
+                      );
+                    })()}
                   </a>
                 </li>
               )}
