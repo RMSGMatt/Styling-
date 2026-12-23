@@ -241,12 +241,14 @@ const SEV = { escalate: ["Severe", RED], act: ["Elevated", AMBER], watch: ["Watc
 
 function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignalActions, onChanged, openId, setOpenId }) {
   const toggle = (id) => setOpenId((x) => (x === id ? null : id));
+  const [showSignals, setShowSignals] = useState(false);
+  const elevated = signals.filter((x) => x.severity === "escalate" || x.severity === "act").length;
   const th = { textAlign: "left", fontSize: 11.5, fontWeight: 600, letterSpacing: ".04em", textTransform: "uppercase", color: MUTED, padding: "10px 12px", borderBottom: "1px solid #22323A", background: "#0F1C22" };
   const td = { padding: "12px", borderBottom: "1px solid #1B2A31", verticalAlign: "top", fontSize: 13.5, color: TEXT };
   const sub = { fontSize: 12, color: MUTED, marginTop: 3 };
   return (
     <div style={{ ...CARD, overflowX: "auto" }}>
-      <table style={{ width: "100%", minWidth: 980, borderCollapse: "separate", borderSpacing: 0 }}>
+      <table style={{ width: "100%", minWidth: 860, borderCollapse: "separate", borderSpacing: 0 }}>
         <thead>
           <tr>
             <th scope="col" style={{ ...th, width: "22%" }}>Decision</th>
@@ -341,9 +343,17 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
           {/* The Dashboard's other signals (commodity risk triggers, KPI and safety-stock flags), in the same list so
               nothing that needs the buyer sits in a second place (Dec 22, 2026). */}
           {signals.length > 0 && (
-            <tr><th colSpan={6} scope="colgroup" style={{ ...th, background: "#0D181D" }}>Other signals</th></tr>
+            <tr>
+              <th colSpan={6} scope="colgroup" style={{ ...th, background: "#0D181D", textTransform: "none", letterSpacing: 0, fontSize: 13 }}>
+                <button type="button" aria-expanded={showSignals} onClick={() => setShowSignals(!showSignals)}
+                        style={{ all: "unset", cursor: "pointer", color: MUTED }}>
+                  <span aria-hidden="true" style={{ display: "inline-block", width: 14, color: LIME, transform: showSignals ? "rotate(90deg)" : "none" }}>›</span>
+                  Other signals: {signals.length}{elevated ? `, ${elevated} elevated` : ""} (KPI flags and commodity risks) · {showSignals ? "hide" : "show"}
+                </button>
+              </th>
+            </tr>
           )}
-          {signals.map((x) => {
+          {(showSignals ? signals : []).map((x) => {
             const [label, color] = SEV[x.severity] || SEV.watch;
             return (
               <tr key={x.id}>
@@ -371,7 +381,7 @@ function Incidents({ data }) {
   const tabs = [["touches_you", "Touches you"], ["near_suppliers", "Near your suppliers"], ["elsewhere", "Elsewhere"]];
   const list = (data?.[tab] || []).slice(0, 15);
   return (
-    <div style={{ ...CARD, padding: "16px 18px", display: "flex", flexDirection: "column", gap: 12, minWidth: 0, flex: 1, minHeight: 260 }}>
+    <div style={{ ...CARD, padding: "16px 18px", display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
         <h2 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>Live incidents</h2>
         <span style={{ fontSize: 12, color: DIM }}>{(counts.touches_you || 0) + (counts.near_suppliers || 0) + (counts.elsewhere || 0)} active</span>
@@ -386,7 +396,7 @@ function Incidents({ data }) {
           </button>
         ))}
       </div>
-      <div style={{ display: "flex", flexDirection: "column", flex: "1 1 0", minHeight: 0, overflowY: "auto" }}>
+      <div style={{ display: "flex", flexDirection: "column", maxHeight: 420, overflowY: "auto" }}>
         {list.length ? list.map((x, i) => (
           <div key={i} style={{ padding: "10px 0", borderBottom: i < list.length - 1 ? "1px solid #1B2A31" : "none" }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
@@ -457,7 +467,7 @@ function MoreTabs({ sections }) {
   const [tab, setTab] = useState(tabs[0]?.[0]);
   if (!tabs.length) return null;
   return (
-    <section style={{ ...CARD, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+    <section style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
       <div role="tablist" aria-label="More" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         {tabs.map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
@@ -468,7 +478,7 @@ function MoreTabs({ sections }) {
           </button>
         ))}
       </div>
-      <div role="tabpanel" style={{ minWidth: 0 }}>{sections[tab]}</div>
+      <div role="tabpanel" className="forc-today-slot" style={{ minWidth: 0 }}>{sections[tab]}</div>
     </section>
   );
 }
@@ -510,6 +520,8 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20, color: TEXT }}>
+      {/* The Dashboard's components bring their own outer margins; on Today the page's gap does the spacing (Dec 22, 2026). */}
+      <style>{`.forc-today-slot > * { margin-top: 0 !important; margin-bottom: 0 !important; } .forc-today-slot:empty { display: none; }`}</style>
       {headlines.length > 0 && (
         <div style={{ ...CARD, display: "flex", alignItems: "center", gap: 14, padding: "8px 12px", overflow: "hidden", whiteSpace: "nowrap", fontSize: 12 }}>
           <span style={{ flexShrink: 0, padding: "3px 9px", borderRadius: 6, background: LIME, color: "#0B1418", fontWeight: 700, letterSpacing: ".06em" }}>LIVE INTEL</span>
@@ -547,9 +559,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
 
       <SinceStrip since={res.since} />
 
-      {sections.ask ? <section id="today-ask" style={{ minWidth: 0 }}>{sections.ask}</section> : null}
-
-      {sections.brief ? <section style={{ minWidth: 0 }}>{sections.brief}</section> : null}
+      {sections.brief ? <section className="forc-today-slot" style={{ minWidth: 0 }}>{sections.brief}</section> : null}
 
       {(groups.length > 0 || signals.length > 0) && (
         <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -561,6 +571,8 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
       )}
       {groups.length === 0 && signals.length === 0 && (res.parked || []).length > 0 && <Parked rows={res.parked} onChanged={reload} />}
 
+      {sections.ask ? <section id="today-ask" className="forc-today-slot" style={{ minWidth: 0 }}>{sections.ask}</section> : null}
+
       {(res.watching || []).length > 0 && (
         <section style={{ ...CARD, padding: "14px 18px", display: "flex", flexWrap: "wrap", gap: "8px 28px", alignItems: "baseline" }}>
           <h3 style={{ margin: 0, fontSize: 14.5, color: "#FFFFFF" }}>Watching, no action yet</h3>
@@ -571,10 +583,10 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
       )}
 
       {/* Two columns that end level: where (map, then the network) beside what is happening (incidents, then health). */}
-      <section style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "stretch" }}>
+      <section style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start" }}>
         <div style={{ flex: "7 1 460px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
           <div style={{ ...CARD, overflow: "hidden" }}>{renderMap ? renderMap(health, focus) : null}</div>
-          {networkStrip ? <div style={{ minWidth: 0 }}>{networkStrip}</div> : null}
+          {networkStrip ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{networkStrip}</div> : null}
         </div>
         <div style={{ flex: "5 1 320px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
           <Incidents data={res.incidents} />
