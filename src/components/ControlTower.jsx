@@ -1960,6 +1960,33 @@ export default function ControlTower({
                   />
                 )}
                 networkStrip={snapshot ? <NetworkFlow snapshot={snapshot} sites={exposure?.sites} apiBase={API_BASE_CT} /> : null}
+                sections={snapshot ? {
+                  brief: (
+                    <UnifiedAttentionPanel
+                      kpis={null}
+                      alertsOverride={snapAlerts}
+                      hasKpiData={Boolean(snapshot)}
+                      ctNarrative={ctNarrative}
+                      narrativeLoading={narrativeLoading}
+                      onOpenRiskIntelligence={({ commodity } = {}) => { setRiskIntelFocus({ commodity }); setActiveView("risk"); }}
+                      onOpenSafetyStock={() => setActiveView("safetystock")}
+                      commodityKeys={netCommodities.map((c) => c.key)}
+                      simulationHistory={simulationHistory}
+                      onReloadRun={onReloadRun}
+                      onRefreshHistory={onRefreshHistory}
+                    />
+                  ),
+                  ask: <AskNetworkCard compact apiBase={API_BASE_CT} examples={askExamples} simulationHistory={simulationHistory}
+                                       onReloadRun={onReloadRun} onRefreshHistory={onRefreshHistory} />,
+                  watchLog: <WatchLogCard compact slim />,
+                  briefs: (
+                    <BriefsCard onOpenRun={(runId) => {
+                      const e = (simulationHistory || []).find((x) => (x.run_id || x.id) === runId);
+                      if (e && onReloadRun) onReloadRun(e); else if (onRefreshHistory) onRefreshHistory();
+                    }} />
+                  ),
+                  latestRun: <LatestRunVerdict simulationHistory={simulationHistory} switchView={switchView} />,
+                } : {}}
                 headlines={newsHeadlines}
                 onOpenChain={(id) => openEarlyWarning(id)}
                 onOpenDashboard={() => setActiveView("dashboard")}

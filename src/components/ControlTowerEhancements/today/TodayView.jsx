@@ -205,7 +205,9 @@ function Health({ items }) {
   );
 }
 
-export default function TodayView({ renderMap, networkStrip, headlines = [], onOpenChain, onOpenDashboard }) {
+// `sections` are the Dashboard's own components, passed in by ControlTower so both pages show the same thing
+// (Dec 22, 2026): brief (the network read and the items with Brief buttons), ask, watchLog, briefs, latestRun.
+export default function TodayView({ renderMap, networkStrip, headlines = [], onOpenChain, onOpenDashboard, sections = {} }) {
   const [res, setRes] = useState(null);
   const [err, setErr] = useState("");
   useEffect(() => {
@@ -269,6 +271,8 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         </div>
       </div>
 
+      {sections.brief ? <section style={{ minWidth: 0 }}>{sections.brief}</section> : null}
+
       {groups.length > 0 && (
         <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <h3 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>Decide now</h3>
@@ -296,6 +300,24 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
           <Health items={res.health} />
         </div>
       </section>
+
+      {(sections.ask || sections.watchLog) && (
+        <section style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "stretch" }}>
+          {sections.ask ? <div style={{ flex: "7 1 460px", minWidth: 0 }}>{sections.ask}</div> : null}
+          {sections.watchLog ? <div style={{ flex: "5 1 320px", minWidth: 0 }}>{sections.watchLog}</div> : null}
+        </section>
+      )}
+
+      {(sections.briefs || sections.latestRun) && (
+        <section style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>Activity</h3>
+            <div style={{ fontSize: 13, color: MUTED }}>Every decision brief and your latest simulation run.</div>
+          </div>
+          {sections.briefs}
+          {sections.latestRun}
+        </section>
+      )}
 
       <div style={{ fontSize: 12, color: DIM }}>
         Every number here comes from one run of your stock, open POs and the latest signals ({res.generated_at ? new Date(res.generated_at).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}), the same figures Early Warning and Parts at risk show.{" "}
