@@ -86,7 +86,7 @@ export function ActPanel({ g, onDone, onCancel }) {
     setBusy(true); setMsg("");
     try {
       await call("POST", { id: g.id, kind: g.kind, title: g.name ? `${g.name} shortage` : g.title, parts: g.parts, sig: g.sig,
-                           option: key, owner, expected, po, note });
+                           option: key, owner, expected, po, note, target: d.target || null });
       onDone?.();
     } catch (e) { setMsg(e.message); }
     setBusy(false);
