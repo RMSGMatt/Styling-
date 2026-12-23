@@ -397,6 +397,13 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                   <div style={{ fontWeight: 600, color: LIME }}>{fix.title || "Hold and watch"}</div>
                   <div style={sub}>{fix.cost != null ? money(fix.cost) : fix.cost_note || ""}</div>
                   {part ? <div style={sub}>Cheaper: {part.title.toLowerCase()} {money(part.cost)}, <span title={PLANT_DAYS_TIP}>still {Math.round(part.line_down_days)} plant-days short</span></div> : null}
+                  {/* A visible way to act from the closed row (Dec 23, 2026): opens the row with the best fix's draft. */}
+                  {g.drafts && Object.keys(g.drafts).length && !(isOpen && actId === g.id) ? (
+                    <button type="button" onClick={() => { setOpenId(g.id); setActId(g.id); }}
+                            style={{ marginTop: 8, padding: "6px 12px", borderRadius: 8, background: LIME, color: "#0B1418", fontWeight: 700, border: "none", cursor: "pointer", fontSize: 12.5 }}>
+                      Start →
+                    </button>
+                  ) : null}
                 </td>
                 <td style={td}>
                   {g.order_by_passed ? (
