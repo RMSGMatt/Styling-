@@ -403,7 +403,9 @@ function groupAttention(kpiItems, safetyItems, onOpenSafetyStock) {
   return [...out, ...kpiItems.filter((it) => !used.has(it.id)), ...(out.some((o) => o.id === "grp:inventory") ? [] : safetyItems)];
 }
 
-function UnifiedAttentionPanel({ kpis, alertsOverride, hasKpiData, ctNarrative, narrativeLoading, onOpenRiskIntelligence, onOpenSafetyStock, commodityKeys, simulationHistory, onReloadRun, onRefreshHistory }) {
+// hideList / onItems (Dec 22, 2026): the Today page shows only the written read here and lists the items in its own
+// decision table, so nothing appears twice. The Dashboard passes neither and is unchanged.
+function UnifiedAttentionPanel({ kpis, alertsOverride, hasKpiData, ctNarrative, narrativeLoading, onOpenRiskIntelligence, onOpenSafetyStock, commodityKeys, simulationHistory, onReloadRun, onRefreshHistory, hideList = false, onItems = null }) {
   const [dismissed, setDismissed] = useState([]);
   const [expanded, setExpanded] = useState(false);
   const [openBrief, setOpenBrief] = useState(null);
@@ -479,7 +481,10 @@ function UnifiedAttentionPanel({ kpis, alertsOverride, hasKpiData, ctNarrative, 
   const watchCount = items.filter((i) => i.severity === "watch").length;
   const anyMock = items.some((i) => i.sourceMock);
   const hasNarrative = Boolean(ctNarrative || narrativeLoading);
+  const itemsSig = items.map((i) => `${i.id}|${i.severity}|${i.title}|${i.detail}`).join("\n");
+  useEffect(() => { if (onItems) onItems(items); }, [itemsSig]);   // eslint-disable-line react-hooks/exhaustive-deps
 
+  if (hideList && !hasNarrative) return null;
   if (items.length === 0 && !hasNarrative) {
     return (
       <div className="rounded-xl px-4 py-2.5 mb-4 flex items-center gap-2 text-sm" style={{ background: "rgba(34,197,94,0.1)", border: "1px solid rgba(34,197,94,0.3)" }}>
@@ -536,7 +541,7 @@ function UnifiedAttentionPanel({ kpis, alertsOverride, hasKpiData, ctNarrative, 
       )}
 
       {/* Merged alert list, collapsed to one summary row by default */}
-      {items.length > 0 && (
+      {items.length > 0 && !hideList && (
         <div id="tour-alerts" style={{ borderTop: hasNarrative ? "1px solid rgba(159,214,58,0.15)" : "none" }}>
           <button
             onClick={() => setExpanded((e) => !e)}
@@ -1417,6 +1422,8 @@ export default function ControlTower({
   const [chartType1, setChartType1] = useState("revenue");
   const [chartType2, setChartType2] = useState("onTime");
   const [ctNarrative, setCtNarrative] = useState("");
+  const [todaySignals, setTodaySignals] = useState([]);   // the brief panel's items, listed in the Today table
+  const [todayBrief, setTodayBrief] = useState(null);     // a brief opened from the Today table
   const [narrativeLoading, setNarrativeLoading] = useState(false);
 
   const API_BASE_CT = getApiBase();
@@ -1960,9 +1967,29 @@ export default function ControlTower({
                   />
                 )}
                 networkStrip={snapshot ? <NetworkFlow snapshot={snapshot} sites={exposure?.sites} apiBase={API_BASE_CT} /> : null}
+                signals={snapshot ? todaySignals : []}
+                renderActions={(g) => g.kind === "chain" && g.stage === "act" && g.chain_parts?.length ? (
+                  <BriefButton compact scenario="chain_act" chain={g.id} onOpen={setTodayBrief}
+                    config={{ label: `${g.title.replace(/ at Act$/, "")}: Early Warning at Act`,
+                              defaultParams: { supply_reduction_pct: 0.3, duration_weeks: 12, lead_time_multiplier: 1.5, skus: g.chain_parts, chain: g.id } }} />
+                ) : null}
+                renderSignalActions={(x) => (
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
+                    {x.brief && <BriefButton compact scenario={x.brief.scenario} commodity={x.brief.commodity} config={x.brief.config}
+                                             onOpen={(id) => { setTodayBrief(id); if (onRefreshHistory) onRefreshHistory(); }} />}
+                    {x.onReview && (
+                      <button type="button" onClick={x.onReview} className="text-[12px] font-semibold px-3 py-1.5 rounded-lg"
+                              style={{ background: "rgba(159,214,58,0.12)", color: "#9FD63A", border: "1px solid rgba(159,214,58,0.4)" }}>
+                        Review
+                      </button>
+                    )}
+                  </div>
+                )}
                 sections={snapshot ? {
                   brief: (
                     <UnifiedAttentionPanel
+                      hideList
+                      onItems={setTodaySignals}
                       kpis={null}
                       alertsOverride={snapAlerts}
                       hasKpiData={Boolean(snapshot)}
@@ -1991,6 +2018,11 @@ export default function ControlTower({
                 onOpenChain={(id) => openEarlyWarning(id)}
                 onOpenDashboard={() => setActiveView("dashboard")}
               />
+              {todayBrief && <BriefView briefId={todayBrief} onClose={() => setTodayBrief(null)}
+                                        onOpenRun={onReloadRun ? (runId) => {
+                                          const e = (simulationHistory || []).find((x) => (x.run_id || x.id) === runId);
+                                          if (e) { setTodayBrief(null); onReloadRun(e); } else if (onRefreshHistory) onRefreshHistory();
+                                        } : null} />}
             </section>
           )}
 

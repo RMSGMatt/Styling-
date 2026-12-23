@@ -58,7 +58,15 @@ function Stat({ label, value, color, sub }) {
   );
 }
 
-function DecisionTable({ rows, onOpen }) {
+// Why a revenue figure is an upper bound, by the basis Early Warning used for it (Dec 22, 2026).
+const BASIS_TEXT = {
+  bom: "Upper bound: every finished good that uses a short part loses its full daily revenue for each day it would be down. Allocation, substitutes and catch-up production usually make the real loss smaller.",
+};
+const basisText = (b) => BASIS_TEXT[b] || "Upper bound from Early Warning's model: daily revenue of the affected products times the days they would be down.";
+
+const SEV = { escalate: ["Severe", RED], act: ["Elevated", AMBER], watch: ["Watch", MUTED] };
+
+function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignalActions }) {
   const th = { textAlign: "left", fontSize: 11.5, fontWeight: 600, letterSpacing: ".04em", textTransform: "uppercase", color: MUTED, padding: "10px 12px", borderBottom: "1px solid #22323A", background: "#0F1C22" };
   const td = { padding: "12px", borderBottom: "1px solid #1B2A31", verticalAlign: "top", fontSize: 13.5, color: TEXT };
   const sub = { fontSize: 12, color: MUTED, marginTop: 3 };
@@ -85,6 +93,14 @@ function DecisionTable({ rows, onOpen }) {
                   <div style={{ fontWeight: 700, color: "#FFFFFF", fontSize: 14.5 }}>{g.title}</div>
                   <div style={sub}>{g.parts.join(", ")}</div>
                   {g.suppliers?.length ? <div style={sub}>{g.suppliers.join(", ")}</div> : null}
+                  {g.signal ? (
+                    <div style={{ ...sub, color: DIM }}>
+                      Signal: {g.signal.url
+                        ? <a href={g.signal.url} target="_blank" rel="noreferrer" style={{ color: MUTED }}>{g.signal.source || g.signal.name}</a>
+                        : (g.signal.source || g.signal.name)}{" "}· {day(g.signal.date)}
+                      {g.confirm?.tiers ? ` · ${g.confirm.tiers} of ${g.confirm.of || 3} tiers agree` : ""}
+                    </div>
+                  ) : null}
                 </th>
                 <td style={td}>
                   <div style={{ fontWeight: 600, color: RED }}>{day(g.runs_short) || "n/a"}</div>
@@ -93,7 +109,9 @@ function DecisionTable({ rows, onOpen }) {
                 <td style={td}>
                   {g.revenue_at_risk != null ? (
                     <>
-                      <div style={{ fontWeight: 600 }}>{money(g.revenue_at_risk)} at risk</div>
+                      <div style={{ fontWeight: 600 }} title={basisText(g.revenue_basis)}>
+                        Up to {money(g.revenue_at_risk)} at risk <span aria-label={basisText(g.revenue_basis)} style={{ color: DIM, fontWeight: 400, cursor: "help" }}>ⓘ</span>
+                      </div>
                       <div style={sub}>
                         {g.worst_days_down != null
                           ? `Up to ${Math.round(g.worst_days_down)} days down${g.sites_short ? ` at ${g.sites_short} plant${g.sites_short === 1 ? "" : "s"}` : ""}`
@@ -121,11 +139,33 @@ function DecisionTable({ rows, onOpen }) {
                   )}
                 </td>
                 <td style={{ ...td, textAlign: "right" }}>
-                  <button type="button" onClick={() => onOpen(g)}
-                          style={{ padding: "9px 14px", borderRadius: 10, background: LIME, color: "#0B1418", fontWeight: 700, border: "none", cursor: "pointer", fontSize: 13.5 }}>
-                    Open
-                  </button>
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
+                    <button type="button" onClick={() => onOpen(g)}
+                            style={{ padding: "9px 14px", borderRadius: 10, background: LIME, color: "#0B1418", fontWeight: 700, border: "none", cursor: "pointer", fontSize: 13.5 }}>
+                      Open
+                    </button>
+                    {renderActions ? renderActions(g) : null}
+                  </div>
                 </td>
+              </tr>
+            );
+          })}
+          {/* The Dashboard's other signals (commodity risk triggers, KPI and safety-stock flags), in the same list so
+              nothing that needs the buyer sits in a second place (Dec 22, 2026). */}
+          {signals.length > 0 && (
+            <tr><th colSpan={6} scope="colgroup" style={{ ...th, background: "#0D181D" }}>Other signals</th></tr>
+          )}
+          {signals.map((x) => {
+            const [label, color] = SEV[x.severity] || SEV.watch;
+            return (
+              <tr key={x.id}>
+                <th scope="row" style={{ ...td, textAlign: "left", fontWeight: 400 }}>
+                  <div style={{ fontWeight: 700, color: "#FFFFFF", fontSize: 14 }}>{x.title}</div>
+                  <div style={sub}>{x.sourceTag}{x.sourceMock ? " · sample" : ""}</div>
+                </th>
+                <td colSpan={3} style={{ ...td, color: MUTED }}>{x.detail}</td>
+                <td style={td}><div style={{ fontWeight: 700, color }}>{label}</div></td>
+                <td style={{ ...td, textAlign: "right" }}>{renderSignalActions ? renderSignalActions(x) : null}</td>
               </tr>
             );
           })}
@@ -207,7 +247,8 @@ function Health({ items }) {
 
 // `sections` are the Dashboard's own components, passed in by ControlTower so both pages show the same thing
 // (Dec 22, 2026): brief (the network read and the items with Brief buttons), ask, watchLog, briefs, latestRun.
-export default function TodayView({ renderMap, networkStrip, headlines = [], onOpenChain, onOpenDashboard, sections = {} }) {
+export default function TodayView({ renderMap, networkStrip, headlines = [], onOpenChain, onOpenDashboard, sections = {},
+                                    renderActions, signals = [], renderSignalActions }) {
   const [res, setRes] = useState(null);
   const [err, setErr] = useState("");
   useEffect(() => {
@@ -264,7 +305,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
           </div>
         </div>
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-          {h.revenue_at_risk_max != null && <Stat label="Revenue at risk" value={`${money(h.revenue_at_risk_max)}${h.revenue_rows > 1 ? "+" : ""}`} color={RED} sub="largest single decision" />}
+          {h.revenue_at_risk_max != null && <Stat label="Revenue at risk" value={`Up to ${money(h.revenue_at_risk_max)}`} color={RED} sub={h.revenue_rows > 1 ? "largest of your decisions · upper bound" : "upper bound"} />}
           {h.passed > 0
             ? <Stat label="Order-by dates" value={`${h.passed} passed`} color={RED} sub="act on these first" />
             : h.earliest_order_by && <Stat label="Earliest order-by" value={day(h.earliest_order_by)} color={AMBER} sub={whenText(h.earliest_order_by)} />}
@@ -273,10 +314,10 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
 
       {sections.brief ? <section style={{ minWidth: 0 }}>{sections.brief}</section> : null}
 
-      {groups.length > 0 && (
+      {(groups.length > 0 || signals.length > 0) && (
         <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <h3 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>Decide now</h3>
-          <DecisionTable rows={groups} onOpen={open} />
+          <DecisionTable rows={groups} onOpen={open} renderActions={renderActions} signals={signals} renderSignalActions={renderSignalActions} />
         </section>
       )}
 
