@@ -248,15 +248,16 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
   const sub = { fontSize: 12, color: MUTED, marginTop: 3 };
   return (
     <div style={{ ...CARD, overflowX: "auto" }}>
-      <table style={{ width: "100%", minWidth: 860, borderCollapse: "separate", borderSpacing: 0 }}>
+      {/* Five columns so it fits a laptop screen; Decided, Snooze and the link to Early Warning sit in the opened row,
+          next to the options (Dec 22, 2026). */}
+      <table style={{ width: "100%", minWidth: 700, borderCollapse: "separate", borderSpacing: 0 }}>
         <thead>
           <tr>
-            <th scope="col" style={{ ...th, width: "22%" }}>Decision</th>
+            <th scope="col" style={{ ...th, width: "30%" }}>Decision</th>
             <th scope="col" style={{ ...th, width: "13%" }}>Runs short</th>
-            <th scope="col" style={{ ...th, width: "15%" }}>If you wait</th>
+            <th scope="col" style={{ ...th, width: "18%" }}>If you wait</th>
             <th scope="col" style={{ ...th, width: "24%" }}>Best fix</th>
-            <th scope="col" style={{ ...th, width: "12%" }}>Order by</th>
-            <th scope="col" style={{ ...th, width: "14%" }}><span style={{ position: "absolute", left: -9999 }}>Open</span></th>
+            <th scope="col" style={{ ...th, width: "15%" }}>Order by</th>
           </tr>
         </thead>
         <tbody>
@@ -284,6 +285,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                       {g.confirm?.tiers ? ` · ${g.confirm.tiers} of ${g.confirm.of || 3} tiers agree` : ""}
                     </div>
                   ) : null}
+                  {renderActions && !isOpen ? <div style={{ marginTop: 8 }}>{renderActions(g)}</div> : null}
                 </th>
                 <td style={td}>
                   <div style={{ fontWeight: 600, color: RED }}>{day(g.runs_short) || "n/a"}</div>
@@ -321,20 +323,21 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                     </>
                   )}
                 </td>
-                <td style={{ ...td, textAlign: "right" }}>
-                  <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
-                    <button type="button" onClick={() => onOpen(g)} title={g.kind === "chain" ? "Open this chain in Early Warning" : "Open the Dashboard"}
-                            style={{ padding: "8px 12px", borderRadius: 10, background: "transparent", color: LIME, fontWeight: 700, border: `1px solid ${LIME}`, cursor: "pointer", fontSize: 13, whiteSpace: "nowrap" }}>
-                      {g.kind === "chain" ? "Early Warning ›" : "Dashboard ›"}
-                    </button>
-                    {renderActions ? renderActions(g) : null}
-                    <RowMarker g={g} onChanged={onChanged} />
-                  </div>
-                </td>
               </tr>
               {isOpen && (
                 <tr style={{ background: "#132229" }}>
-                  <td colSpan={6} style={{ ...td, padding: "4px 18px 20px 30px" }}><Drill g={g} /></td>
+                  <td colSpan={5} style={{ ...td, padding: "4px 18px 20px 30px" }}>
+                    <Drill g={g} />
+                    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginTop: 16, paddingTop: 14, borderTop: "1px solid #22323A" }}>
+                      <RowMarker g={g} onChanged={onChanged} />
+                      <span style={{ flex: 1 }} />
+                      {renderActions ? renderActions(g) : null}
+                      <button type="button" onClick={() => onOpen(g)} title={g.kind === "chain" ? "Open this chain in Early Warning" : "Open the Dashboard"}
+                              style={{ padding: "6px 12px", borderRadius: 8, background: "transparent", color: LIME, fontWeight: 700, border: `1px solid ${LIME}`, cursor: "pointer", fontSize: 12.5, whiteSpace: "nowrap" }}>
+                        {g.kind === "chain" ? "Early Warning ›" : "Dashboard ›"}
+                      </button>
+                    </div>
+                  </td>
                 </tr>
               )}
               </React.Fragment>
@@ -344,7 +347,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
               nothing that needs the buyer sits in a second place (Dec 22, 2026). */}
           {signals.length > 0 && (
             <tr>
-              <th colSpan={6} scope="colgroup" style={{ ...th, background: "#0D181D", textTransform: "none", letterSpacing: 0, fontSize: 13 }}>
+              <th colSpan={5} scope="colgroup" style={{ ...th, background: "#0D181D", textTransform: "none", letterSpacing: 0, fontSize: 13 }}>
                 <button type="button" aria-expanded={showSignals} onClick={() => setShowSignals(!showSignals)}
                         style={{ all: "unset", cursor: "pointer", color: MUTED }}>
                   <span aria-hidden="true" style={{ display: "inline-block", width: 14, color: LIME, transform: showSignals ? "rotate(90deg)" : "none" }}>›</span>
@@ -360,10 +363,10 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                 <th scope="row" style={{ ...td, textAlign: "left", fontWeight: 400 }}>
                   <div style={{ fontWeight: 700, color: "#FFFFFF", fontSize: 14 }}>{x.title}</div>
                   <div style={sub}>{x.sourceTag}{x.sourceMock ? " · sample" : ""}</div>
+                  {renderSignalActions ? <div style={{ marginTop: 8 }}>{renderSignalActions(x)}</div> : null}
                 </th>
                 <td colSpan={3} style={{ ...td, color: MUTED }}>{x.detail}</td>
                 <td style={td}><div style={{ fontWeight: 700, color }}>{label}</div></td>
-                <td style={{ ...td, textAlign: "right" }}>{renderSignalActions ? renderSignalActions(x) : null}</td>
               </tr>
             );
           })}
@@ -442,7 +445,7 @@ function Health({ items }) {
         <h2 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>Network health</h2>
         <span style={{ fontSize: 12, color: DIM }}>last 30 days vs prior 30</span>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
+      <div style={{ display: "grid", gridTemplateColumns: `repeat(${shown.length === 3 ? 3 : shown.length === 1 ? 1 : 2}, minmax(0, 1fr))`, gap: 10 }}>
         {shown.map((x) => (
           <div key={x.key} style={{ background: "#0F1C22", borderRadius: 10, padding: "10px 12px" }}>
             <div style={{ fontSize: 12, color: MUTED }}>{x.label}</div>

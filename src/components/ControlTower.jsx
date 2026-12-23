@@ -1975,7 +1975,7 @@ export default function ControlTower({
                               defaultParams: { supply_reduction_pct: 0.3, duration_weeks: 12, lead_time_multiplier: 1.5, skus: g.chain_parts, chain: g.id } }} />
                 ) : null}
                 renderSignalActions={(x) => (
-                  <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
                     {x.brief && <BriefButton compact scenario={x.brief.scenario} commodity={x.brief.commodity} config={x.brief.config}
                                              onOpen={(id) => { setTodayBrief(id); if (onRefreshHistory) onRefreshHistory(); }} />}
                     {x.onReview && (
