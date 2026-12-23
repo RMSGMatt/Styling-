@@ -1,0 +1,54 @@
+/**
+ * A chain row's decision brief on the Today page (Dec 23, 2026). The row's numbers come from Early Warning's options
+ * (lead times stretching by the quoted weeks); a brief is a separate simulation with its own scenario (a share of supply
+ * lost for some weeks). Shown side by side unlabelled they read as two answers to one question, so the brief is shown
+ * as what it is: a dated stress test, its scenario in words, and a flag when it is older than a few days.
+ */
+import React from "react";
+import BriefButton from "../briefs/BriefButton";
+import { latestBriefFor, useBriefs } from "../briefs/briefStore";
+
+const MUTED = "#94A3B8";
+const DIM = "#64748B";
+const AMBER = "#F5C451";
+const OLD_DAYS = 3;
+
+const day = (iso) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "");
+const ageDays = (iso) => { const t = Date.parse(iso || ""); return Number.isFinite(t) ? Math.floor((Date.now() - t) / 864e5) : null; };
+
+export function scenarioText(p = {}) {
+  const bits = [];
+  if (p.supply_reduction_pct != null) bits.push(`${Math.round(Number(p.supply_reduction_pct) * 100)}% of supply lost`);
+  if (p.duration_weeks != null) bits.push(`for ${p.duration_weeks} weeks`);
+  if (p.lead_time_multiplier != null && Number(p.lead_time_multiplier) !== 1) bits.push(`lead times ${p.lead_time_multiplier}x`);
+  return bits.join(", ");
+}
+
+export default function ChainBriefNote({ g, onOpen }) {
+  const { briefs } = useBriefs();
+  const b = latestBriefFor(briefs, "chain_act", g.id);
+  // A new brief tests the same lead-time stretch the row uses, so the two stay comparable.
+  const weeks = g.stretch?.weeks ? Math.max(4, Math.round(g.stretch.weeks)) : 12;
+  const config = {
+    label: `${g.name || g.id}: Early Warning at Act`,
+    defaultParams: { supply_reduction_pct: 0.3, duration_weeks: weeks, lead_time_multiplier: 1.5, skus: g.chain_parts, chain: g.id },
+  };
+  const done = b && b.status === "done";
+  const age = done ? ageDays(b.created_at) : null;
+  const old = age != null && age > OLD_DAYS;
+  const p = (b && b.trigger && b.trigger.params) || {};
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start", maxWidth: 520 }}>
+      {done && b.headline ? (
+        <div style={{ fontSize: 12, color: MUTED, lineHeight: 1.45 }}>
+          <span style={{ color: old ? AMBER : DIM, fontWeight: 600 }}>
+            Stress test, {day(b.created_at)}{old ? ` (${age} days old)` : ""}:
+          </span>{" "}
+          {b.headline}
+          {scenarioText(p) ? <div style={{ color: DIM }}>Different question from the row: {scenarioText(p)}.</div> : null}
+        </div>
+      ) : null}
+      <BriefButton compact scenario="chain_act" chain={g.id} onOpen={onOpen} config={config} />
+    </div>
+  );
+}

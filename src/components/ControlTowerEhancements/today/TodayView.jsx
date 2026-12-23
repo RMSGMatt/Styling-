@@ -37,6 +37,19 @@ const whenText = (iso) => {
   return n <= 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`;
 };
 
+// The Today headline (decisions, late count) for another page, fetched only while `enabled` (Dec 23, 2026).
+export function useTodayHeadline(enabled) {
+  const [h, setH] = useState(null);
+  useEffect(() => {
+    if (!enabled) return undefined;
+    let live = true;
+    fetch(`${getApiBase()}/api/today`, { headers: { Authorization: `Bearer ${token()}` } })
+      .then((r) => r.json()).then((b) => { if (live && b?.status === "ok") setH(b.headline || null); }).catch(() => {});
+    return () => { live = false; };
+  }, [enabled]);
+  return h;
+}
+
 export function useTodayEnabled() {
   const [on, setOn] = useState(false);
   useEffect(() => {
@@ -63,6 +76,50 @@ const BASIS_TEXT = {
   bom: "Upper bound: every finished good that uses a short part loses its full daily revenue for each day it would be down. Allocation, substitutes and catch-up production usually make the real loss smaller.",
 };
 const basisText = (b) => BASIS_TEXT[b] || "Upper bound from Early Warning's model: daily revenue of the affected products times the days they would be down.";
+
+// Plain words for the row (Dec 23, 2026): what runs short and when, not the product's stage names.
+const rowTitle = (g) => (g.kind === "chain" && g.name ? `${g.name} shortage${g.runs_short ? ` from ${day(g.runs_short)}` : ""}` : g.title);
+const lateDays = (iso) => { const n = inDays(iso); return n != null && n < 0 ? -n : 0; };
+const STRETCH_SOURCE = { quotes: "live quotes", mixed: "partly live quotes", override: "your setting", default: "default assumption" };
+const STAGE_WORD = { act: ["Act", "Early Warning stage Act: confirmed across signal types; act now."], warning: ["Warning", "Early Warning stage Warning: building; prepare."] };
+
+// Words that tie a headline to a part category (Dec 23, 2026). Countries and gateways come from the account's network.
+const CATEGORY_WORDS = {
+  mcu: ["mcu", "microcontroller", "chip", "semiconductor", "foundry", "wafer"],
+  mem: ["dram", "memory", "nand", "hbm", "micron", "sk hynix"],
+  pwr: ["power semiconductor", "mosfet", "igbt", "silicon carbide", "sic ", "gan ", "power chip"],
+  pcb: ["pcb", "circuit board", "substrate", "abf", "copper clad", "laminate"],
+};
+function relevantHeadlines(headlines, rel) {
+  if (!rel) return headlines;
+  const words = [
+    ...(rel.countries || []).flatMap((c) => [c, ...(c === "South Korea" ? ["Korea", "Korean"] : []), ...(c === "Taiwan" ? ["Taiwanese", "TSMC"] : []), ...(c === "Japan" ? ["Japanese"] : [])]),
+    ...(rel.places || []).flatMap((p) => String(p).split(/\s*\/\s*/)),
+    ...(rel.categories || []).flatMap((c) => CATEGORY_WORDS[c] || []),
+  ].map((w) => String(w).toLowerCase()).filter((w) => w.length > 2);
+  return headlines.filter((x) => { const t = ` ${String(x.title || "").toLowerCase()} `; return words.some((w) => t.includes(w)); });
+}
+
+// One plain paragraph from the decisions themselves, so the first thing read is the plan (Dec 23, 2026).
+function decisionRead(groups) {
+  const out = [];
+  const chains = groups.filter((g) => g.kind === "chain");
+  const late = chains.filter((g) => g.order_by_passed);
+  const join = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+  if (late.length) {
+    const dates = [...new Set(late.map((g) => day(g.runs_short)))];
+    const fixes = late.map((g) => (g.best_fix?.cost != null ? money(g.best_fix.cost) : null)).filter(Boolean);
+    const fixTitle = [...new Set(late.map((g) => (g.best_fix?.title || "").toLowerCase()))];
+    out.push(`${join(late.map((g) => g.name || g.title))} run${late.length === 1 ? "s" : ""} short ${dates.length === 1 ? `on ${dates[0]}` : `from ${dates[0]}`} and the order-by date has passed: ${fixTitle.length === 1 && fixTitle[0] ? `a ${fixTitle[0]}` : "the best fix"} still closes the gap${fixes.length ? ` (${join(fixes)})` : ""} if placed today.`);
+  }
+  for (const g of chains.filter((x) => !x.order_by_passed)) {
+    out.push(`${g.name || g.title} runs short on ${day(g.runs_short)}; ${(g.best_fix?.title || "act").toLowerCase()} by ${day(g.order_by)}${g.best_fix?.cost != null ? ` (${money(g.best_fix.cost)})` : ""}.`);
+  }
+  const own = groups.find((g) => g.kind === "own_plan");
+  if (own) out.push(`${own.parts.length} part${own.parts.length === 1 ? "" : "s"} need${own.parts.length === 1 ? "s" : ""} ${own.order_by_passed ? "expediting now" : `ordering by ${day(own.order_by)}`}: normal orders arrive after you run out, ${own.lead_part} first on ${day(own.runs_short)}.`);
+  for (const g of groups.filter((x) => x.kind === "incident")) out.push(`${g.title}: confirm the impact with ${g.suppliers.join(", ") || "the supplier"} today.`);
+  return out.join(" ");
+}
 
 const fmtDays = (v) => (v == null ? "n/a" : `${Math.round(v)} day${Math.round(v) === 1 ? "" : "s"}`);
 const STATE_COLOR = { surge: RED, tightening: AMBER, easing: LIME, stable: MUTED, none: MUTED };
@@ -102,7 +159,7 @@ function Drill({ g }) {
         <MiniTable cols={[["sku", "Part"], ["cover", "Cover with open POs"], ["lead", "Lead time"], ["out", "Runs out"], ["ob", "Order by"], ["sup", "Supplier"]]}
           rows={(d.parts || []).map((p) => ({
             sku: <b>{p.sku}</b>, cover: fmtDays(p.days_cover), lead: fmtDays(p.lead_days), out: day(p.runs_out) || "n/a",
-            ob: p.order_by ? <span style={{ color: p.order_by_passed ? RED : AMBER, fontWeight: 600 }}>{p.order_by_passed ? `Passed ${day(p.order_by)}` : day(p.order_by)}</span> : "n/a",
+            ob: p.order_by ? <span style={{ color: p.order_by_passed ? RED : AMBER, fontWeight: 600 }}>{p.order_by_passed ? `${lateDays(p.order_by)} days late` : day(p.order_by)}</span> : "n/a",
             sup: p.suppliers.join(", ") || "n/a" }))} />
       </div>
     );
@@ -111,7 +168,7 @@ function Drill({ g }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 24 }}>
         <div style={{ flex: "1 1 300px", minWidth: 0 }}>
-          <h4 style={h3}>Why it is at {g.stage === "act" ? "Act" : g.stage}</h4>
+          <h4 style={h3}>Why this is urgent</h4>
           {d.headline ? <div style={{ fontSize: 13.5, color: TEXT, marginBottom: 8 }}>{d.headline}</div> : null}
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
             {(d.tiers || []).map((t) => (
@@ -141,7 +198,7 @@ function Drill({ g }) {
             cost: <div>{o.cost != null ? money(o.cost) : "n/a"}{o.cost_note ? <div style={{ fontSize: 12, color: MUTED }}>{o.cost_note}</div> : null}</div>,
             left: o.line_down_days == null ? <span style={{ color: MUTED }}>does not change supply</span>
                 : o.line_down_days ? `${Math.round(o.line_down_days)} days` : <span style={{ color: LIME }}>none</span>,
-            last: o.last_date ? <span style={{ color: o.passed ? RED : AMBER, fontWeight: 600 }}>{o.passed ? `Passed ${day(o.last_date)}` : day(o.last_date)}</span>
+            last: o.last_date ? <span style={{ color: o.passed ? RED : AMBER, fontWeight: 600 }}>{o.passed ? `${lateDays(o.last_date)} days late (${day(o.last_date)})` : day(o.last_date)}</span>
                               : <span style={{ color: MUTED }}>no fixed date</span>,
             risk: <span style={{ fontSize: 12.5, color: MUTED }}>{o.risk || ""}</span> }))} />
         {assumptionText(d.assumptions) ? <div style={{ fontSize: 12, color: DIM, marginTop: 8 }}>Assumes {assumptionText(d.assumptions)}.</div> : null}
@@ -208,8 +265,9 @@ function SinceStrip({ since }) {
   if (!since) return null;
   const bits = [];
   if (since.new.length) bits.push(`${since.new.length} new decision${since.new.length === 1 ? "" : "s"} (${since.new.map((x) => x.title).join(", ")})`);
-  for (const x of since.passed) bits.push(`${x.title}: order-by passed`);
-  for (const x of since.earlier) bits.push(`${x.title}: order-by moved up to ${day(x.to)}`);
+  const nm = (t) => String(t || "").replace(/ chain at \w+$/, "");
+  for (const x of since.passed) bits.push(`${nm(x.title)}: now late`);
+  for (const x of since.earlier) bits.push(`${nm(x.title)}: order-by moved up to ${day(x.to)}`);
   if (since.incidents.length) bits.push(`${since.incidents.length} new incident${since.incidents.length === 1 ? "" : "s"} near you (${since.incidents.slice(0, 2).join("; ")}${since.incidents.length > 2 ? "…" : ""})`);
   if (since.resolved.length) bits.push(`${since.resolved.length} off the list (${since.resolved.map((x) => x.title).join(", ")})`);
   return (
@@ -287,8 +345,13 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                   <button type="button" aria-expanded={isOpen} onClick={() => toggle(g.id)}
                           style={{ all: "unset", cursor: "pointer", fontWeight: 700, color: "#FFFFFF", fontSize: 14.5 }}>
                     <span aria-hidden="true" style={{ display: "inline-block", width: 14, color: LIME, transform: isOpen ? "rotate(90deg)" : "none", transition: "transform .15s" }}>›</span>
-                    {g.title}
+                    {rowTitle(g)}
                   </button>
+                  {STAGE_WORD[g.stage] ? (
+                    <span title={STAGE_WORD[g.stage][1]} style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: g.stage === "act" ? RED : AMBER, border: `1px solid ${g.stage === "act" ? RED : AMBER}`, borderRadius: 6, padding: "1px 6px", verticalAlign: "2px" }}>
+                      {STAGE_WORD[g.stage][0]}
+                    </span>
+                  ) : null}
                   <div style={sub}>{g.parts.join(", ")}</div>
                   {g.suppliers?.length ? <div style={sub}>{g.suppliers.join(", ")}</div> : null}
                   {g.signal ? (
@@ -296,7 +359,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                       Signal: {g.signal.url
                         ? <a href={g.signal.url} target="_blank" rel="noreferrer" style={{ color: MUTED }}>{g.signal.source || g.signal.name}</a>
                         : (g.signal.source || g.signal.name)}{" "}· {day(g.signal.date)}
-                      {g.confirm?.tiers ? ` · ${g.confirm.tiers} of ${g.confirm.of || 3} tiers agree` : ""}
+                      {g.confirm?.tiers ? ` · confirmed by ${g.confirm.tiers} of ${g.confirm.of || 3} signal types` : ""}
                     </div>
                   ) : null}
                   {renderActions && !isOpen ? <div style={{ marginTop: 8 }}>{renderActions(g)}</div> : null}
@@ -316,6 +379,9 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                           ? `Up to ${Math.round(g.worst_days_down)} days down${g.sites_short ? ` at ${g.sites_short} plant${g.sites_short === 1 ? "" : "s"}` : ""}`
                           : `${Math.round(g.line_down_days)} line-down days`}
                       </div>
+                      {g.stretch?.weeks ? (
+                        <div style={{ ...sub, color: DIM }}>Assumes lead times {g.stretch.weeks} weeks longer ({STRETCH_SOURCE[g.stretch.source] || "assumption"})</div>
+                      ) : null}
                     </>
                   ) : <div style={{ color: MUTED }}>Normal orders arrive after you run out</div>}
                 </td>
@@ -327,8 +393,8 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                 <td style={td}>
                   {g.order_by_passed ? (
                     <>
-                      <div style={{ fontWeight: 700, color: RED }}>Passed {day(g.order_by)}</div>
-                      <div style={sub}>{g.kind === "own_plan" ? "Expedite now" : "Act now; ask how fast it can still arrive"}</div>
+                      <div style={{ fontWeight: 700, color: RED }}>{lateDays(g.order_by)} day{lateDays(g.order_by) === 1 ? "" : "s"} late</div>
+                      <div style={sub}>Order-by was {day(g.order_by)}. {g.kind === "own_plan" ? "Expedite now." : "Act today; ask how fast it can still arrive."}</div>
                     </>
                   ) : (
                     <>
@@ -532,6 +598,10 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
     ? `${h.decisions} decision${h.decisions === 1 ? "" : "s"} to make${h.earliest_order_by_in_days != null && h.earliest_order_by_in_days <= 0 ? " today" : ""}`
     : "Nothing needs a decision today";
   const open = (g) => (g.kind === "chain" ? onOpenChain?.(g.id) : onOpenDashboard?.());
+  const mine = relevantHeadlines(headlines, res.relevance);
+  const tickMine = mine.length >= 3;            // too few matches: the general feed, labelled as such
+  const tick_ = tickMine ? mine : headlines;
+  const read = decisionRead(groups);
   const openRow = groups.find((g) => g.id === openId);
   const focus = openRow ? [...new Set([...(openRow.suppliers || []), ...((openRow.drill || {}).plants || []).map((p) => p.facility)])] : null;
 
@@ -539,14 +609,17 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
     <div style={{ display: "flex", flexDirection: "column", gap: 20, color: TEXT }}>
       {/* The Dashboard's components bring their own outer margins; on Today the page's gap does the spacing (Dec 22, 2026). */}
       <style>{`.forc-today-slot > * { margin-top: 0 !important; margin-bottom: 0 !important; } .forc-today-slot:empty { display: none; }`}</style>
-      {headlines.length > 0 && (
+      {tick_.length > 0 && (
         <div style={{ ...CARD, display: "flex", alignItems: "center", gap: 14, padding: "8px 12px", overflow: "hidden", whiteSpace: "nowrap", fontSize: 12 }}>
-          <span style={{ flexShrink: 0, padding: "3px 9px", borderRadius: 6, background: LIME, color: "#0B1418", fontWeight: 700, letterSpacing: ".06em" }}>LIVE INTEL</span>
+          <span title={tickMine ? "News that names your supplier countries, gateways or part categories" : "Not enough news names your network right now, so this is the general feed"}
+                style={{ flexShrink: 0, padding: "3px 9px", borderRadius: 6, background: LIME, color: "#0B1418", fontWeight: 700, letterSpacing: ".06em" }}>
+            {tickMine ? "YOUR NETWORK" : "LIVE INTEL"}
+          </span>
           {/* The Dashboard's ticker: every headline, about 35 px a second, paused on hover (Dec 22, 2026). */}
           <div style={{ overflow: "hidden", flex: 1, minWidth: 0 }}>
             <div className="forc-today-ticker" style={{ display: "inline-flex", gap: 48, whiteSpace: "nowrap",
-              animation: `forc-today-ticker ${Math.max(60, Math.round(headlines.reduce((n, x) => n + String(x.source || "").length + String(x.title || "").length, 0) * 0.17 + headlines.length * 1.4))}s linear infinite` }}>
-              {[...headlines, ...headlines].map((x, i) => (
+              animation: `forc-today-ticker ${Math.max(60, Math.round(tick_.reduce((n, x) => n + String(x.source || "").length + String(x.title || "").length, 0) * 0.17 + tick_.length * 1.4))}s linear infinite` }}>
+              {[...tick_, ...tick_].map((x, i) => (
                 <a key={i} href={x.link} target="_blank" rel="noreferrer" style={{ color: TEXT, textDecoration: "none", flexShrink: 0 }}>
                   <span style={{ color: "#2EC4A6", marginRight: 6 }}>{x.source}</span>{x.title}
                 </a>
@@ -569,12 +642,19 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
           {h.revenue_at_risk_max != null && <Stat label="Revenue at risk" value={`Up to ${money(h.revenue_at_risk_max)}`} color={RED} sub={h.revenue_rows > 1 ? "largest of your decisions · upper bound" : "upper bound"} />}
           {h.passed > 0
-            ? <Stat label="Order-by dates" value={`${h.passed} passed`} color={RED} sub="act on these first" />
+            ? <Stat label="Order-by dates" value={`${h.passed} late`} color={RED} sub="act on these first" />
             : h.earliest_order_by && <Stat label="Earliest order-by" value={day(h.earliest_order_by)} color={AMBER} sub={whenText(h.earliest_order_by)} />}
         </div>
       </div>
 
       <SinceStrip since={res.since} />
+
+      {read ? (
+        <section style={{ ...CARD, padding: "14px 18px", borderColor: "rgba(159,214,58,.35)" }}>
+          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".1em", color: LIME, marginBottom: 6 }}>TODAY'S PLAN</div>
+          <div style={{ fontSize: 14.5, lineHeight: 1.55, color: TEXT }}>{read}</div>
+        </section>
+      ) : null}
 
       {sections.brief ? <section className="forc-today-slot" style={{ minWidth: 0 }}>{sections.brief}</section> : null}
 

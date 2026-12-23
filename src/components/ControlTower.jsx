@@ -35,7 +35,8 @@ import NetworkFlow from "./ControlTowerEhancements/network/NetworkFlow";
 import PageTour from "./ControlTowerEhancements/tour/PageTour";
 import { EarlyWarningView } from "./ControlTowerEhancements/RiskIntelligence/EarlyWarning";
 import SafetyStockView from "./ControlTowerEhancements/SafetyStock/SafetyStockView";
-import TodayView, { useTodayEnabled } from "./ControlTowerEhancements/today/TodayView";
+import TodayView, { useTodayEnabled, useTodayHeadline } from "./ControlTowerEhancements/today/TodayView";
+import ChainBriefNote from "./ControlTowerEhancements/today/ChainBriefNote";
 import { useSafetyStockAlerts } from "./ControlTowerEhancements/SafetyStock/useSafetyStockAlerts";
 
 ChartJS.register(
@@ -405,7 +406,7 @@ function groupAttention(kpiItems, safetyItems, onOpenSafetyStock) {
 
 // hideList / onItems (Dec 22, 2026): the Today page shows only the written read here and lists the items in its own
 // decision table, so nothing appears twice. The Dashboard passes neither and is unchanged.
-function UnifiedAttentionPanel({ kpis, alertsOverride, hasKpiData, ctNarrative, narrativeLoading, onOpenRiskIntelligence, onOpenSafetyStock, commodityKeys, simulationHistory, onReloadRun, onRefreshHistory, hideList = false, onItems = null }) {
+function UnifiedAttentionPanel({ kpis, alertsOverride, hasKpiData, ctNarrative, narrativeLoading, onOpenRiskIntelligence, onOpenSafetyStock, commodityKeys, simulationHistory, onReloadRun, onRefreshHistory, hideList = false, onItems = null, narrativeLabel = "FOR-C Network Intelligence" }) {
   const [dismissed, setDismissed] = useState([]);
   const [expanded, setExpanded] = useState(false);
   const [openBrief, setOpenBrief] = useState(null);
@@ -528,7 +529,7 @@ function UnifiedAttentionPanel({ kpis, alertsOverride, hasKpiData, ctNarrative, 
             </span>
             <div>
               <p className="text-[10px] uppercase tracking-widest mb-1.5" style={{ color: "#9FD63A" }}>
-                FOR-C Network Intelligence
+                {narrativeLabel}
               </p>
               {narrativeLoading ? (
                 <p className="text-sm animate-pulse" style={{ color: "#e2e8e0" }}>Analyzing network conditions...</p>
@@ -1367,6 +1368,10 @@ export default function ControlTower({
     try { const v = localStorage.getItem("forc_ct_view"); if (v) { localStorage.removeItem("forc_ct_view"); return v; } } catch { /* storage unavailable */ }
     return view === "reports" ? "reports" : "dashboard";
   });
+  // Landing (Dec 23, 2026, decided with the owner): an account with the Today switch on opens on Today, unless another
+  // screen asked for a view or the user already picked one. The Dashboard stays one click away and is unchanged.
+  const landedOnDefaultRef = useRef(activeView === "dashboard" && view !== "reports");
+  const pickedViewRef = useRef(false);
   // Back from Simulate with this instance kept: take the view the sidebar link asked for.
   useEffect(() => {
     if (embedded) return;
@@ -1378,6 +1383,7 @@ export default function ControlTower({
   const shownView = embedded ? "simulate" : activeView;
   // From inside an embedded page (Simulate), a sidebar link leaves that page for the Control Tower view it names.
   const setActiveView = (v) => {
+    pickedViewRef.current = true;
     if (embedded) {
       try { localStorage.setItem("forc_ct_view", typeof v === "function" ? v(activeView) : v); } catch { /* storage unavailable */ }
       switchView && switchView("control");
@@ -1399,6 +1405,10 @@ export default function ControlTower({
   const openEarlyWarning = (chain) => { setEarlyFocus(chain ? { chain, at: Date.now() } : null); setActiveView("early"); };
   // Today view (Dec 22, 2026): an extra page, shown only when the account's switch is on. The Dashboard is unchanged.
   const todayOn = useTodayEnabled();
+  useEffect(() => {
+    if (todayOn && !embedded && landedOnDefaultRef.current && !pickedViewRef.current) setActiveViewRaw("today");
+  }, [todayOn]); // eslint-disable-line react-hooks/exhaustive-deps
+  const todayHead = useTodayHeadline(todayOn && activeView === "dashboard");
   const [compareIds, setCompareIds] = useState([]);
   const [showCompare, setShowCompare] = useState(false);
   // Set when the unified attention panel's "Review in Risk Intelligence" is
@@ -1970,9 +1980,7 @@ export default function ControlTower({
                 networkStrip={snapshot ? <NetworkFlow snapshot={snapshot} sites={exposure?.sites} apiBase={API_BASE_CT} /> : null}
                 signals={snapshot ? todaySignals : []}
                 renderActions={(g) => g.kind === "chain" && g.stage === "act" && g.chain_parts?.length ? (
-                  <BriefButton compact scenario="chain_act" chain={g.id} onOpen={setTodayBrief}
-                    config={{ label: `${g.title.replace(/ at Act$/, "")}: Early Warning at Act`,
-                              defaultParams: { supply_reduction_pct: 0.3, duration_weeks: 12, lead_time_multiplier: 1.5, skus: g.chain_parts, chain: g.id } }} />
+                  <ChainBriefNote g={g} onOpen={setTodayBrief} />
                 ) : null}
                 renderSignalActions={(x) => (
                   <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
@@ -1990,6 +1998,7 @@ export default function ControlTower({
                   brief: (
                     <UnifiedAttentionPanel
                       hideList
+                      narrativeLabel="How the network is running · last 30 days"
                       onItems={setTodaySignals}
                       kpis={null}
                       alertsOverride={snapAlerts}
@@ -2104,6 +2113,16 @@ export default function ControlTower({
               )}
 
               {/* 0. How urgent. Only once a network is loaded: before that there is nothing of the user's to decide on. */}
+              {/* One count across both pages (Dec 23, 2026): the band lists every signal; Today groups them into decisions. */}
+              {snapshot && todayHead && todayHead.decisions != null && (
+                <div className="mb-3 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-sm" style={{ background: "#111B21", border: "1px solid #1f3a2e", color: "#E2E8F0" }}>
+                  <span>
+                    <b style={{ color: "#FFFFFF" }}>{todayHead.decisions} decision{todayHead.decisions === 1 ? "" : "s"} to make</b>
+                    <span style={{ color: "#94A3B8" }}> · the signals below, grouped with dates and the cheapest fix{todayHead.passed ? ` · ${todayHead.passed} late` : ""}</span>
+                  </span>
+                  <button type="button" onClick={() => setActiveView("today")} className="text-sm font-semibold px-3 py-1.5 rounded-lg" style={{ background: "#9FD63A", color: "#0B1418" }}>Open Today</button>
+                </div>
+              )}
               {snapshot && <AlertBand items={decisionItems} recommended={recommended} onOpenChain={openEarlyWarning}
                          onOpenCommodity={(commodity) => { setRiskIntelFocus({ commodity }); setActiveView("risk"); }}
                          onReview={() => document.getElementById("decision-inbox")?.scrollIntoView({ behavior: "smooth", block: "center" })}
