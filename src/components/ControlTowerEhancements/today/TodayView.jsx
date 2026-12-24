@@ -10,6 +10,7 @@
 import React, { useEffect, useState } from "react";
 import { getApiBase } from "../../../config/apiBase";
 import { ActPanel, InProgress, Closed } from "./ActPanel";
+import SidePanel from "./SidePanel";
 
 const LIME = "#9FD63A";
 const TEXT = "#E2E8F0";
@@ -363,11 +364,41 @@ function Parked({ rows, onChanged }) {
   );
 }
 
+// The opened row's detail: action bar, Act panel and drill. Shown inline under the row, or in the side panel when the
+// account's panel switch is on (Dec 24, 2026). Same pieces either way.
+function RowDetail({ g, actId, setActId, setOpenId, onChanged, renderActions, onOpen }) {
+  return (
+    <>
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginTop: 6, marginBottom: 16, paddingBottom: 14, borderBottom: "1px solid #22323A" }}>
+      {g.drafts && Object.keys(g.drafts).length && actId !== g.id ? (
+        <button type="button" onClick={() => setActId(g.id)}
+                style={{ padding: "9px 15px", borderRadius: 10, background: LIME, color: "#0B1418", fontWeight: 700, border: "none", cursor: "pointer", fontSize: 13.5 }}>
+          Act on this
+        </button>
+      ) : null}
+      <RowMarker g={g} onChanged={onChanged} />
+      <span style={{ flex: 1 }} />
+      {renderActions ? renderActions(g) : null}
+      <button type="button" onClick={() => onOpen(g)} title={g.kind === "chain" ? "Open this chain in Early Warning" : "Open the Dashboard"}
+              style={{ padding: "6px 12px", borderRadius: 8, background: "transparent", color: LIME, fontWeight: 700, border: `1px solid ${LIME}`, cursor: "pointer", fontSize: 12.5, whiteSpace: "nowrap" }}>
+        {g.kind === "chain" ? "Early Warning ›" : "Dashboard ›"}
+      </button>
+    </div>
+    {actId === g.id ? <ActPanel g={g} onDone={() => { setActId(null); setOpenId(null); onChanged?.(); }} onCancel={() => setActId(null)} /> : null}
+    <Drill g={g} />
+    </>
+  );
+}
+
 const SEV = { escalate: ["Severe", RED], act: ["Elevated", AMBER], watch: ["Watch", MUTED] };
 
-function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignalActions, onChanged, openId, setOpenId }) {
+function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignalActions, onChanged, openId, setOpenId,
+                         panel = false, actId: actIdUp, setActId: setActIdUp }) {
+  const [actIdOwn, setActIdOwn] = useState(null); // the opened row whose Act panel is showing
+  // With the side panel on, Today owns the opened row's Act state so the panel can show it (Dec 24, 2026).
+  const actId = panel ? actIdUp : actIdOwn;
+  const setActId = panel ? setActIdUp : setActIdOwn;
   const toggle = (id) => { setOpenId((x) => (x === id ? null : id)); setActId(null); };
-  const [actId, setActId] = useState(null);       // the opened row whose Act panel is showing
   const [showSignals, setShowSignals] = useState(false);
   const elevated = signals.filter((x) => x.severity === "escalate" || x.severity === "act").length;
   const th = { textAlign: "left", fontSize: 11.5, fontWeight: 600, letterSpacing: ".04em", textTransform: "uppercase", color: MUTED, padding: "10px 12px", borderBottom: "1px solid #22323A", background: "#0F1C22" };
@@ -498,26 +529,10 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                   )}
                 </td>
               </tr>
-              {isOpen && (
+              {isOpen && !panel && (
                 <tr className="forc-sub" style={{ background: "#132229" }}>
                   <td colSpan={5} style={{ ...td, padding: "4px 18px 20px 30px" }}>
-                    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginTop: 6, marginBottom: 16, paddingBottom: 14, borderBottom: "1px solid #22323A" }}>
-                      {g.drafts && Object.keys(g.drafts).length && actId !== g.id ? (
-                        <button type="button" onClick={() => setActId(g.id)}
-                                style={{ padding: "9px 15px", borderRadius: 10, background: LIME, color: "#0B1418", fontWeight: 700, border: "none", cursor: "pointer", fontSize: 13.5 }}>
-                          Act on this
-                        </button>
-                      ) : null}
-                      <RowMarker g={g} onChanged={onChanged} />
-                      <span style={{ flex: 1 }} />
-                      {renderActions ? renderActions(g) : null}
-                      <button type="button" onClick={() => onOpen(g)} title={g.kind === "chain" ? "Open this chain in Early Warning" : "Open the Dashboard"}
-                              style={{ padding: "6px 12px", borderRadius: 8, background: "transparent", color: LIME, fontWeight: 700, border: `1px solid ${LIME}`, cursor: "pointer", fontSize: 12.5, whiteSpace: "nowrap" }}>
-                        {g.kind === "chain" ? "Early Warning ›" : "Dashboard ›"}
-                      </button>
-                    </div>
-                    {actId === g.id ? <ActPanel g={g} onDone={() => { setActId(null); setOpenId(null); onChanged?.(); }} onCancel={() => setActId(null)} /> : null}
-                    <Drill g={g} />
+                    <RowDetail g={g} actId={actId} setActId={setActId} setOpenId={setOpenId} onChanged={onChanged} renderActions={renderActions} onOpen={onOpen} />
                   </td>
                 </tr>
               )}
@@ -728,6 +743,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
   const [err, setErr] = useState("");
   const [tick, setTick] = useState(0);
   const [openId, setOpenId] = useState(null);     // the expanded row; its sites are focused on the map
+  const [actId, setActId] = useState(null);       // side panel only: the opened row whose Act panel is showing
   const [tickerPaused, setTickerPaused] = useState(false);
   const reload = () => setTick((t) => t + 1);
   useEffect(() => {
@@ -776,10 +792,14 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
     ? `${inProg.length} action${inProg.length === 1 ? " is" : "s are"} in progress${late.length ? `; ${late.map((a) => a.title).join(" and ")} ${late.length === 1 ? "is" : "are"} past the expected date, so chase or try another option` : ""}.`
     : ""].filter(Boolean).join(" ");
   const openRow = groups.find((g) => g.id === openId);
+  const panel = !!res.panel;                     // the account's side panel switch (Dec 24, 2026)
+  const closePanel = () => { setOpenId(null); setActId(null); };
   const focus = openRow ? [...new Set([...(openRow.suppliers || []), ...((openRow.drill || {}).plants || []).map((p) => p.facility)])] : null;
 
   return (
-    <div className="forc-today" style={{ display: "flex", flexDirection: "column", gap: 20, color: TEXT }}>
+    <div className={`forc-today${panel && openRow ? " forc-today-panel-open" : ""}`} style={{ display: "flex", flexDirection: "column", gap: 20, color: TEXT }}>
+      {/* With the side panel open on a wide screen, the page makes room so the table stays fully readable (Dec 24, 2026). */}
+      <style>{`@media (min-width: 1100px){ .forc-today-panel-open{ padding-right: min(640px, 45vw); transition: padding-right .15s } }`}</style>
       <style>{`.forc-today :focus-visible{outline:2px solid #9FD63A !important;outline-offset:2px;border-radius:4px}`}</style>
       {/* The Dashboard's components bring their own outer margins; on Today the page's gap does the spacing (Dec 22, 2026). */}
       <style>{`.forc-today-slot > * { margin-top: 0 !important; margin-bottom: 0 !important; } .forc-today-slot:empty { display: none; }`}</style>
@@ -847,7 +867,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         <section id="today-table" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <h3 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>Decide now</h3>
           <DecisionTable rows={groups} onOpen={open} renderActions={renderActions} signals={signals} renderSignalActions={renderSignalActions} onChanged={reload}
-                         openId={openId} setOpenId={setOpenId} />
+                         openId={openId} setOpenId={setOpenId} panel={panel} actId={actId} setActId={setActId} />
           <Parked rows={res.parked} onChanged={reload} />
         </section>
       )}
@@ -855,6 +875,14 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
 
       <InProgress rows={res.in_progress} onChanged={reload} />
       <Closed rows={res.closed} />
+
+      {/* Side panel (Dec 24, 2026): the opened row's detail beside the table, only when the account's switch is on. */}
+      {panel && (
+        <SidePanel open={!!openRow} onClose={closePanel} title={openRow ? openRow.name || openRow.title : ""}
+                   subtitle={openRow && (openRow.parts || []).length ? `Parts: ${openRow.parts.join(", ")}` : ""}>
+          {openRow ? <RowDetail g={openRow} actId={actId} setActId={setActId} setOpenId={setOpenId} onChanged={reload} renderActions={renderActions} onOpen={open} /> : null}
+        </SidePanel>
+      )}
 
       {/* How the network is running sits under the decisions: the plan above already says what to do (Dec 23, 2026). */}
       {sections.brief ? <section className="forc-today-slot" style={{ minWidth: 0 }}>{sections.brief}</section> : null}
