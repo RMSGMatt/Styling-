@@ -42,7 +42,7 @@ function Tile({ label, value, sub, color = "#FFFFFF", border = "#1f3a2e" }) {
   );
 }
 
-function AssignCell({ x, onSaved }) {
+function AssignCell({ x, onSaved, names = [] }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(x.owner || "");
   const [busy, setBusy] = useState(false);
@@ -72,7 +72,10 @@ function AssignCell({ x, onSaved }) {
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) save(name.trim()); else setErr("Enter a name first"); }}
           style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+      {/* Names already used on this account, so one person is not split into "Dana" and "Dana R." (Dec 24, 2026). */}
+      <datalist id={`assign-names-${x.id}`}>{names.map((n) => <option key={n} value={n} />)}</datalist>
       <input autoFocus value={name} onChange={(e) => { setName(e.target.value); setErr(""); }} placeholder="Name" aria-label={`Assign ${x.title} to`}
+             list={`assign-names-${x.id}`}
              aria-describedby={`assign-err-${x.id}`} maxLength={80}
              style={{ background: "#0B1418", color: TEXT, border: "1px solid #2B3D45", borderRadius: 8, padding: "5px 8px", fontSize: 13, width: 130 }} />
       <button type="submit" disabled={busy} style={{ padding: "5px 10px", borderRadius: 8, background: LIME, color: "#0B1418", fontWeight: 700, border: "none", cursor: "pointer", fontSize: 12.5 }}>Save</button>
@@ -153,7 +156,8 @@ export default function TeamView({ onOpenDecision, onShowInProgress, tick, onCha
                       {x.kind === "overdue" ? `${x.option || "Action"} overdue since ${day(x.expected)}` : `Not started${x.passed ? ", order-by passed" : x.order_by ? `, order by ${day(x.order_by)}` : ""}`}
                     </td>
                     <td style={td}>{x.kind === "not_started"
-                      ? <AssignCell x={x} onSaved={() => { setOwn((n) => n + 1); onChanged?.(); }} />
+                      ? <AssignCell x={x} names={(res.owners || []).map((o) => o.owner).filter((n) => n && n !== "No owner given")}
+                                    onSaved={() => { setOwn((n) => n + 1); onChanged?.(); }} />
                       : x.owner || <span style={{ color: AMBER }}>No owner given</span>}</td>
                     <td style={td}>{x.likely != null ? `${money(x.likely)} likely` : x.revenue_at_risk != null ? money(x.revenue_at_risk) : <span style={{ color: DIM }}>not estimated</span>}</td>
                     <td style={td}>
