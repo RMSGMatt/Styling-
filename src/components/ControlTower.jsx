@@ -2069,6 +2069,33 @@ export default function ControlTower({
                     }} />
                   ),
                   latestRun: <LatestRunVerdict simulationHistory={simulationHistory} switchView={switchView} />,
+                  // For the combined layout (Dec 24, 2026): the Dashboard's own panels, unchanged, placed by Today.
+                  riskSide: (
+                    <>
+                      <NetworkRiskCard risk={netRisk} state={netRiskState} onSelectSite={handleFacilitySelect} onOpenRisk={() => { setRiskIntelFocus(null); setActiveView("risk"); }} />
+                      <ExposureBlock exposure={exposure} state={exposureState} example={exposureExample} setExample={setExposureExample}
+                        onAddLocations={() => setShowSnapshotCard(true)} onSimulate={simulateExposure} />
+                    </>
+                  ),
+                  partsAtRisk: <PartsAtRiskCard onSiteParts={setSiteParts} onCommodities={setNetCommodities} apiBase={API_BASE_CT} refreshKey={`${snapshot?.uploaded_at}|${snapshot?.source}`} onSelectSite={handleFacilitySelect} onOpenRisk={() => { setRiskIntelFocus(null); setActiveView("risk"); }} />,
+                  kpiGrid: (() => {
+                    const trendMap = { better: "up", worse: "down", flat: "neutral" };
+                    const head = (snapshot.kpis || []).filter((k) => k.headline).slice(0, 6);
+                    return (
+                      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                        {head.map((k) => (
+                          <KpiCard key={k.key} value={snapFmt(k.value, k.unit)} label={k.label} trend={trendMap[k.trend]}
+                                   risk={k.status === "bad" ? "high" : k.status === "watch" ? "medium" : undefined} deltaText={snapDelta(k, snapshot.window_days)} />
+                        ))}
+                      </div>
+                    );
+                  })(),
+                  briefsAll: (
+                    <BriefsCard onOpenRun={(runId) => {
+                      const e = (simulationHistory || []).find((x) => (x.run_id || x.id) === runId);
+                      if (e && onReloadRun) onReloadRun(e); else if (onRefreshHistory) onRefreshHistory();
+                    }} />
+                  ),
                 } : {}}
                 headlines={newsHeadlines}
                 onOpenChain={(id) => openEarlyWarning(id)}

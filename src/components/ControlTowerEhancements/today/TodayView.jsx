@@ -821,10 +821,33 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
   const panel = !!res.panel;                     // the account's side panel switch (Dec 24, 2026)
   const teamOn = !!res.team;                     // the account's team lens switch (Dec 24, 2026)
   const showTeam = teamOn && lens === "team";
+  const command = !!res.command;                 // the combined layout switch (Dec 24, 2026)
   const closePanel = () => { setOpenId(null); setActId(null); };
   // From the panel, other pages remember the row so they can offer the way back to it (Dec 24, 2026).
   const openFromPanel = (g) => { setReturn(g.id, g.name || g.title); open(g); };
   const planFromPanel = onOpenPlan ? (g) => { setReturn(g.id, g.name || g.title); onOpenPlan(g); } : null;
+  // The plan, the decision table and parked rows: one block, placed by the layout (Dec 24, 2026).
+  const decideEl = (
+    <>
+      {!showTeam && read ? (
+        <section id="today-plan" style={{ ...CARD, padding: "14px 18px", borderColor: "rgba(159,214,58,.35)" }}>
+          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".1em", color: LIME, marginBottom: 6 }}>TODAY'S PLAN</div>
+          <div style={{ fontSize: 14.5, lineHeight: 1.55, color: TEXT }}>{read}</div>
+        </section>
+      ) : null}
+
+
+      {!showTeam && (groups.length > 0 || signals.length > 0) && (
+        <section id="today-table" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <h3 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>Decide now</h3>
+          <DecisionTable rows={groups} onOpen={open} renderActions={renderActions} signals={signals} renderSignalActions={renderSignalActions} onChanged={reload}
+                         openId={openId} setOpenId={setOpenId} panel={panel} actId={actId} setActId={setActId} />
+          <Parked rows={res.parked} onChanged={reload} />
+        </section>
+      )}
+      {!showTeam && groups.length === 0 && signals.length === 0 && (res.parked || []).length > 0 && <Parked rows={res.parked} onChanged={reload} />}
+    </>
+  );
   const focus = openRow ? [...new Set([...(openRow.suppliers || []), ...((openRow.drill || {}).plants || []).map((p) => p.facility)])] : null;
 
   return (
@@ -878,6 +901,12 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
             ? <Stat label="Revenue at risk, likely" value={money(h.revenue_likely_max)} color={RED} sub={`up to ${money(h.revenue_at_risk_max)} if nothing arrives${h.revenue_rows > 1 && topName ? ` · ${topName}, the largest` : ""}`} />
             : <Stat label="Revenue at risk" value={`Up to ${money(h.revenue_at_risk_max)}`} color={RED} sub={h.revenue_rows > 1 ? "largest of your decisions · upper bound" : "upper bound"} />)}
           {h.in_progress > 0 && <Stat label="In progress" value={String(h.in_progress)} color={h.overdue ? RED : AMBER} sub={h.overdue ? `${h.overdue} overdue` : h.closed_week ? `${h.closed_week} closed this week` : "waiting on suppliers"} />}
+          {/* Combined layout: the two service numbers beside the decision numbers, as the Dashboard's top strip (Dec 24, 2026). */}
+          {command && (res.health || []).filter((k) => k.key === "otif" || k.key === "supplier_on_time").map((k) => (
+            <Stat key={k.key} label={k.key === "otif" ? "OTIF" : "Supplier on time"} value={`${Number(k.value).toFixed(1)}%`}
+                  color={k.status === "bad" ? RED : "#FFFFFF"}
+                  sub={k.delta != null ? `${k.delta > 0 ? "up" : k.delta < 0 ? "down" : "flat"} ${Math.abs(Number(k.delta)).toFixed(1)} pts` : ""} />
+          ))}
           {h.passed > 0
             ? <Stat label="Order-by dates" value={`${h.passed} late`} color={RED} sub="act on these first" />
             : h.earliest_order_by && <Stat label="Earliest order-by" value={day(h.earliest_order_by)} color={AMBER} sub={whenText(h.earliest_order_by)} />}
@@ -903,27 +932,30 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
                   onShowInProgress={() => { setLens("decisions"); setTimeout(() => document.getElementById("forc-in-progress")?.scrollIntoView({ behavior: "smooth" }), 60); }} />
       )}
 
-      {!showTeam && read ? (
-        <section id="today-plan" style={{ ...CARD, padding: "14px 18px", borderColor: "rgba(159,214,58,.35)" }}>
-          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".1em", color: LIME, marginBottom: 6 }}>TODAY'S PLAN</div>
-          <div style={{ fontSize: 14.5, lineHeight: 1.55, color: TEXT }}>{read}</div>
+      {command && !showTeam ? (
+        // Combined layout (Dec 24, 2026): the decisions beside what is happening, as the Dashboard's top row.
+        <section style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start" }}>
+          <div style={{ flex: "7 1 520px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>{decideEl}</div>
+          <div style={{ flex: "4 1 320px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
+            <h3 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>What's happening near you</h3>
+            {sections.watchLog ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.watchLog}</div> : null}
+            <Incidents data={res.incidents} />
+            {(res.watching || []).length > 0 && (
+              <section style={{ ...CARD, padding: "12px 16px", display: "flex", flexDirection: "column", gap: 6 }}>
+                <h4 style={{ margin: 0, fontSize: 14, color: "#FFFFFF" }}>Watching, no action yet</h4>
+                {res.watching.map((r) => (
+                  <span key={r.sku} style={{ fontSize: 13 }}><b style={{ color: "#FFFFFF" }}>{r.sku}</b> · {(r.why[0] || {}).label || "watching"}</span>
+                ))}
+              </section>
+            )}
+            {sections.ask ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.ask}</div> : null}
+          </div>
         </section>
-      ) : null}
+      ) : decideEl}
 
-
-      {!showTeam && (groups.length > 0 || signals.length > 0) && (
-        <section id="today-table" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <h3 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>Decide now</h3>
-          <DecisionTable rows={groups} onOpen={open} renderActions={renderActions} signals={signals} renderSignalActions={renderSignalActions} onChanged={reload}
-                         openId={openId} setOpenId={setOpenId} panel={panel} actId={actId} setActId={setActId} />
-          <Parked rows={res.parked} onChanged={reload} />
-        </section>
-      )}
-      {!showTeam && groups.length === 0 && signals.length === 0 && (res.parked || []).length > 0 && <Parked rows={res.parked} onChanged={reload} />}
-
-      {teamOn ? <div id="forc-in-progress" className="forc-ip"><style>{".forc-ip:empty{display:none}"}</style><InProgress rows={res.in_progress} onChanged={reload} /></div>
+      {command ? null : teamOn ? <div id="forc-in-progress" className="forc-ip"><style>{".forc-ip:empty{display:none}"}</style><InProgress rows={res.in_progress} onChanged={reload} /></div>
               : <InProgress rows={res.in_progress} onChanged={reload} />}
-      <Closed rows={res.closed} />
+      {command ? null : <Closed rows={res.closed} />}
 
       {/* Side panel (Dec 24, 2026): the opened row's detail beside the table, only when the account's switch is on. */}
       {panel && (
@@ -948,6 +980,8 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         </SidePanel>
       )}
 
+      {!command && (
+        <>
       {/* How the network is running sits under the decisions: the plan above already says what to do (Dec 23, 2026). */}
       {sections.brief ? <section className="forc-today-slot" style={{ minWidth: 0 }}>{sections.brief}</section> : null}
 
@@ -976,6 +1010,28 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
       </section>
 
       <MoreTabs sections={sections} />
+
+        </>
+      )}
+      {command && (
+        <>
+          {networkStrip ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{networkStrip}</div> : null}
+          <h3 style={{ margin: 0, fontSize: 19, color: LIME }}>Where the risk is</h3>
+          <section id="today-map" style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start" }}>
+            <div style={{ flex: "7 1 520px", minWidth: 0 }}><div style={{ ...CARD, overflow: "hidden" }}>{renderMap ? renderMap(health, focus) : null}</div></div>
+            <div style={{ flex: "4 1 320px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }} className="forc-today-slot">{sections.riskSide || null}</div>
+          </section>
+          <h3 style={{ margin: 0, fontSize: 19, color: LIME }}>Network health</h3>
+          {sections.kpiGrid ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.kpiGrid}</div> : <Health items={res.health} />}
+          {sections.brief ? <section className="forc-today-slot" style={{ minWidth: 0 }}>{sections.brief}</section> : null}
+          {sections.partsAtRisk ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.partsAtRisk}</div> : null}
+          <h3 style={{ margin: 0, fontSize: 19, color: LIME }}>Activity</h3>
+          <div id="forc-in-progress" className="forc-ip"><style>{".forc-ip:empty{display:none}"}</style><InProgress rows={res.in_progress} onChanged={reload} /></div>
+          <Closed rows={res.closed} />
+          {sections.briefsAll ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.briefsAll}</div> : null}
+          {sections.latestRun ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.latestRun}</div> : null}
+        </>
+      )}
 
       <div style={{ fontSize: 12, color: DIM }}>
         Every number here comes from one run of your stock, open POs and the latest signals ({res.generated_at ? new Date(res.generated_at).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}), the same figures Early Warning and Parts at risk show.{" "}
