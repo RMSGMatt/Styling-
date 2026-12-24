@@ -106,16 +106,30 @@ export function Feed({ incidents, decisions, onAct }) {
 
 const needsDecision = (b) => b.status === "done" && !b.decision && !b.other_network && (b.outcome === "action" || b.outcome === "no_payback");
 
+// The decision row a brief is about: its chain, the parts it names, or a row's name or part in its text (Dec 24, 2026).
+function rowFor(b, decisions) {
+  const t = b.trigger || {};
+  const p = t.params || {};
+  const byChain = (decisions || []).find((g) => g.id && g.id === p.chain);
+  if (byChain) return byChain;
+  const skus = new Set((p.skus || []).map((x) => String(x).toUpperCase()));
+  const bySku = (decisions || []).find((g) => (g.parts || []).some((x) => skus.has(String(x).toUpperCase())));
+  if (bySku) return bySku;
+  const text = ` ${String(b.headline || "")} ${String(t.label || "")} `.toUpperCase();
+  return (decisions || []).find((g) => [g.name, ...(g.parts || [])].some((n) => n && new RegExp(`[^A-Z0-9_]${String(n).toUpperCase().replace(/[^A-Z0-9_]/g, "")}[^A-Z0-9_]`).test(text))) || null;
+}
+
 export function BriefRows({ decisions, onOpenBrief }) {
   const { briefs } = useBriefs();
-  const rowChains = new Set((decisions || []).map((g) => g.id));
-  const rows = currentBriefs(briefs || []).filter((b) => needsDecision(b) && !rowChains.has(((b.trigger || {}).params || {}).chain));
+  // Briefs a row already shows (its Early Warning brief) are left out; the others stay, marked with the row they concern.
+  const rows = currentBriefs(briefs || []).filter((b) => needsDecision(b) && !(((b.trigger || {}).scenario === "chain_act") && rowFor(b, decisions)))
+    .map((b) => ({ ...b, _row: rowFor(b, decisions) }));
   if (!rows.length) return null;
   return (
     <section style={{ ...CARD, padding: "12px 14px", display: "flex", flexDirection: "column", gap: 8, borderColor: "#3A3460" }} aria-label="Briefs that suggest an action">
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
         <h4 style={{ margin: 0, fontSize: 14.5, color: "#FFFFFF" }}>Briefs that suggest an action ({rows.length})</h4>
-        <span style={{ fontSize: 12, color: DIM }}>scenario simulations with no part row above · open one to accept or dismiss it</span>
+        <span style={{ fontSize: 12, color: DIM }}>scenario simulations · open one to accept or dismiss it</span>
       </div>
       {rows.slice(0, 4).map((b) => (
         <div key={b.id} style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", background: "#0B1419", border: "1px solid #1c2c33", borderRadius: 10, padding: "9px 11px" }}>
@@ -123,6 +137,7 @@ export function BriefRows({ decisions, onOpenBrief }) {
           <div style={{ flex: "1 1 320px", minWidth: 0 }}>
             <div style={{ fontSize: 13.5, color: TEXT }}>{b.headline || "Brief ready"}</div>
             <div style={{ fontSize: 12, color: DIM }}>{[(b.trigger || {}).label || String((b.trigger || {}).scenario || "").replace(/_/g, " "), day(b.created_at)].filter(Boolean).join(" · ")}</div>
+            {b._row ? <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>About the {b._row.name || b._row.title} row above. A scenario test, so its dates and dollars differ: the row uses today's stock, orders and quotes.</div> : null}
           </div>
           <button type="button" onClick={() => onOpenBrief?.(b.id)}
                   style={{ padding: "5px 12px", borderRadius: 8, background: LIME, color: "#0B1418", fontWeight: 700, border: "none", cursor: "pointer", fontSize: 12.5 }}>

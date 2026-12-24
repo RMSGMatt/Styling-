@@ -403,10 +403,32 @@ function RowDetail({ g, actId, setActId, setOpenId, onChanged, renderActions, on
   );
 }
 
+// Combined layout (Dec 24, 2026): everything under the decisions sits in tabs, one open at a time, so the page stays
+// about two screens long. The open tab is remembered in this browser.
+function CommandTabs({ tabs }) {
+  const [tab, setTab] = useState(() => { try { return localStorage.getItem("forc_cmd_tab") || tabs[0].key; } catch { return tabs[0].key; } });
+  const cur = tabs.find((t) => t.key === tab) || tabs[0];
+  const pick = (k) => { setTab(k); try { localStorage.setItem("forc_cmd_tab", k); } catch { /* storage unavailable */ } };
+  return (
+    <section style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div role="tablist" aria-label="More about your network" style={{ display: "flex", gap: 6, flexWrap: "wrap", borderBottom: "1px solid #22323A", paddingBottom: 8 }}>
+        {tabs.map((t) => (
+          <button key={t.key} type="button" role="tab" aria-selected={cur.key === t.key} onClick={() => pick(t.key)}
+                  style={{ padding: "7px 14px", borderRadius: 999, fontSize: 13.5, cursor: "pointer", fontWeight: cur.key === t.key ? 700 : 500,
+                           background: cur.key === t.key ? LIME : "transparent", color: cur.key === t.key ? "#0B1418" : TEXT, border: `1px solid ${cur.key === t.key ? LIME : "#2B3D45"}` }}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel">{cur.body}</div>
+    </section>
+  );
+}
+
 const SEV = { escalate: ["Severe", RED], act: ["Elevated", AMBER], watch: ["Watch", MUTED] };
 
 function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignalActions, onChanged, openId, setOpenId,
-                         panel = false, actId: actIdUp, setActId: setActIdUp }) {
+                         panel = false, actId: actIdUp, setActId: setActIdUp, compact = false }) {
   const [actIdOwn, setActIdOwn] = useState(null); // the opened row whose Act panel is showing
   // With the side panel on, Today owns the opened row's Act state so the panel can show it (Dec 24, 2026).
   const actId = panel ? actIdUp : actIdOwn;
@@ -470,8 +492,9 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                     </span>
                   ) : null}
                   <div style={sub}>{g.parts.join(", ")}</div>
-                  {g.suppliers?.length ? <div style={sub}>{g.suppliers.join(", ")}</div> : null}
-                  {g.signal ? (
+                  {/* Compact rows (combined layout, Dec 24, 2026): suppliers, signal and brief move to the panel. */}
+                  {!compact && g.suppliers?.length ? <div style={sub}>{g.suppliers.join(", ")}</div> : null}
+                  {!compact && g.signal ? (
                     <div style={{ ...sub, color: DIM }}>
                       Signal: {g.signal.url
                         ? <a href={g.signal.url} target="_blank" rel="noreferrer" style={{ color: MUTED }}>{g.signal.source || g.signal.name}</a>
@@ -479,7 +502,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                       {g.confirm?.tiers ? ` · confirmed by ${g.confirm.tiers} of ${g.confirm.of || 3} signal types` : ""}
                     </div>
                   ) : null}
-                  {renderActions && !isOpen ? <div style={{ marginTop: 8 }}>{renderActions(g)}</div> : null}
+                  {renderActions && !isOpen && !compact ? <div style={{ marginTop: 8 }}>{renderActions(g)}</div> : null}
                 </th>
                 <td style={td} data-label="Runs short">
                   <div style={{ fontWeight: 600, color: RED }}>{day(g.runs_short) || "n/a"}</div>
@@ -497,9 +520,11 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                           <div style={sub}>
                             {g.likely.worst_days_down != null ? `About ${Math.round(g.likely.worst_days_down)} days down${g.sites_short ? ` at ${g.sites_short} plant${g.sites_short === 1 ? "" : "s"}` : ""}` : ""}
                           </div>
+                          {!compact && (
                           <div style={{ ...sub, color: DIM }} title={basisText(g.revenue_basis)}>
                             Up to {money(g.revenue_at_risk)} and {Math.round(g.worst_days_down || 0)} days if nothing arrives
                           </div>
+                          )}
                         </>
                       ) : (
                         <>
@@ -513,7 +538,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                           </div>
                         </>
                       )}
-                      {g.stretch?.sku && g.stretch.quoted_weeks ? (
+                      {compact ? null : g.stretch?.sku && g.stretch.quoted_weeks ? (
                         <div style={{ ...sub, color: DIM }}>Driven by {g.stretch.sku}: quoted {g.stretch.quoted_weeks} weeks vs {g.stretch.usual_weeks} usual</div>
                       ) : g.stretch?.weeks ? (
                         <div style={{ ...sub, color: DIM }}>Assumes lead times {g.stretch.weeks} weeks longer ({STRETCH_SOURCE[g.stretch.source] || "assumption"}; no live quote)</div>
@@ -524,7 +549,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                 <td style={td} data-label="Best fix">
                   <div style={{ fontWeight: 600, color: LIME }}>{fix.title || "Hold and watch"}</div>
                   <div style={sub}>{fix.cost != null ? money(fix.cost) : fix.cost_note || ""}</div>
-                  {part ? <div style={sub}>Cheaper: {part.title.toLowerCase()} {money(part.cost)}, <span title={PLANT_DAYS_TIP}>still {Math.round(part.line_down_days)} plant-days short</span></div> : null}
+                  {part && !compact ? <div style={sub}>Cheaper: {part.title.toLowerCase()} {money(part.cost)}, <span title={PLANT_DAYS_TIP}>still {Math.round(part.line_down_days)} plant-days short</span></div> : null}
                   {/* A visible way to act from the closed row (Dec 23, 2026): opens the row with the best fix's draft. */}
                   {g.drafts && Object.keys(g.drafts).length && !isOpen ? (
                     <button type="button" id={gi === 0 ? "today-start" : undefined} onClick={() => { setOpenId(g.id); setActId(g.id); }}
@@ -842,7 +867,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         <section id="today-table" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <h3 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>Decide now</h3>
           <DecisionTable rows={groups} onOpen={open} renderActions={renderActions} signals={signals} renderSignalActions={renderSignalActions} onChanged={reload}
-                         openId={openId} setOpenId={setOpenId} panel={panel} actId={actId} setActId={setActId} />
+                         openId={openId} setOpenId={setOpenId} panel={panel} actId={actId} setActId={setActId} compact={command && panel} />
           <Parked rows={res.parked} onChanged={reload} />
         </section>
       )}
@@ -997,14 +1022,8 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
 
         </>
       )}
-      {command && (
-        <>
-          {/* The network read beside Ask, so neither takes a full screen above the map. */}
-          <section style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "stretch" }}>
-            {sections.brief ? <div className="forc-today-slot" style={{ flex: "7 1 460px", minWidth: 0 }}>{sections.brief}</div> : null}
-            {sections.ask ? <div className="forc-today-slot" style={{ flex: "5 1 340px", minWidth: 0 }}>{sections.ask}</div> : null}
-          </section>
-          <h3 style={{ margin: 0, fontSize: 19, color: LIME }}>Where the risk is</h3>
+      {command && <CommandTabs tabs={[
+        { key: "now", label: "Happening now", body: (
           <section id="today-map" style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start" }}>
             <div style={{ flex: "7 1 520px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
               <div style={{ ...CARD, overflow: "hidden" }}>{renderMap ? renderMap(health, focus) : null}</div>
@@ -1021,19 +1040,33 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
                   ))}
                 </section>
               )}
-              {sections.riskSide ? <div className="forc-today-slot" style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>{sections.riskSide}</div> : null}
             </div>
           </section>
-          <h3 style={{ margin: 0, fontSize: 19, color: LIME }}>Network health</h3>
-          {sections.kpiGrid ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.kpiGrid}</div> : <Health items={res.health} />}
-          {sections.partsAtRisk ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.partsAtRisk}</div> : null}
-          <h3 style={{ margin: 0, fontSize: 19, color: LIME }}>Activity</h3>
-          <div id="forc-in-progress" className="forc-ip"><style>{".forc-ip:empty{display:none}"}</style><InProgress rows={res.in_progress} onChanged={reload} /></div>
-          <Closed rows={res.closed} />
-          {sections.briefsAll ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.briefsAll}</div> : null}
-          {sections.latestRun ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.latestRun}</div> : null}
-        </>
-      )}
+        ) },
+        { key: "health", label: "Network health", body: (
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            {sections.brief ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.brief}</div> : null}
+            {sections.kpiGrid ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.kpiGrid}</div> : <Health items={res.health} />}
+            {sections.partsAtRisk ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.partsAtRisk}</div> : null}
+          </div>
+        ) },
+        { key: "risk", label: "Country risk and exposure", body: (
+          <section style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start" }}>
+            {sections.riskCountries ? <div className="forc-today-slot" style={{ flex: "1 1 420px", minWidth: 0 }}>{sections.riskCountries}</div> : null}
+            {sections.riskExposure ? <div className="forc-today-slot" style={{ flex: "1 1 360px", minWidth: 0 }}>{sections.riskExposure}</div> : null}
+            {!sections.riskCountries && sections.riskSide ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.riskSide}</div> : null}
+          </section>
+        ) },
+        { key: "activity", label: `Activity${(res.in_progress || []).length ? ` (${res.in_progress.length} in progress)` : ""}`, body: (
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <div id="forc-in-progress" className="forc-ip"><style>{".forc-ip:empty{display:none}"}</style><InProgress rows={res.in_progress} onChanged={reload} /></div>
+            <Closed rows={res.closed} />
+            {(sections.briefs || sections.briefsAll) ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.briefs || sections.briefsAll}</div> : null}
+            {sections.latestRun ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.latestRun}</div> : null}
+          </div>
+        ) },
+        { key: "ask", label: "Ask your network", body: sections.ask ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.ask}</div> : null },
+      ]} />}
 
       <div style={{ fontSize: 12, color: DIM }}>
         Every number here comes from one run of your stock, open POs and the latest signals ({res.generated_at ? new Date(res.generated_at).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}), the same figures Early Warning and Parts at risk show.{" "}

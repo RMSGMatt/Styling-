@@ -2077,6 +2077,9 @@ export default function ControlTower({
                         onAddLocations={() => setShowSnapshotCard(true)} onSimulate={simulateExposure} />
                     </>
                   ),
+                  riskCountries: <NetworkRiskCard risk={netRisk} state={netRiskState} onSelectSite={handleFacilitySelect} onOpenRisk={() => { setRiskIntelFocus(null); setActiveView("risk"); }} />,
+                  riskExposure: <ExposureBlock exposure={exposure} state={exposureState} example={exposureExample} setExample={setExposureExample}
+                                  onAddLocations={() => setShowSnapshotCard(true)} onSimulate={simulateExposure} />,
                   partsAtRisk: <PartsAtRiskCard onSiteParts={setSiteParts} onCommodities={setNetCommodities} apiBase={API_BASE_CT} refreshKey={`${snapshot?.uploaded_at}|${snapshot?.source}`} onSelectSite={handleFacilitySelect} onOpenRisk={() => { setRiskIntelFocus(null); setActiveView("risk"); }} />,
                   kpiGrid: (() => {
                     const trendMap = { better: "up", worse: "down", flat: "neutral" };
