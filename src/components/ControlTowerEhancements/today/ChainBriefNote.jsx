@@ -38,6 +38,9 @@ export default function ChainBriefNote({ g, onOpen }) {
   const age = done ? ageDays(b.created_at) : null;
   const old = age != null && age > OLD_DAYS;
   const p = (b && b.trigger && b.trigger.params) || {};
+  // Same question as the row when the brief's stretch matches the row's (within 2 weeks), as the scheduler now asks (Dec 24, 2026).
+  const rowWeeks = g.stretch?.weeks ? Math.max(4, Math.round(g.stretch.weeks)) : null;
+  const aligned = rowWeeks != null && p.duration_weeks != null && Math.abs(Number(p.duration_weeks) - rowWeeks) < 2;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start", maxWidth: 520 }}>
       {done && b.headline ? (
@@ -49,7 +52,9 @@ export default function ChainBriefNote({ g, onOpen }) {
           </button>
           {/* Always shown (Dec 24, 2026): the brief's dates and dollars answer a different question than the row's, and
               side by side they read as a contradiction unless that is said. */}
-          {scenarioText(p) ? <div style={{ color: DIM }}>Why its figures differ from the row: it tests {scenarioText(p)}; the row uses today's stock, orders and quotes.</div> : null}
+          {aligned
+            ? <div style={{ color: DIM }}>Supporting brief: same lead-time assumption as the row ({p.duration_weeks} weeks). Its revenue comes from a full simulation, so the row's figure leads.</div>
+            : scenarioText(p) ? <div style={{ color: DIM }}>Why its figures differ from the row: it tests {scenarioText(p)}; the row uses today's stock, orders and quotes. A new brief on the row's assumption runs automatically.</div> : null}
         </div>
       ) : null}
       <BriefButton compact scenario="chain_act" chain={g.id} onOpen={onOpen} config={config} />

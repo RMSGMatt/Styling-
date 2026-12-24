@@ -131,3 +131,23 @@ export function NearSuppliers({ g, incidents }) {
     </section>
   );
 }
+
+
+// What the row's numbers rest on (Dec 24, 2026), from te.confidence on the server.
+const SURE = { high: ["High confidence", LIME, "Measured lead times, confirmed by several signal types."],
+               medium: ["Medium confidence", "#F5C451", "Partly measured, or confirmed by one signal type: check the quote before a large buy."],
+               low: ["Low confidence", RED, "The dates rest on an assumed lead time. Get a quote to firm them up."] };
+export function HowSure({ g }) {
+  const c = g.confidence;
+  if (!c || !SURE[c.level]) return null;
+  const [word, col, what] = SURE[c.level];
+  return (
+    <section style={BOX} aria-label="How sure these numbers are">
+      <div style={LAB}>How sure</div>
+      <div style={{ fontSize: 13.5, color: TEXT }}><b style={{ color: col }}>{word}.</b> {what}</div>
+      <div style={{ fontSize: 12.5, color: DIM, marginTop: 4 }}>
+        Rests on: {[...(c.reasons || []), c.stock_date ? `stock as of ${day(c.stock_date)}` : null].filter(Boolean).join(" · ")}
+      </div>
+    </section>
+  );
+}

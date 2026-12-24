@@ -11,7 +11,7 @@ import React, { useEffect, useState } from "react";
 import { getApiBase } from "../../../config/apiBase";
 import { ActPanel, InProgress, Closed } from "./ActPanel";
 import SidePanel from "./SidePanel";
-import { WhoItHits, LiveQuotes, NearSuppliers } from "./PanelSections";
+import { WhoItHits, LiveQuotes, NearSuppliers, HowSure } from "./PanelSections";
 import { setReturn, getReturn, clearReturn } from "./returnToRow";
 import TeamView, { readLanding } from "./TeamView";
 import { Feed, BriefRows } from "./CommandParts";
@@ -425,6 +425,21 @@ function CommandTabs({ tabs }) {
   );
 }
 
+// How far to trust a row (Dec 24, 2026): High, Medium or Low from how its lead times were measured and how many
+// signal types agree; what it rests on in the tooltip and in the side panel.
+const CONF = { high: ["High confidence", LIME], medium: ["Medium confidence", AMBER], low: ["Low confidence", "#F59E8B"] };
+function ConfidenceChip({ c }) {
+  if (!c || !CONF[c.level]) return null;
+  const [word, col] = CONF[c.level];
+  const tip = [...(c.reasons || []), c.stock_date ? `stock as of ${day(c.stock_date)}` : null].filter(Boolean).join(" · ");
+  return (
+    <span title={tip} aria-label={`${word}: ${tip}`}
+          style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: col, border: `1px dashed ${col}`, borderRadius: 6, padding: "1px 6px", verticalAlign: "2px", whiteSpace: "nowrap" }}>
+      {word}
+    </span>
+  );
+}
+
 const SEV = { escalate: ["Severe", RED], act: ["Elevated", AMBER], watch: ["Watch", MUTED] };
 
 function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignalActions, onChanged, openId, setOpenId,
@@ -486,6 +501,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                       Assigned to {g.assigned_to}
                     </span>
                   ) : null}
+                  <ConfidenceChip c={g.confidence} />
                   {STAGE_WORD[g.stage] ? (
                     <span title={STAGE_WORD[g.stage][1]} style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: g.stage === "act" ? RED : AMBER, border: `1px solid ${g.stage === "act" ? RED : AMBER}`, borderRadius: 6, padding: "1px 6px", verticalAlign: "2px" }}>
                       {STAGE_WORD[g.stage][0]}
@@ -972,6 +988,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
                    subtitle={openRow && (openRow.parts || []).length ? `Parts: ${openRow.parts.join(", ")}` : ""}>
           {openRow ? <RowDetail g={openRow} actId={actId} setActId={setActId} setOpenId={setOpenId} onChanged={reload} renderActions={renderActions} onOpen={openFromPanel}
                                 between={<>
+                                  <HowSure g={openRow} />
                                   <WhoItHits g={openRow} />
                                   <NearSuppliers g={openRow} incidents={res.incidents} />
                                   <LiveQuotes g={openRow} />
