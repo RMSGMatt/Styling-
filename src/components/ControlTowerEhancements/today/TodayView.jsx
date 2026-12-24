@@ -13,6 +13,7 @@ import { ActPanel, InProgress, Closed } from "./ActPanel";
 import SidePanel from "./SidePanel";
 import { WhoItHits, LiveQuotes, NearSuppliers } from "./PanelSections";
 import { setReturn, getReturn, clearReturn } from "./returnToRow";
+import TeamView, { readLanding } from "./TeamView";
 
 const LIME = "#9FD63A";
 const TEXT = "#E2E8F0";
@@ -77,14 +78,20 @@ export function useTodayDigest(enabled) {
 }
 
 export function useTodayEnabled() {
-  const [on, setOn] = useState(false);
+  return useTodayCheck().on;
+}
+
+// Whether Today is on for this account, and whether its team lens is (Dec 24, 2026: the team flag decides whether a
+// saved landing choice applies).
+export function useTodayCheck() {
+  const [st, setSt] = useState({ on: false, team: false });
   useEffect(() => {
     let live = true;
     fetch(`${getApiBase()}/api/today?check=1`, { headers: { Authorization: `Bearer ${token()}` } })
-      .then((r) => r.json()).then((b) => { if (live) setOn(b?.status === "on"); }).catch(() => {});
+      .then((r) => r.json()).then((b) => { if (live) setSt({ on: b?.status === "on", team: !!b?.team }); }).catch(() => {});
     return () => { live = false; };
   }, []);
-  return on;
+  return st;
 }
 
 function Stat({ label, value, color, sub }) {
@@ -747,6 +754,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
   const [tick, setTick] = useState(0);
   const [openId, setOpenId] = useState(null);     // the expanded row; its sites are focused on the map
   const [actId, setActId] = useState(null);       // side panel only: the opened row whose Act panel is showing
+  const [lens, setLens] = useState(() => (readLanding() === "team" ? "team" : "decisions"));   // team lens only
   const [tickerPaused, setTickerPaused] = useState(false);
   const reload = () => setTick((t) => t + 1);
   useEffect(() => {
@@ -804,6 +812,8 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
     : ""].filter(Boolean).join(" ");
   const openRow = groups.find((g) => g.id === openId);
   const panel = !!res.panel;                     // the account's side panel switch (Dec 24, 2026)
+  const teamOn = !!res.team;                     // the account's team lens switch (Dec 24, 2026)
+  const showTeam = teamOn && lens === "team";
   const closePanel = () => { setOpenId(null); setActId(null); };
   // From the panel, other pages remember the row so they can offer the way back to it (Dec 24, 2026).
   const openFromPanel = (g) => { setReturn(g.id, g.name || g.title); open(g); };
@@ -869,7 +879,24 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
 
       <SinceStrip since={res.since} overdue={(res.in_progress || []).filter((a) => a.state === "overdue")} />
 
-      {read ? (
+      {/* Team lens (Dec 24, 2026): only when the account's team switch is on. Decisions is the page as before. */}
+      {teamOn && (
+        <div role="group" aria-label="View" style={{ display: "inline-flex", alignSelf: "flex-start", border: "1px solid #2B3D45", borderRadius: 10, overflow: "hidden" }}>
+          {[["decisions", "Decisions"], ["team", "Team"]].map(([v, label]) => (
+            <button key={v} type="button" aria-pressed={lens === v} onClick={() => setLens(v)}
+                    style={{ padding: "8px 16px", border: "none", cursor: "pointer", fontSize: 13.5, fontWeight: lens === v ? 700 : 500,
+                             background: lens === v ? LIME : "transparent", color: lens === v ? "#0B1418" : MUTED }}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {showTeam && (
+        <TeamView tick={tick} onOpenDecision={(id) => { setLens("decisions"); setOpenId(id); }}
+                  onShowInProgress={() => { setLens("decisions"); setTimeout(() => document.getElementById("forc-in-progress")?.scrollIntoView({ behavior: "smooth" }), 60); }} />
+      )}
+
+      {!showTeam && read ? (
         <section id="today-plan" style={{ ...CARD, padding: "14px 18px", borderColor: "rgba(159,214,58,.35)" }}>
           <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".1em", color: LIME, marginBottom: 6 }}>TODAY'S PLAN</div>
           <div style={{ fontSize: 14.5, lineHeight: 1.55, color: TEXT }}>{read}</div>
@@ -877,7 +904,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
       ) : null}
 
 
-      {(groups.length > 0 || signals.length > 0) && (
+      {!showTeam && (groups.length > 0 || signals.length > 0) && (
         <section id="today-table" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <h3 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>Decide now</h3>
           <DecisionTable rows={groups} onOpen={open} renderActions={renderActions} signals={signals} renderSignalActions={renderSignalActions} onChanged={reload}
@@ -885,9 +912,10 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
           <Parked rows={res.parked} onChanged={reload} />
         </section>
       )}
-      {groups.length === 0 && signals.length === 0 && (res.parked || []).length > 0 && <Parked rows={res.parked} onChanged={reload} />}
+      {!showTeam && groups.length === 0 && signals.length === 0 && (res.parked || []).length > 0 && <Parked rows={res.parked} onChanged={reload} />}
 
-      <InProgress rows={res.in_progress} onChanged={reload} />
+      {teamOn ? <div id="forc-in-progress" className="forc-ip"><style>{".forc-ip:empty{display:none}"}</style><InProgress rows={res.in_progress} onChanged={reload} /></div>
+              : <InProgress rows={res.in_progress} onChanged={reload} />}
       <Closed rows={res.closed} />
 
       {/* Side panel (Dec 24, 2026): the opened row's detail beside the table, only when the account's switch is on. */}

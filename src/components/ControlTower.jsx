@@ -35,7 +35,8 @@ import NetworkFlow from "./ControlTowerEhancements/network/NetworkFlow";
 import PageTour from "./ControlTowerEhancements/tour/PageTour";
 import { EarlyWarningView } from "./ControlTowerEhancements/RiskIntelligence/EarlyWarning";
 import SafetyStockView from "./ControlTowerEhancements/SafetyStock/SafetyStockView";
-import TodayView, { useTodayEnabled, useTodayHeadline, useTodayDigest } from "./ControlTowerEhancements/today/TodayView";
+import TodayView, { useTodayCheck, useTodayHeadline, useTodayDigest } from "./ControlTowerEhancements/today/TodayView";
+import { readLanding } from "./ControlTowerEhancements/today/TeamView";
 import ChainBriefNote from "./ControlTowerEhancements/today/ChainBriefNote";
 import { BackToToday } from "./ControlTowerEhancements/today/returnToRow";
 import { useSafetyStockAlerts } from "./ControlTowerEhancements/SafetyStock/useSafetyStockAlerts";
@@ -1430,11 +1431,14 @@ export default function ControlTower({
   }, []);
   const openEarlyWarning = (chain) => { setEarlyFocus(chain ? { chain, at: Date.now() } : null); setActiveView("early"); };
   // Today view (Dec 22, 2026): an extra page, shown only when the account's switch is on. The Dashboard is unchanged.
-  const todayOn = useTodayEnabled();
+  const { on: todayOn, team: todayTeam } = useTodayCheck();
   const todayDigest = useTodayDigest(todayOn);
   useEffect(() => {
-    if (todayOn && !embedded && landedOnDefaultRef.current && !pickedViewRef.current) setActiveViewRaw("today");
-  }, [todayOn]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!(todayOn && !embedded && landedOnDefaultRef.current && !pickedViewRef.current)) return;
+    // With the team lens on, this browser's saved choice of where to open applies (Dec 24, 2026); otherwise Today, as before.
+    const land = todayTeam ? readLanding() : "";
+    setActiveViewRaw(land === "risk" ? "risk" : land === "dashboard" ? "dashboard" : "today");
+  }, [todayOn, todayTeam]); // eslint-disable-line react-hooks/exhaustive-deps
   const todayHead = useTodayHeadline(todayOn && activeView === "dashboard");
   const [compareIds, setCompareIds] = useState([]);
   const [showCompare, setShowCompare] = useState(false);
