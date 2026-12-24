@@ -45,7 +45,8 @@ export default function SidePanel({ open, title, subtitle, onClose, children }) 
            style={{ position: "fixed", top, right: 0, bottom: 0, width: "min(620px, 100vw, max(45vw, 420px))", zIndex: 60, background: "#0D181D",
                     borderLeft: "1px solid #22323A", boxShadow: "-12px 0 32px rgba(0,0,0,.35)", overflowY: "auto",
                     padding: "20px 22px 32px", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 14 }}>
-      <style>{`.forc-side-panel :focus-visible{outline:2px solid #9FD63A !important;outline-offset:2px;border-radius:4px}`}</style>
+      <style>{`.forc-side-panel :focus-visible{outline:2px solid #9FD63A !important;outline-offset:2px;border-radius:4px}
+.forc-side-panel #forc-panel-title:focus, .forc-side-panel #forc-panel-title:focus-visible{outline:none !important}`}</style>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
         <div>
           <h2 id="forc-panel-title" ref={head} tabIndex={-1} style={{ margin: 0, fontSize: 20, fontWeight: 700, color: "#FFFFFF", outline: "none" }}>{title}</h2>
