@@ -110,8 +110,8 @@ export default function TeamView({ onOpenDecision, onShowInProgress, tick }) {
                     <td style={{ ...td, color: x.kind === "overdue" ? RED : AMBER }}>
                       {x.kind === "overdue" ? `${x.option || "Action"} overdue since ${day(x.expected)}` : `Not started${x.passed ? ", order-by passed" : x.order_by ? `, order by ${day(x.order_by)}` : ""}`}
                     </td>
-                    <td style={td}>{x.owner || <span style={{ color: AMBER }}>No owner</span>}</td>
-                    <td style={td}>{x.likely != null ? `${money(x.likely)} likely` : x.revenue_at_risk != null ? money(x.revenue_at_risk) : "n/a"}</td>
+                    <td style={td}>{x.owner || <span style={{ color: x.kind === "overdue" ? AMBER : DIM }}>{x.kind === "overdue" ? "No owner given" : "Not assigned"}</span>}</td>
+                    <td style={td}>{x.likely != null ? `${money(x.likely)} likely` : x.revenue_at_risk != null ? money(x.revenue_at_risk) : <span style={{ color: DIM }}>not estimated</span>}</td>
                     <td style={td}>
                       <button type="button" onClick={() => (x.kind === "overdue" ? onShowInProgress?.() : onOpenDecision?.(x.id))}
                               style={{ all: "unset", cursor: "pointer", color: LIME, fontWeight: 700, textDecoration: "underline" }}>
