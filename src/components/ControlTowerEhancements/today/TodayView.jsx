@@ -387,12 +387,14 @@ function RowDetail({ g, actId, setActId, setOpenId, onChanged, renderActions, on
       ) : null}
       <RowMarker g={g} onChanged={onChanged} />
       <span style={{ flex: 1 }} />
-      {renderActions ? renderActions(g) : null}
+      {renderActions && !between ? renderActions(g) : null}
       <button type="button" onClick={() => onOpen(g)} title={g.kind === "chain" ? "Open this chain in Early Warning" : "Open the Dashboard"}
               style={{ padding: "6px 12px", borderRadius: 8, background: "transparent", color: LIME, fontWeight: 700, border: `1px solid ${LIME}`, cursor: "pointer", fontSize: 12.5, whiteSpace: "nowrap" }}>
         {g.kind === "chain" ? "Early Warning ›" : "Dashboard ›"}
       </button>
     </div>
+    {/* In the side panel the stress-test note gets its own line instead of squeezing between the buttons (Dec 24, 2026). */}
+    {renderActions && between ? (() => { const extra = renderActions(g); return extra ? <div style={{ marginTop: -4, marginBottom: 16 }}>{extra}</div> : null; })() : null}
     {actId === g.id ? <ActPanel g={g} onDone={() => { setActId(null); setOpenId(null); onChanged?.(); }} onCancel={() => setActId(null)} /> : null}
     {between ? <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>{between}</div> : null}
     <Drill g={g} />
