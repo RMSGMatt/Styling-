@@ -61,7 +61,7 @@ export function ActPanel({ g, onDone, onCancel }) {
   const keys = Object.keys(drafts).sort((a, b) => (a === g.best_fix?.key ? -1 : b === g.best_fix?.key ? 1 : ORDER.indexOf(a) - ORDER.indexOf(b)));
   const [key, setKey] = useState(keys[0]);
   const [bodies, setBodies] = useState({});
-  const [owner, setOwner] = useState("");
+  const [owner, setOwner] = useState(g.assigned_to || "");   // a manager's assignment fills it in (Dec 24, 2026)
   const [expected, setExpected] = useState((g.runs_short || "").slice(0, 10));
   const [po, setPo] = useState("");
   const [note, setNote] = useState("");

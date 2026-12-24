@@ -456,6 +456,11 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                     <span aria-hidden="true" style={{ display: "inline-block", width: 14, color: LIME, transform: isOpen ? "rotate(90deg)" : "none", transition: "transform .15s" }}>›</span>
                     {rowTitle(g)}
                   </button>
+                  {g.assigned_to ? (
+                    <span title="Assigned by your manager on the Team view" style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: "#0B1418", background: "#2EC4A6", borderRadius: 6, padding: "1px 6px", verticalAlign: "2px" }}>
+                      Assigned to {g.assigned_to}
+                    </span>
+                  ) : null}
                   {STAGE_WORD[g.stage] ? (
                     <span title={STAGE_WORD[g.stage][1]} style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: g.stage === "act" ? RED : AMBER, border: `1px solid ${g.stage === "act" ? RED : AMBER}`, borderRadius: 6, padding: "1px 6px", verticalAlign: "2px" }}>
                       {STAGE_WORD[g.stage][0]}
@@ -892,7 +897,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         </div>
       )}
       {showTeam && (
-        <TeamView tick={tick} onOpenDecision={(id) => { setLens("decisions"); setOpenId(id); }}
+        <TeamView tick={tick} onChanged={reload} onOpenDecision={(id) => { setLens("decisions"); setOpenId(id); }}
                   onShowInProgress={() => { setLens("decisions"); setTimeout(() => document.getElementById("forc-in-progress")?.scrollIntoView({ behavior: "smooth" }), 60); }} />
       )}
 
