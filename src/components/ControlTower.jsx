@@ -2101,6 +2101,7 @@ export default function ControlTower({
                 onOpenChain={(id) => openEarlyWarning(id)}
                 onOpenDashboard={() => setActiveView("dashboard")}
                 onOpenPlan={switchView ? () => switchView("simulation") : undefined}
+                onOpenBrief={setTodayBrief}
               />
               {todayBrief && <BriefView briefId={todayBrief} onClose={() => setTodayBrief(null)}
                                         onOpenRun={onReloadRun ? (runId) => {

@@ -47,7 +47,9 @@ export default function ChainBriefNote({ g, onOpen }) {
                   style={{ all: "unset", cursor: "pointer", display: "block", ...(more ? {} : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 320 }) }}>
             <span style={{ color: old ? AMBER : DIM, fontWeight: 600 }}>Stress test, {day(b.created_at)}{old ? ` (${age}d old)` : ""}:</span> {b.headline}
           </button>
-          {more && scenarioText(p) ? <div style={{ color: DIM }}>A different question from the row: {scenarioText(p)}.</div> : null}
+          {/* Always shown (Dec 24, 2026): the brief's dates and dollars answer a different question than the row's, and
+              side by side they read as a contradiction unless that is said. */}
+          {scenarioText(p) ? <div style={{ color: DIM }}>Why its figures differ from the row: it tests {scenarioText(p)}; the row uses today's stock, orders and quotes.</div> : null}
         </div>
       ) : null}
       <BriefButton compact scenario="chain_act" chain={g.id} onOpen={onOpen} config={config} />

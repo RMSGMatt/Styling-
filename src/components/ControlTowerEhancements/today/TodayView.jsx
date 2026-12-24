@@ -14,6 +14,7 @@ import SidePanel from "./SidePanel";
 import { WhoItHits, LiveQuotes, NearSuppliers } from "./PanelSections";
 import { setReturn, getReturn, clearReturn } from "./returnToRow";
 import TeamView, { readLanding } from "./TeamView";
+import { Feed, BriefRows } from "./CommandParts";
 
 const LIME = "#9FD63A";
 const TEXT = "#E2E8F0";
@@ -755,7 +756,7 @@ function StartCard({ message, onUpload, onLoaded }) {
 // `sections` are the Dashboard's own components, passed in by ControlTower so both pages show the same thing
 // (Dec 22, 2026): brief (the network read and the items with Brief buttons), ask, watchLog, briefs, latestRun.
 export default function TodayView({ renderMap, networkStrip, headlines = [], onOpenChain, onOpenDashboard, sections = {},
-                                    renderActions, signals = [], renderSignalActions, onOpenPlan }) {
+                                    renderActions, signals = [], renderSignalActions, onOpenPlan, onOpenBrief }) {
   const [res, setRes] = useState(null);
   const [err, setErr] = useState("");
   const [tick, setTick] = useState(0);
@@ -932,26 +933,9 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
                   onShowInProgress={() => { setLens("decisions"); setTimeout(() => document.getElementById("forc-in-progress")?.scrollIntoView({ behavior: "smooth" }), 60); }} />
       )}
 
-      {command && !showTeam ? (
-        // Combined layout (Dec 24, 2026): the decisions beside what is happening, as the Dashboard's top row.
-        <section style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start" }}>
-          <div style={{ flex: "7 1 520px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>{decideEl}</div>
-          <div style={{ flex: "4 1 320px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
-            <h3 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>What's happening near you</h3>
-            {sections.watchLog ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.watchLog}</div> : null}
-            <Incidents data={res.incidents} />
-            {(res.watching || []).length > 0 && (
-              <section style={{ ...CARD, padding: "12px 16px", display: "flex", flexDirection: "column", gap: 6 }}>
-                <h4 style={{ margin: 0, fontSize: 14, color: "#FFFFFF" }}>Watching, no action yet</h4>
-                {res.watching.map((r) => (
-                  <span key={r.sku} style={{ fontSize: 13 }}><b style={{ color: "#FFFFFF" }}>{r.sku}</b> · {(r.why[0] || {}).label || "watching"}</span>
-                ))}
-              </section>
-            )}
-            {sections.ask ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.ask}</div> : null}
-          </div>
-        </section>
-      ) : decideEl}
+      {decideEl}
+      {/* Combined layout (Dec 24, 2026): briefs that suggest an action but have no part row sit with the decisions. */}
+      {command && !showTeam ? <BriefRows decisions={groups} onOpenBrief={onOpenBrief} /> : null}
 
       {command ? null : teamOn ? <div id="forc-in-progress" className="forc-ip"><style>{".forc-ip:empty{display:none}"}</style><InProgress rows={res.in_progress} onChanged={reload} /></div>
               : <InProgress rows={res.in_progress} onChanged={reload} />}
@@ -1015,15 +999,33 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
       )}
       {command && (
         <>
-          {networkStrip ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{networkStrip}</div> : null}
+          {/* The network read beside Ask, so neither takes a full screen above the map. */}
+          <section style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "stretch" }}>
+            {sections.brief ? <div className="forc-today-slot" style={{ flex: "7 1 460px", minWidth: 0 }}>{sections.brief}</div> : null}
+            {sections.ask ? <div className="forc-today-slot" style={{ flex: "5 1 340px", minWidth: 0 }}>{sections.ask}</div> : null}
+          </section>
           <h3 style={{ margin: 0, fontSize: 19, color: LIME }}>Where the risk is</h3>
           <section id="today-map" style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start" }}>
-            <div style={{ flex: "7 1 520px", minWidth: 0 }}><div style={{ ...CARD, overflow: "hidden" }}>{renderMap ? renderMap(health, focus) : null}</div></div>
-            <div style={{ flex: "4 1 320px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }} className="forc-today-slot">{sections.riskSide || null}</div>
+            <div style={{ flex: "7 1 520px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
+              <div style={{ ...CARD, overflow: "hidden" }}>{renderMap ? renderMap(health, focus) : null}</div>
+              {networkStrip ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{networkStrip}</div> : null}
+            </div>
+            <div style={{ flex: "5 1 340px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
+              <Feed incidents={res.incidents} decisions={groups}
+                    onAct={(id) => { setLens("decisions"); setOpenId(id); setTimeout(() => document.getElementById("today-table")?.scrollIntoView({ behavior: "smooth" }), 60); }} />
+              {(res.watching || []).length > 0 && (
+                <section style={{ ...CARD, padding: "12px 16px", display: "flex", flexDirection: "column", gap: 6 }}>
+                  <h4 style={{ margin: 0, fontSize: 14, color: "#FFFFFF" }}>Watching, no action yet</h4>
+                  {res.watching.map((r) => (
+                    <span key={r.sku} style={{ fontSize: 13 }}><b style={{ color: "#FFFFFF" }}>{r.sku}</b> · {(r.why[0] || {}).label || "watching"}</span>
+                  ))}
+                </section>
+              )}
+              {sections.riskSide ? <div className="forc-today-slot" style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>{sections.riskSide}</div> : null}
+            </div>
           </section>
           <h3 style={{ margin: 0, fontSize: 19, color: LIME }}>Network health</h3>
           {sections.kpiGrid ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.kpiGrid}</div> : <Health items={res.health} />}
-          {sections.brief ? <section className="forc-today-slot" style={{ minWidth: 0 }}>{sections.brief}</section> : null}
           {sections.partsAtRisk ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.partsAtRisk}</div> : null}
           <h3 style={{ margin: 0, fontSize: 19, color: LIME }}>Activity</h3>
           <div id="forc-in-progress" className="forc-ip"><style>{".forc-ip:empty{display:none}"}</style><InProgress rows={res.in_progress} onChanged={reload} /></div>
