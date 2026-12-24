@@ -6,7 +6,7 @@
  * The panel holds the same pieces the inline row shows (action bar, Act panel, drill). Escape or the close button closes
  * it and returns focus to where it was opened from.
  */
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 const LIME = "#9FD63A";
 const MUTED = "#94A3B8";
@@ -16,6 +16,18 @@ export default function SidePanel({ open, title, subtitle, onClose, children }) 
   const back = useRef(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;                    // the latest handler, without re-running the focus effect each render
+  // Start below the app's top bar (title, sign out) rather than covering it (Dec 24, 2026): the content area's top edge.
+  const [top, setTop] = useState(0);
+  useEffect(() => {
+    if (!open) return undefined;
+    const measure = () => {
+      const el = document.getElementById("ct-scroll");
+      setTop(el ? Math.max(0, Math.round(el.getBoundingClientRect().top)) : 0);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [open]);
   useEffect(() => {
     if (!open) return undefined;
     back.current = document.activeElement;
@@ -30,7 +42,7 @@ export default function SidePanel({ open, title, subtitle, onClose, children }) 
   if (!open) return null;
   return (
     <aside role="dialog" aria-modal="false" aria-labelledby="forc-panel-title" className="forc-side-panel"
-           style={{ position: "fixed", top: 0, right: 0, bottom: 0, width: "min(620px, 100vw, max(45vw, 420px))", zIndex: 60, background: "#0D181D",
+           style={{ position: "fixed", top, right: 0, bottom: 0, width: "min(620px, 100vw, max(45vw, 420px))", zIndex: 60, background: "#0D181D",
                     borderLeft: "1px solid #22323A", boxShadow: "-12px 0 32px rgba(0,0,0,.35)", overflowY: "auto",
                     padding: "20px 22px 32px", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 14 }}>
       <style>{`.forc-side-panel :focus-visible{outline:2px solid #9FD63A !important;outline-offset:2px;border-radius:4px}`}</style>
