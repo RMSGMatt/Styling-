@@ -12,6 +12,7 @@ import { getApiBase } from "../../../config/apiBase";
 import { ActPanel, InProgress, Closed } from "./ActPanel";
 import SidePanel from "./SidePanel";
 import { WhoItHits, LiveQuotes, NearSuppliers } from "./PanelSections";
+import { setReturn, getReturn, clearReturn } from "./returnToRow";
 
 const LIME = "#9FD63A";
 const TEXT = "#E2E8F0";
@@ -740,7 +741,7 @@ function StartCard({ message, onUpload, onLoaded }) {
 // `sections` are the Dashboard's own components, passed in by ControlTower so both pages show the same thing
 // (Dec 22, 2026): brief (the network read and the items with Brief buttons), ask, watchLog, briefs, latestRun.
 export default function TodayView({ renderMap, networkStrip, headlines = [], onOpenChain, onOpenDashboard, sections = {},
-                                    renderActions, signals = [], renderSignalActions }) {
+                                    renderActions, signals = [], renderSignalActions, onOpenPlan }) {
   const [res, setRes] = useState(null);
   const [err, setErr] = useState("");
   const [tick, setTick] = useState(0);
@@ -767,6 +768,14 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
     load(0);
     return () => { live = false; };
   }, [tick]);
+  // Back from Early Warning, the Dashboard or Simulate: reopen the row the side panel was showing (Dec 24, 2026).
+  useEffect(() => {
+    if (!res || res.status !== "ok" || !res.panel) return;
+    const r = getReturn();
+    if (!r) return;
+    if ((res.decisions || []).some((g) => g.id === r.id)) setOpenId(r.id);
+    clearReturn();
+  }, [res]);
 
   if (err && !res) return <div style={{ ...CARD, padding: 16, color: RED }}>{err}</div>;
   if (!res) return <Skeleton />;
@@ -796,6 +805,9 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
   const openRow = groups.find((g) => g.id === openId);
   const panel = !!res.panel;                     // the account's side panel switch (Dec 24, 2026)
   const closePanel = () => { setOpenId(null); setActId(null); };
+  // From the panel, other pages remember the row so they can offer the way back to it (Dec 24, 2026).
+  const openFromPanel = (g) => { setReturn(g.id, g.name || g.title); open(g); };
+  const planFromPanel = onOpenPlan ? (g) => { setReturn(g.id, g.name || g.title); onOpenPlan(g); } : null;
   const focus = openRow ? [...new Set([...(openRow.suppliers || []), ...((openRow.drill || {}).plants || []).map((p) => p.facility)])] : null;
 
   return (
@@ -882,11 +894,21 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
       {panel && (
         <SidePanel open={!!openRow} onClose={closePanel} title={openRow ? openRow.name || openRow.title : ""}
                    subtitle={openRow && (openRow.parts || []).length ? `Parts: ${openRow.parts.join(", ")}` : ""}>
-          {openRow ? <RowDetail g={openRow} actId={actId} setActId={setActId} setOpenId={setOpenId} onChanged={reload} renderActions={renderActions} onOpen={open}
+          {openRow ? <RowDetail g={openRow} actId={actId} setActId={setActId} setOpenId={setOpenId} onChanged={reload} renderActions={renderActions} onOpen={openFromPanel}
                                 between={<>
                                   <WhoItHits g={openRow} />
                                   <NearSuppliers g={openRow} incidents={res.incidents} />
                                   <LiveQuotes g={openRow} />
+                                  {planFromPanel && (
+                                    <div style={{ fontSize: 13, color: MUTED }}>
+                                      Need a full what-if?{" "}
+                                      <button type="button" onClick={() => planFromPanel(openRow)}
+                                              style={{ all: "unset", cursor: "pointer", color: LIME, fontWeight: 700, textDecoration: "underline" }}>
+                                        Test it in Simulate ›
+                                      </button>
+                                      {" "}A way back to this row stays at the top of the page.
+                                    </div>
+                                  )}
                                 </>} /> : null}
         </SidePanel>
       )}

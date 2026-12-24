@@ -37,6 +37,7 @@ import { EarlyWarningView } from "./ControlTowerEhancements/RiskIntelligence/Ear
 import SafetyStockView from "./ControlTowerEhancements/SafetyStock/SafetyStockView";
 import TodayView, { useTodayEnabled, useTodayHeadline, useTodayDigest } from "./ControlTowerEhancements/today/TodayView";
 import ChainBriefNote from "./ControlTowerEhancements/today/ChainBriefNote";
+import { BackToToday } from "./ControlTowerEhancements/today/returnToRow";
 import { useSafetyStockAlerts } from "./ControlTowerEhancements/SafetyStock/useSafetyStockAlerts";
 
 ChartJS.register(
@@ -1985,6 +1986,8 @@ export default function ControlTower({
 
         {/* Scrollable content */}
         <div id="ct-scroll" className="flex-1 overflow-y-auto p-6">
+          {/* Sent from Today's side panel: the way back to the same row (Dec 24, 2026). Nothing shows unless the panel stored a row. */}
+          {todayOn && (embedded || activeView !== "today") && <BackToToday onBack={() => setActiveView("today")} />}
           {embedded ? embedded : (<>
 
           {/* ── v3: Risk Intelligence view ── */}
@@ -2066,6 +2069,7 @@ export default function ControlTower({
                 headlines={newsHeadlines}
                 onOpenChain={(id) => openEarlyWarning(id)}
                 onOpenDashboard={() => setActiveView("dashboard")}
+                onOpenPlan={switchView ? () => switchView("simulation") : undefined}
               />
               {todayBrief && <BriefView briefId={todayBrief} onClose={() => setTodayBrief(null)}
                                         onOpenRun={onReloadRun ? (runId) => {
