@@ -59,11 +59,14 @@ export default function TeamView({ onOpenDecision, onShowInProgress, tick }) {
   if (!res) return <div style={{ ...CARD, padding: 16, color: MUTED }}>Building the team view…</div>;
   if (res.status !== "ok") return <div style={{ ...CARD, padding: 16, color: MUTED }}>{res.message || "The team view is not available yet."}</div>;
   const t = res.tiles || {};
+  const first = [...(res.customers || [])].sort((a, b) => String(a.first_due).localeCompare(String(b.first_due)))[0];
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12 }}>
-        <Tile label="Open orders at risk" value={money(t.open_orders_at_risk)} sub={`${t.customers || 0} customers · ${t.products || 0} products`} />
-        <Tile label="Largest likely revenue at risk" value={money(t.likely_max)} sub={t.upper_max ? `up to ${money(t.upper_max)} · one chain, not a sum` : "one chain, not a sum"} />
+        <Tile label="Orders already placed, at risk" value={money(t.open_orders_at_risk)} sub={`${t.customers || 0} customers · ${t.products || 0} products · due after run-out`} />
+        {/* The page header already shows the likely revenue at risk; here, when the first customer is hit (Dec 24, 2026). */}
+        <Tile label="First customer hit" value={first ? day(first.first_due) : "None"} color={first ? RED : "#FFFFFF"}
+              sub={first ? `${first.customer} · ${first.products.join(", ")}` : `no open orders in the next ${res.window_days || 120} days`} />
         <Tile label="Overdue actions" value={t.overdue || 0} color={t.overdue ? RED : "#FFFFFF"} border={t.overdue ? "#5A2E2A" : "#1f3a2e"} sub="past their expected date" />
         <Tile label="Decisions not started" value={t.not_started || 0} color={t.not_started ? AMBER : "#FFFFFF"} sub={`${t.in_progress || 0} in progress · ${t.closed_week || 0} closed this week`} />
       </div>
