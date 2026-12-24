@@ -11,6 +11,7 @@ import React, { useEffect, useState } from "react";
 import { getApiBase } from "../../../config/apiBase";
 import { ActPanel, InProgress, Closed } from "./ActPanel";
 import SidePanel from "./SidePanel";
+import { WhoItHits, LiveQuotes, NearSuppliers } from "./PanelSections";
 
 const LIME = "#9FD63A";
 const TEXT = "#E2E8F0";
@@ -366,7 +367,7 @@ function Parked({ rows, onChanged }) {
 
 // The opened row's detail: action bar, Act panel and drill. Shown inline under the row, or in the side panel when the
 // account's panel switch is on (Dec 24, 2026). Same pieces either way.
-function RowDetail({ g, actId, setActId, setOpenId, onChanged, renderActions, onOpen }) {
+function RowDetail({ g, actId, setActId, setOpenId, onChanged, renderActions, onOpen, between = null }) {
   return (
     <>
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginTop: 6, marginBottom: 16, paddingBottom: 14, borderBottom: "1px solid #22323A" }}>
@@ -385,6 +386,7 @@ function RowDetail({ g, actId, setActId, setOpenId, onChanged, renderActions, on
       </button>
     </div>
     {actId === g.id ? <ActPanel g={g} onDone={() => { setActId(null); setOpenId(null); onChanged?.(); }} onCancel={() => setActId(null)} /> : null}
+    {between ? <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>{between}</div> : null}
     <Drill g={g} />
     </>
   );
@@ -880,7 +882,12 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
       {panel && (
         <SidePanel open={!!openRow} onClose={closePanel} title={openRow ? openRow.name || openRow.title : ""}
                    subtitle={openRow && (openRow.parts || []).length ? `Parts: ${openRow.parts.join(", ")}` : ""}>
-          {openRow ? <RowDetail g={openRow} actId={actId} setActId={setActId} setOpenId={setOpenId} onChanged={reload} renderActions={renderActions} onOpen={open} /> : null}
+          {openRow ? <RowDetail g={openRow} actId={actId} setActId={setActId} setOpenId={setOpenId} onChanged={reload} renderActions={renderActions} onOpen={open}
+                                between={<>
+                                  <WhoItHits g={openRow} />
+                                  <NearSuppliers g={openRow} incidents={res.incidents} />
+                                  <LiveQuotes g={openRow} />
+                                </>} /> : null}
         </SidePanel>
       )}
 

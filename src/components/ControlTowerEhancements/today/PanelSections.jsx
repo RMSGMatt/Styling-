@@ -1,0 +1,133 @@
+/**
+ * Sections of the Today side panel (Dec 24, 2026), each fed by an engine that already exists:
+ *   WhoItHits      GET /api/today/hits (open customer orders due after the parts run out, through the bill of materials)
+ *   LiveQuotes     GET /api/network-parts/quotes (distributor quotes against cover; shown only when lookups are on)
+ *   NearSuppliers  the live incidents already on the Today page, kept to the ones near this decision's sites
+ * Read-only. Shown only in the side panel, which is behind the account's panel switch.
+ */
+import React, { useEffect, useState } from "react";
+import { getApiBase } from "../../../config/apiBase";
+
+const LIME = "#9FD63A";
+const TEXT = "#E2E8F0";
+const MUTED = "#94A3B8";
+const DIM = "#7F8FA4";
+const RED = "#F59E8B";
+const BOX = { background: "#111B21", border: "1px solid #22323A", borderRadius: 12, padding: "12px 14px" };
+const LAB = { fontSize: 11.5, letterSpacing: ".04em", textTransform: "uppercase", color: MUTED, fontWeight: 600, marginBottom: 8 };
+const th = { textAlign: "left", fontSize: 11, letterSpacing: ".04em", textTransform: "uppercase", color: MUTED, fontWeight: 600, padding: "6px 8px", borderBottom: "1px solid #22323A" };
+const td = { padding: "8px", borderBottom: "1px solid #1B2A31", fontSize: 13, color: TEXT, verticalAlign: "top" };
+const token = () => localStorage.getItem("token") || localStorage.getItem("access_token") || "";
+const money = (v) => (v == null ? "n/a" : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}K` : `$${Math.round(v)}`);
+const day = (iso) => {
+  if (!iso) return "";
+  const [y, m, d] = String(iso).slice(0, 10).split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+};
+
+function useGet(url) {
+  const [res, setRes] = useState(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    if (!url) return undefined;
+    let live = true;
+    setRes(null); setErr("");
+    fetch(url, { headers: { Authorization: `Bearer ${token()}` } }).then((r) => r.json())
+      .then((b) => { if (live) setRes(b); })
+      .catch(() => { if (live) setErr("Could not load this section. Try again in a minute."); });
+    return () => { live = false; };
+  }, [url]);
+  return [res, err];
+}
+
+export function WhoItHits({ g }) {
+  const parts = (g.parts || []).join(",");
+  const [res, err] = useGet(parts ? `${getApiBase()}/api/today/hits?parts=${encodeURIComponent(parts)}` : null);
+  return (
+    <section style={BOX} aria-label="Who this protects">
+      <div style={LAB}>Who this protects</div>
+      {err ? <div style={{ fontSize: 13, color: RED }}>{err}</div>
+        : !res ? <div style={{ fontSize: 13, color: MUTED }}>Checking your open customer orders…</div>
+        : res.status !== "ok" ? <div style={{ fontSize: 13, color: MUTED }}>Load customer orders to see who this protects.</div>
+        : !res.customers.length ? (
+          <div style={{ fontSize: 13, color: MUTED }}>
+            No open customer orders fall due after these parts run out (next {res.window_days} days). The revenue at risk on the row comes from usage, not from orders already placed.
+          </div>
+        ) : (
+          <>
+            <div style={{ fontSize: 13.5, color: TEXT, marginBottom: 8 }}>
+              <b style={{ color: "#fff" }}>{money(res.value)}</b> of open orders for {res.customers.length} customer{res.customers.length === 1 ? "" : "s"} fall due after the parts run out
+              {res.products.length ? <> ({res.products.join(", ")})</> : null}.
+            </div>
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                <thead><tr><th scope="col" style={th}>Customer</th><th scope="col" style={th}>Products · plants</th><th scope="col" style={th}>First order due</th><th scope="col" style={th}>Open value</th></tr></thead>
+                <tbody>
+                  {res.customers.map((c) => (
+                    <tr key={c.customer}>
+                      <th scope="row" style={{ ...td, fontWeight: 700, color: "#fff", textAlign: "left" }}>{c.customer}</th>
+                      <td style={td}>{c.products.join(", ")}<div style={{ fontSize: 12, color: DIM }}>{c.plants.join(", ")}</div></td>
+                      <td style={{ ...td, color: RED, whiteSpace: "nowrap" }}>{day(c.first_due)}</td>
+                      <td style={td}>{money(c.value)}<div style={{ fontSize: 12, color: DIM }}>{c.orders} order{c.orders === 1 ? "" : "s"}</div></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div style={{ fontSize: 12, color: DIM, marginTop: 6 }}>Open orders only, each counted once, at their own prices: an upper bound on what this decision protects.</div>
+          </>
+        )}
+    </section>
+  );
+}
+
+const VERDICT = { gap: ["Runs out before a re-order lands", RED], covered: ["Cover outlasts a re-order", LIME], unmapped: ["No part number", MUTED] };
+
+export function LiveQuotes({ g }) {
+  const parts = (g.parts || []).join(",");
+  const [res] = useGet(parts ? `${getApiBase()}/api/network-parts/quotes?skus=${encodeURIComponent(parts)}` : null);
+  // Shown only when distributor lookups are on and answered: no empty box when they are not.
+  if (!res || res.status !== "ok" || !(res.parts || []).length) return null;
+  return (
+    <section style={BOX} aria-label="Live distributor quotes">
+      <div style={LAB}>Today's distributor quotes</div>
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead><tr><th scope="col" style={th}>Part</th><th scope="col" style={th}>Quoted lead time</th><th scope="col" style={th}>Distributor stock</th><th scope="col" style={th}>Verdict</th></tr></thead>
+          <tbody>
+            {res.parts.map((p) => {
+              const [word, col] = VERDICT[p.status] || ["Not checked", MUTED];
+              return (
+                <tr key={p.sku}>
+                  <th scope="row" style={{ ...td, textAlign: "left", fontWeight: 700, color: "#fff" }}>{p.sku}<div style={{ fontSize: 12, color: DIM, fontWeight: 400 }}>{p.mpn || ""}</div></th>
+                  <td style={td}>{p.lead_weeks != null ? `${p.lead_weeks} wks` : "n/a"}</td>
+                  <td style={td}>{p.stock != null ? Math.round(p.stock).toLocaleString() : "n/a"}</td>
+                  <td style={{ ...td, color: col }}>{word}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+export function NearSuppliers({ g, incidents }) {
+  const sites = new Set([...(g.suppliers || []), ...(((g.drill || {}).plants) || []).map((p) => p.facility)]);
+  const items = [...((incidents || {}).touches_you || []), ...((incidents || {}).near_suppliers || [])]
+    .filter((x) => x.near && sites.has(x.near));
+  if (!items.length) return null;
+  return (
+    <section style={BOX} aria-label="Live events near this decision's sites">
+      <div style={LAB}>Live events near these sites</div>
+      <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 6 }}>
+        {items.slice(0, 6).map((x, i) => (
+          <li key={i} style={{ fontSize: 13, color: TEXT }}>
+            <b style={{ color: "#fff" }}>{x.name}</b> <span style={{ color: DIM }}>near {x.near}{x.start ? ` · ${day(x.start)}` : ""}{x.source ? ` · ${x.source}` : ""}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
