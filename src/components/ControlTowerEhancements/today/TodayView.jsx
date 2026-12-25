@@ -172,7 +172,8 @@ function decisionRead(groups) {
     out.push(`${join(late.map((g) => g.name || g.title))} run${late.length === 1 ? "s" : ""} short ${dates.length === 1 ? `on ${dates[0]}` : `from ${dates[0]}`} and the order-by date has passed: ${fixTitle.length === 1 && fixTitle[0] ? `a ${fixTitle[0]}` : "the best fix"} still closes the gap${fixes.length ? ` (${join(fixes)})` : ""} if placed today.`);
   }
   for (const g of chains.filter((x) => !x.order_by_passed)) {
-    out.push(`${g.name || g.title} runs short on ${day(g.runs_short)}; ${(g.best_fix?.title || "act").toLowerCase()} by ${day(g.order_by)}${g.best_fix?.cost != null ? ` (${money(g.best_fix.cost)})` : ""}.`);
+    const by = inDays(g.order_by) != null && inDays(g.order_by) <= 1 ? whenText(g.order_by) : `by ${day(g.order_by)}`;   // "today" reads at a glance (Dec 24, 2026)
+    out.push(`${g.name || g.title} runs short on ${day(g.runs_short)}; ${(g.best_fix?.title || "act").toLowerCase()} ${by}${g.best_fix?.cost != null ? ` (${money(g.best_fix.cost)})` : ""}.`);
   }
   const own = groups.find((g) => g.kind === "own_plan");
   if (own) {
@@ -542,7 +543,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                       Recurring
                     </span>
                   ) : null}
-                  {STAGE_WORD[g.stage] ? (
+                  {STAGE_WORD[g.stage] && !(g.order_by_passed || (g.order_by && inDays(g.order_by) != null && inDays(g.order_by) <= 0)) ? (
                     <span title={STAGE_WORD[g.stage][1]} style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: g.stage === "act" ? RED : AMBER, border: `1px solid ${g.stage === "act" ? RED : AMBER}`, borderRadius: 6, padding: "1px 6px", verticalAlign: "2px" }}>
                       {STAGE_WORD[g.stage][0]}
                     </span>
@@ -578,7 +579,9 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                           </div>
                           {g.wait?.per_week ? (
                             <div style={{ ...sub, color: "#F59E8B" }} title="Quick estimate of what each week of delay adds. Open the row for detail.">
-                              {g.wait.free_until ? `+${money(g.wait.per_week)} a week after ${day(g.wait.free_until)}` : `+${money(g.wait.per_week)} per week of delay`}
+                              {g.wait.mode === "switch"
+                                ? `Waiting a week: +${money(g.wait.per_week)} (${(g.wait.alt_title || "another option").toLowerCase()} until ${day(g.wait.alt_last_date)})`
+                                : g.wait.free_until ? `+${money(g.wait.per_week)} a week after ${day(g.wait.free_until)}` : `+${money(g.wait.per_week)} per week of delay`}
                             </div>
                           ) : null}
                           {!compact && (
@@ -1013,9 +1016,13 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
                   color={k.status === "bad" ? RED : "#FFFFFF"}
                   sub={k.delta != null ? `${k.delta > 0 ? "up" : k.delta < 0 ? "down" : "flat"} ${Math.abs(Number(k.delta)).toFixed(1)} pts` : ""} />
           ))}
-          {h.passed > 0
-            ? <Stat label="Order-by dates" value={`${h.passed} late`} color={RED} sub="act on these first" />
-            : h.earliest_order_by && <Stat label="Earliest order-by" value={day(h.earliest_order_by)} color={AMBER} sub={whenText(h.earliest_order_by)} />}
+          {(() => {
+            // Due today counts too, not only passed dates (Dec 24, 2026).
+            const dueToday = groups.filter((g) => !g.order_by_passed && g.order_by && inDays(g.order_by) != null && inDays(g.order_by) <= 0).length;
+            if (h.passed > 0) return <Stat label="Order-by dates" value={`${h.passed} late`} color={RED} sub={dueToday ? `${dueToday} more due today` : "act on these first"} />;
+            if (dueToday > 0) return <Stat label="Order-by dates" value={`${dueToday} due today`} color={AMBER} sub="act on these first" />;
+            return h.earliest_order_by ? <Stat label="Earliest order-by" value={day(h.earliest_order_by)} color={AMBER} sub={whenText(h.earliest_order_by)} /> : null;
+          })()}
         </div>
       </div>
 

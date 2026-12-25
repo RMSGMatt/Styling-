@@ -197,12 +197,16 @@ export function ActOrWait({ g, onCheck }) {
     <section style={BOX} aria-label="Act now or wait">
       <div style={LAB}>Act now or wait</div>
       <div style={{ fontSize: 13.5, color: TEXT }}>
-        {w.free_until
+        {w.mode === "switch"
+          ? <>Waiting a week loses {(w.best_title || "the best fix").toLowerCase()}, but {(w.alt_title || "another option").toLowerCase()} still closes the gap until <b>{day(w.alt_last_date)}</b>, for about <b style={{ color: "#F59E8B" }}>{money(w.per_week)}</b> more.</>
+          : w.free_until
           ? <>You can wait until <b>{day(w.free_until)}</b> at no extra cost. After that, each week adds about <b style={{ color: "#F59E8B" }}>{money(w.per_week)}</b>.</>
           : <>Each week you wait adds about <b style={{ color: "#F59E8B" }}>{money(w.per_week)}</b> at risk.</>}
       </div>
       <div style={{ fontSize: 12.5, color: DIM, marginTop: 4 }}>
-        Estimate: a week later keeps {w.sites} plant{w.sites === 1 ? "" : "s"} down about a week longer, at the {w.basis === "likely" ? "likely" : "upper-bound"} money at risk per plant-day.
+        {w.mode === "switch"
+          ? "From the options below: the cheapest option that still works a week from now, less the best fix."
+          : `Estimate: a week later keeps ${w.sites} plant${w.sites === 1 ? "" : "s"} down about a week longer, at the ${w.basis === "likely" ? "likely" : "upper-bound"} money at risk per plant-day.`}
         {onCheck ? (
           <> <button type="button" onClick={onCheck} style={{ all: "unset", cursor: "pointer", color: "#9FD63A", fontWeight: 700, textDecoration: "underline" }}>Check precisely</button> runs the cost-of-waiting replay in Simulate.</>
         ) : null}
