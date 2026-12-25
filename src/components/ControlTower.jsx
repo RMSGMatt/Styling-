@@ -1409,6 +1409,12 @@ export default function ControlTower({
   // The page the sidebar highlights: Simulate when it is shown inside this shell.
   const shownView = embedded ? "simulate" : activeView;
   // From inside an embedded page (Simulate), a sidebar link leaves that page for the Control Tower view it names.
+  // Another page asks to move to a view, e.g. Early Warning's "Open in Today" (Dec 25, 2026).
+  useEffect(() => {
+    const on = (e) => { if (typeof e.detail === "string") setActiveView(e.detail); };
+    window.addEventListener("forc:view", on);
+    return () => window.removeEventListener("forc:view", on);
+  });
   const setActiveView = (v) => {
     pickedViewRef.current = true;
     if (embedded) {

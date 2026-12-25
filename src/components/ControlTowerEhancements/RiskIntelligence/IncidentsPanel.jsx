@@ -73,8 +73,8 @@ export default function IncidentsPanel({ onLaunchScenario }) {
             {res?.status !== "ok"
               ? "Supplier-site fires, floods and outages. Load your network to see which touch you."
               : touching
-                ? <><b style={{ color: "#F4A742" }}>{touching}</b> recent incident{touching === 1 ? "" : "s"} touch{touching === 1 ? "es" : ""} your suppliers or sites.</>
-                : "No recent incident hits your sites or suppliers directly; some tighten markets you buy in."}
+                ? <><b style={{ color: "#F4A742" }}>{touching}</b> incident{touching === 1 ? "" : "s"} in the last 90 days touch{touching === 1 ? "es" : ""} your suppliers or sites.</>
+                : "No incident in the last 90 days hits your sites or suppliers directly; some tighten markets you buy in."}
           </div>
         </div>
         <button type="button" onClick={() => setShowAll((v) => !v)} style={{ background: "none", border: 0, color: LIME, cursor: "pointer", fontSize: 12.5, textDecoration: "underline" }}>

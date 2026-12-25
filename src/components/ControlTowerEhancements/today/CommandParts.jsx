@@ -72,6 +72,14 @@ export function Feed({ incidents, decisions, onAct }) {
           </button>
         ))}
       </div>
+      {/* Quiet is an answer too (Dec 25, 2026): say nothing touches you, and how much is going on elsewhere. */}
+      {counts.you === 0 && counts.suppliers === 0 ? (
+        <div style={{ fontSize: 13, color: TEXT }}>
+          Nothing near your sites or suppliers right now
+          {(inc.counts || {}).elsewhere ? <>; <b>{inc.counts.elsewhere}</b> incident{inc.counts.elsewhere === 1 ? "" : "s"} elsewhere, on the map.</> : "."}
+          <span style={{ color: DIM }}> Headlines that name a site or supplier show here once reviewed.</span>
+        </div>
+      ) : null}
       {!list.length ? <div style={{ fontSize: 13, color: MUTED }}>Nothing in this group right now.</div> : (
         <div style={{ display: "grid", gap: 8 }}>
           {list.map((it) => (

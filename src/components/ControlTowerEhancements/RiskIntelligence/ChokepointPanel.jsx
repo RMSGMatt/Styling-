@@ -358,9 +358,32 @@ const SEV = { high: "#F87171", medium: "#F4A742", low: "#4ADE80" };
 const ED_LABEL = { industrial: "Industrial and automotive", medtech: "MedTech", logistics: "Ports and routes" };
 
 // What changed on the chokepoints the user's parts and lanes route through, across all three editions.
+// The list as a buyer reads it (Dec 25, 2026): chains at Act first, then the rest as before; thin-cover alerts on the same
+// parts become one line naming the chokepoints, since 12 of 16 alerts repeated the same parts.
+function arrangeAlerts(list) {
+  const rank = (a) => (a.kind === "chain_act" ? 0 : String(a.kind || "").startsWith("chain_") ? 1 : 2);
+  const out = [], groups = {};
+  for (const a of list) {
+    if (a.kind !== "thin_cover") { out.push(a); continue; }
+    const key = (a.parts || []).slice().sort().join(",") + "|" + (a.edition || "");
+    if (!groups[key]) { groups[key] = { ...a, _members: [] }; out.push(groups[key]); }
+    groups[key]._members.push(a);
+  }
+  for (const g of Object.values(groups)) {
+    if (g._members.length < 2) continue;
+    const m = g._members.slice().sort((x, y) => (y.score || 0) - (x.score || 0));
+    const parts = (g.parts || []);
+    g.title = `Thin cover on ${m.length} chokepoints: ${parts.slice(0, 4).join(", ")}${parts.length > 4 ? "..." : ""}`;
+    g.detail = `${m.map((x) => `${x.name || x.cp}${x.score != null ? ` (${x.score})` : ""}`).join(", ")}. Thinnest cover ${Math.min(...m.map((x) => (x.min_days_cover ?? Infinity)))} days.`;
+    g.score = m[0].score; g.seen = m.every((x) => x.seen); g.severity = m[0].severity;
+  }
+  return out.map((a, i) => [a, i]).sort((x, y) => (rank(x[0]) - rank(y[0])) || (x[1] - y[1])).map((x) => x[0]);
+}
+
 function AlertsView({ alerts, onOpen, onSeen, busy }) {
   if (!alerts) return <div style={{ ...PANEL, color: MUTED }}>Loading alerts…</div>;
   const unseen = alerts.alerts.filter((a) => !a.seen).length;
+  const shown = arrangeAlerts(alerts.alerts);
   return (
     <div style={PANEL}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 10 }}>
@@ -374,7 +397,7 @@ function AlertsView({ alerts, onOpen, onSeen, busy }) {
       </div>
       {alerts.alerts.length === 0 ? <div style={{ color: MUTED, fontSize: 14 }}>Nothing to flag: no critical scores, thin cover or near-term dates on your chokepoints.</div> : (
         <div style={{ display: "grid", gap: 8 }}>
-          {alerts.alerts.map((a) => (
+          {shown.map((a) => (
             <div key={a.id} style={{ display: "grid", gridTemplateColumns: "10px 1fr auto", gap: 12, alignItems: "start", padding: "10px 12px", borderRadius: 8,
                                     border: `1px solid ${a.seen ? LINE : `${SEV[a.severity]}55`}`, background: a.seen ? "transparent" : "rgba(255,255,255,0.02)", opacity: a.seen ? 0.7 : 1 }}>
               <span style={{ width: 10, height: 10, borderRadius: 5, background: SEV[a.severity], marginTop: 5 }} />

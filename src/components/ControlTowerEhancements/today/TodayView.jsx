@@ -888,8 +888,27 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
   const [byView, setByView] = useState("decision");   // Decide now grouped by decision or by supplier (Dec 24, 2026)
   // After I sent it, say where the action went (Dec 24, 2026): the row leaves the list and In progress may be in a tab.
   const [flash, setFlash] = useState(null);
+  // Dated events in the next 14 days on chokepoints your parts route through (tariff decisions, export rules), from the
+  // same alerts Early Warning shows, so they reach Today (Dec 25, 2026).
+  const [dated, setDated] = useState([]);
+  useEffect(() => {
+    let live = true;
+    fetch(`${getApiBase()}/api/chokepoints/alerts`, { headers: { Authorization: `Bearer ${token()}` } }).then((r) => r.json())
+      .then((b) => { if (live) setDated((b.alerts || []).filter((a) => a.kind === "trigger_soon" && a.days != null && a.days <= 14).sort((x, y) => x.days - y.days)); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, []);
   useEffect(() => { if (!flash) return undefined; const t = setTimeout(() => setFlash(null), 10000); return () => clearTimeout(t); }, [flash]);
   const acted = (g) => setFlash(g.name || g.title || "The decision");
+  // Arrived from Early Warning's "Open in Today": open that chain's decision (Dec 25, 2026).
+  useEffect(() => {
+    if (!res || !res.decisions) return;
+    let want = null;
+    try { want = sessionStorage.getItem("forc_open_row"); } catch { /* storage unavailable */ }
+    if (!want) return;
+    const g = res.decisions.find((x) => x.id === want);
+    if (g) { setOpenId(g.id); try { sessionStorage.removeItem("forc_open_row"); } catch { /* storage unavailable */ } }
+  }, [res]);
   // From an accepted brief: open the decision it is about, with its drafts (Dec 25, 2026).
   useEffect(() => {
     const on = (e) => {
@@ -969,6 +988,13 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
   const openFromPanel = (g) => { setReturn(g.id, g.name || g.title); open(g); };
   const planFromPanel = onOpenPlan ? (g) => { setReturn(g.id, g.name || g.title); onOpenPlan(g); } : null;
   // The plan, the decision table and parked rows: one block, placed by the layout (Dec 24, 2026).
+  const datedEl = dated.length ? dated.map((a) => (
+    <span key={a.id} style={{ fontSize: 13 }}>
+      <b style={{ color: a.days <= 7 ? AMBER : "#FFFFFF" }}>{a.title}</b>
+      {(a.parts || []).length ? <span style={{ color: MUTED }}> · {a.parts.join(", ")}</span> : null}
+      {onOpenChain ? <> <button type="button" onClick={() => onOpenChain(null)} style={{ all: "unset", cursor: "pointer", color: LIME, fontWeight: 700, fontSize: 12.5 }}>Early Warning ›</button></> : null}
+    </span>
+  )) : null;
   const decideEl = (
     <>
       {!showTeam && read ? (
@@ -1146,9 +1172,10 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
 
       {sections.ask ? <section id="today-ask" className="forc-today-slot" style={{ minWidth: 0 }}>{sections.ask}</section> : null}
 
-      {(res.watching || []).length > 0 && (
+      {((res.watching || []).length > 0 || dated.length > 0) && (
         <section style={{ ...CARD, padding: "14px 18px", display: "flex", flexWrap: "wrap", gap: "8px 28px", alignItems: "baseline" }}>
           <h3 style={{ margin: 0, fontSize: 14.5, color: "#FFFFFF" }}>Watching, no action yet</h3>
+          {datedEl}
           {res.watching.map((r) => (
             <span key={r.sku} style={{ fontSize: 13 }} title={r.recheck ? `Re-check: ${r.recheck.why}` : undefined}><b style={{ color: "#FFFFFF" }}>{r.sku}</b> · {(r.why[0] || {}).label || "watching"}{r.recheck ? <span style={{ color: DIM }}> · re-check {day(r.recheck.date)}</span> : null}</span>
           ))}
@@ -1182,9 +1209,10 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
             <div style={{ flex: "5 1 340px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
               <Feed incidents={res.incidents} decisions={groups}
                     onAct={(id) => { setLens("decisions"); setOpenId(id); setTimeout(() => document.getElementById("today-table")?.scrollIntoView({ behavior: "smooth" }), 60); }} />
-              {(res.watching || []).length > 0 && (
+              {((res.watching || []).length > 0 || dated.length > 0) && (
                 <section style={{ ...CARD, padding: "12px 16px", display: "flex", flexDirection: "column", gap: 6 }}>
                   <h4 style={{ margin: 0, fontSize: 14, color: "#FFFFFF" }}>Watching, no action yet</h4>
+                  {datedEl}
                   {res.watching.map((r) => (
                     <span key={r.sku} style={{ fontSize: 13 }} title={r.recheck ? `Re-check: ${r.recheck.why}` : undefined}><b style={{ color: "#FFFFFF" }}>{r.sku}</b> · {(r.why[0] || {}).label || "watching"}{r.recheck ? <span style={{ color: DIM }}> · re-check {day(r.recheck.date)}</span> : null}</span>
                   ))}

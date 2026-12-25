@@ -229,6 +229,16 @@ export default function SignalsView({ apiBase, authHeader, selected, onSelect, o
             </Section>
           )}
 
+          {/* A chain at Act is a decision on Today: one click to it, drafts and tracking there (Dec 25, 2026). */}
+          {res.personalized && card.stage === "act" && card.you?.parts?.length > 0 ? (
+            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", margin: "4px 0 10px" }}>
+              <button type="button" onClick={() => { try { sessionStorage.setItem("forc_open_row", card.id); window.dispatchEvent(new CustomEvent("forc:view", { detail: "today" })); } catch { /* storage unavailable */ } }}
+                      style={{ padding: "7px 14px", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer", background: "#9FD63A", color: "#0B0F13", border: 0 }}>
+                Open in Today
+              </button>
+              <span style={{ fontSize: 12, color: MUTED }}>The decision for this chain, with its options, drafts and tracking.</span>
+            </div>
+          ) : null}
           <Section title="What it means for you"><ForYou card={card} personalized={res.personalized} switchView={switchView} /></Section>
 
           {res.personalized && card.stage_rank >= 2 && card.you?.parts?.length > 0 && (
@@ -408,9 +418,16 @@ function Options({ card, apiBase, authHeader, cutIds, onCut, personalized }) {
   return (
     <div style={{ display: "grid", gap: 10 }}>
       <div style={{ fontSize: 13, color: MUTED }}>
-        If you hold: <b style={{ color: b.line_down_days > 0 ? "#F87171" : INK }}>{Math.round(b.line_down_days)} line-down days</b> across {b.sites_short} site{b.sites_short === 1 ? "" : "s"}
-        {b.revenue_at_risk != null && <>, <b style={{ color: INK }}>{money(b.revenue_at_risk)}</b> of revenue at risk{b.revenue_basis === "site" && <span style={{ color: DIM }}> (whole-site revenue, an upper bound; add a BOM to narrow it)</span>}</>}
+        {/* The upper bound, labelled, with Today's likely figure beside it (Dec 25, 2026): the two pages showed $81.8M and
+            $24.5M for the same chain with nothing saying why. */}
+        If nothing arrives (upper bound): <b style={{ color: b.line_down_days > 0 ? "#F87171" : INK }}>{Math.round(b.line_down_days)} line-down days</b> across {b.sites_short} site{b.sites_short === 1 ? "" : "s"}
+        {b.revenue_at_risk != null && <>, <b style={{ color: INK }}>{money(b.revenue_at_risk)}</b> of revenue at risk{b.revenue_basis === "site" && <span style={{ color: DIM }}> (whole-site revenue; add a BOM to narrow it)</span>}</>}
         {b.first_short && <>, first part short {fmt(b.first_short)}</>}.
+        {opt.allocation_share != null && b.revenue_at_risk ? (
+          <div style={{ marginTop: 4 }}>
+            Likely: <b style={{ color: INK }}>{money(b.revenue_at_risk * Math.max(0, 1 - opt.allocation_share))}</b>, as on Today, if suppliers on allocation keep shipping {Math.round(opt.allocation_share * 100)}% of your usual volume.
+          </div>
+        ) : null}
       </div>
       <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
         {field("stretch_weeks", "Lead times stretch by", 1, 52, 1, "weeks", a.stretch_by_sku?.length ? "auto" : "12")}
