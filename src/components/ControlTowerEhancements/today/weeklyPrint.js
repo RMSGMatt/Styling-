@@ -36,7 +36,10 @@ export function weeklyHtml(w) {
     `<tr><td><b>${esc(a.title)}</b><div class="sub">${esc(a.option_title || "")}</div></td><td>${esc(a.owner || "")}</td>
      <td class="${a.state === "overdue" ? "bad" : ""}">${esc(day(a.expected))}</td><td class="${a.state === "overdue" ? "bad" : ""}">${esc(STATE[a.state] || a.state || "")}</td></tr>`));
   const closed = (w.closed || []).map((a) => `<li><b>${esc(a.title)}</b>: ${esc(a.option_title || "")}, closed ${esc(day(a.closed_at))} ${a.closed_by === "data" ? "(confirmed by your data)" : "(marked done)"}</li>`).join("");
-  const next = (w.next_week || []).map((n) => `<li><b class="${n.date === w.to ? "bad" : ""}">${n.date === w.to ? "Today" : esc(day(n.date))}</b> ${esc(n.what)}</li>`).join("");
+  const next = (w.next_week || []).map((n) => {
+    const when = n.kind === "passed" ? `Passed ${esc(day(n.date))}:` : n.date === w.to ? "Today" : esc(day(n.date));
+    return `<li><b class="${n.kind === "passed" || n.date === w.to ? "bad" : ""}">${when}</b> ${esc(n.what)}</li>`;
+  }).join("");
   const sups = (w.suppliers || []).map((s) => `<li><b>${esc(s.supplier)}</b>: ${s.late} late PO${s.late === 1 ? "" : "s"} on today's parts${s.on_time != null ? `, on time ${s.on_time}%${s.on_time_prior != null ? ` (was ${s.on_time_prior}%)` : ""}` : ""}</li>`).join("");
 
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Weekly status: ${esc(day(w.from))} to ${esc(day(w.to))}</title>
