@@ -195,19 +195,23 @@ function MiniTable({ cols, rows }) {
   const th = { textAlign: "left", fontSize: 11, fontWeight: 600, letterSpacing: ".04em", textTransform: "uppercase", color: DIM, padding: "6px 10px", borderBottom: "1px solid #22323A" };
   const td = { padding: "8px 10px", borderBottom: "1px solid #18262C", fontSize: 13, color: TEXT, verticalAlign: "top" };
   return (
+    <div style={{ overflowX: "auto", maxWidth: "100%" }}>
     <table style={{ width: "100%", borderCollapse: "collapse" }}>
       <thead><tr>{cols.map((c) => <th key={c[0]} scope="col" style={{ ...th, textAlign: c[2] || "left" }}>{c[1]}</th>)}</tr></thead>
       <tbody>{rows.map((r, i) => <tr key={i} style={r._style}>{cols.map((c) => <td key={c[0]} style={{ ...td, textAlign: c[2] || "left" }}>{r[c[0]]}</td>)}</tr>)}</tbody>
     </table>
+    </div>
   );
 }
 
 // The options' assumptions in words, not keys (Dec 22, 2026).
-function assumptionText(a) {
+function assumptionText(a, st = null) {
   if (!a || typeof a !== "object") return "";
   const n = (v) => (Number.isInteger(Number(v)) ? Number(v) : Number(v).toFixed(1));
   const bits = [];
-  if (a.stretch_weeks != null) bits.push(`lead times stretch ${n(a.stretch_weeks)} weeks${a.stretch_source === "quotes" ? " (from live quotes)" : ""}`);
+  // The part that drives the row, with its quote, the same words as How sure (Dec 24, 2026).
+  if (st?.sku && st.quoted_weeks != null) bits.push(`lead times stretch ${n(st.weeks)} weeks (${st.sku} quoted ${n(st.quoted_weeks)} weeks against ${n(st.usual_weeks)} usual)`);
+  else if (a.stretch_weeks != null) bits.push(`lead times stretch ${n(a.stretch_weeks)} weeks${a.stretch_source === "quotes" ? " (from live quotes)" : ""}`);
   if (a.starts_in_days) bits.push(`starting in ${n(a.starts_in_days)} days`);
   if (a.spot_multiple != null) bits.push(`broker price ${n(a.spot_multiple)}x normal`);
   if (a.premium_pct != null) bits.push(`${n(a.premium_pct)}% premium to reserve capacity`);
@@ -216,10 +220,13 @@ function assumptionText(a) {
 }
 
 // What a row opens to (Dec 22, 2026): why, where it runs short, and every option with the last date it still works.
-function Drill({ g }) {
+// part: "options" (the decision), "evidence" (why urgent, where it runs short), or both. The side panel shows the
+// options right under How sure and the evidence last (Dec 24, 2026).
+function Drill({ g, part = null }) {
   const d = g.drill || {};
   const h3 = { margin: "0 0 8px", fontSize: 12, fontWeight: 700, letterSpacing: ".05em", textTransform: "uppercase", color: MUTED };
   if (g.kind !== "chain") {
+    if (part === "evidence") return null;
     return (
       <div>
         <h4 style={h3}>{g.kind === "own_plan" ? "Each part: order by its own date" : "Parts behind this incident"}</h4>
@@ -231,8 +238,7 @@ function Drill({ g }) {
       </div>
     );
   }
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+  const evidence = (
       <div style={{ display: "flex", flexWrap: "wrap", gap: 24 }}>
         <div style={{ flex: "1 1 300px", minWidth: 0 }}>
           <h4 style={h3}>Why this is urgent</h4>
@@ -248,12 +254,18 @@ function Drill({ g }) {
         </div>
         <div style={{ flex: "1.4 1 380px", minWidth: 0 }}>
           <h4 style={h3}>Where it runs short</h4>
+          {/* 3. These days assume nothing arrives; the row shows the likely case (Dec 24, 2026). */}
+          <div style={{ fontSize: 12, color: DIM, marginBottom: 6 }}>
+            Days down if nothing arrives.{g.likely?.worst_days_down != null ? ` The row's figure, about ${Math.round(g.likely.worst_days_down)} days, is the likely case.` : ""}
+          </div>
           <MiniTable cols={[["facility", "Plant"], ["sku", "Part"], ["cover", "Cover", "right"], ["short", "Runs short"], ["down", "Days down", "right"]]}
             rows={(d.plants || []).map((p) => ({ facility: p.facility, sku: p.sku, cover: fmtDays(p.days_cover),
               short: p.runs_short ? <span style={{ color: RED }}>{day(p.runs_short)}</span> : "covered",
               down: p.short_days ? Math.round(p.short_days) : "0" }))} />
         </div>
       </div>
+  );
+  const options = (
       <div>
         <h4 style={h3}>Options (best fix: the cheapest that closes the gap)</h4>
         <MiniTable cols={[["opt", "Option"], ["cost", "Cost"], ["left", <span>Plant-days down <Tip text={PLANT_DAYS_TIP} /></span>, "right"], ["last", "Last date it works"], ["risk", "Watch out for"]]}
@@ -268,10 +280,12 @@ function Drill({ g }) {
             last: o.last_date ? <span style={{ color: o.passed ? RED : AMBER, fontWeight: 600 }}>{o.passed ? `${lateText(o.last_date)} (${day(o.last_date)})` : day(o.last_date)}</span>
                               : <span style={{ color: MUTED }}>no fixed date</span>,
             risk: <span style={{ fontSize: 12.5, color: MUTED }}>{o.risk || ""}</span> }))} />
-        {assumptionText(d.assumptions) ? <div style={{ fontSize: 12, color: DIM, marginTop: 8 }}>Assumes {assumptionText(d.assumptions)}.</div> : null}
+        {assumptionText(d.assumptions, g.stretch) ? <div style={{ fontSize: 12, color: DIM, marginTop: 8 }}>Assumes {assumptionText(d.assumptions, g.stretch)}. Plant-days down assume nothing else arrives.</div> : null}
       </div>
-    </div>
   );
+  if (part === "options") return options;
+  if (part === "evidence") return evidence;
+  return <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>{evidence}{options}</div>;
 }
 
 const addDays = (n) => { const t = new Date(); t.setDate(t.getDate() + n); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
@@ -403,7 +417,7 @@ function Parked({ rows, onChanged }) {
 
 // The opened row's detail: action bar, Act panel and drill. Shown inline under the row, or in the side panel when the
 // account's panel switch is on (Dec 24, 2026). Same pieces either way.
-function RowDetail({ g, actId, setActId, setOpenId, onChanged, renderActions, onOpen, between = null }) {
+function RowDetail({ g, actId, setActId, setOpenId, onChanged, renderActions, onOpen, between = null, top = null }) {
   return (
     <>
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginTop: 6, marginBottom: 16, paddingBottom: 14, borderBottom: "1px solid #22323A" }}>
@@ -428,11 +442,18 @@ function RowDetail({ g, actId, setActId, setOpenId, onChanged, renderActions, on
         {g.kind === "chain" ? "Early Warning ›" : "Dashboard ›"}
       </button>
     </div>
-    {/* In the side panel the stress-test note gets its own line instead of squeezing between the buttons (Dec 24, 2026). */}
-    {renderActions && between ? (() => { const extra = renderActions(g); return extra ? <div style={{ marginTop: -4, marginBottom: 16 }}>{extra}</div> : null; })() : null}
     {actId === g.id ? <ActPanel g={g} onDone={() => { setActId(null); setOpenId(null); onChanged?.(); }} onCancel={() => setActId(null)} /> : null}
-    {between ? <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>{between}</div> : null}
-    <Drill g={g} />
+    {between ? (
+      // Side panel order (Dec 24, 2026): how sure, the options (the decision), the stress-test note, then what helps
+      // weigh it, and the evidence last. Grid columns shrink to the panel so nothing runs off a phone screen.
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12, marginBottom: 16 }}>
+        {top}
+        <div style={{ minWidth: 0 }}><Drill g={g} part="options" /></div>
+        {renderActions ? (() => { const extra = renderActions(g); return extra ? <div>{extra}</div> : null; })() : null}
+        {between}
+        <div style={{ minWidth: 0, marginTop: 8 }}><Drill g={g} part="evidence" /></div>
+      </div>
+    ) : <Drill g={g} />}
     </>
   );
 }
@@ -1058,8 +1079,8 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         <SidePanel open={!!openRow} onClose={closePanel} title={openRow ? openRow.name || openRow.title : ""}
                    subtitle={openRow && (openRow.parts || []).length ? `Parts: ${openRow.parts.join(", ")}` : ""}>
           {openRow ? <RowDetail g={openRow} actId={actId} setActId={setActId} setOpenId={setOpenId} onChanged={reload} renderActions={renderActions} onOpen={openFromPanel}
+                                top={<HowSure g={openRow} onChanged={reload} />}
                                 between={<>
-                                  <HowSure g={openRow} onChanged={reload} />
                                   <ActOrWait g={openRow} onCheck={planFromPanel ? () => planFromPanel(openRow) : null} />
                                   <KeepsComingBack g={openRow} />
                                   <WhoItHits g={openRow} />

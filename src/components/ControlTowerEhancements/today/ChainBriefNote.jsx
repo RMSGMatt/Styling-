@@ -47,7 +47,7 @@ export default function ChainBriefNote({ g, onOpen }) {
         // One line by default; the scenario and full headline on click, so a row stays short (Dec 23, 2026).
         <div style={{ fontSize: 12, color: MUTED, lineHeight: 1.45 }}>
           <button type="button" onClick={() => setMore(!more)} aria-expanded={more} title={more ? "" : b.headline}
-                  style={{ all: "unset", cursor: "pointer", display: "block", ...(more ? {} : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 320 }) }}>
+                  style={{ all: "unset", cursor: "pointer", display: "block", ...(more ? {} : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }) }}>
             <span style={{ color: old ? AMBER : DIM, fontWeight: 600 }}>Stress test, {day(b.created_at)}{old ? ` (${age}d old)` : ""}:</span> {b.headline}
           </button>
           {/* Always shown (Dec 24, 2026): the brief's dates and dollars answer a different question than the row's, and

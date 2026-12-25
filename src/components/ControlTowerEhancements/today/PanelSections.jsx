@@ -13,7 +13,7 @@ const TEXT = "#E2E8F0";
 const MUTED = "#94A3B8";
 const DIM = "#7F8FA4";
 const RED = "#F59E8B";
-const BOX = { background: "#111B21", border: "1px solid #22323A", borderRadius: 12, padding: "12px 14px" };
+const BOX = { background: "#111B21", border: "1px solid #22323A", borderRadius: 12, padding: "12px 14px", minWidth: 0, overflowWrap: "anywhere" };
 const LAB = { fontSize: 11.5, letterSpacing: ".04em", textTransform: "uppercase", color: MUTED, fontWeight: 600, marginBottom: 8 };
 const th = { textAlign: "left", fontSize: 11, letterSpacing: ".04em", textTransform: "uppercase", color: MUTED, fontWeight: 600, padding: "6px 8px", borderBottom: "1px solid #22323A" };
 const td = { padding: "8px", borderBottom: "1px solid #1B2A31", fontSize: 13, color: TEXT, verticalAlign: "top" };
@@ -59,6 +59,12 @@ export function WhoItHits({ g }) {
               <b style={{ color: "#fff" }}>{money(res.value)}</b> of open orders for {res.customers.length} customer{res.customers.length === 1 ? "" : "s"} fall due after the parts run out
               {res.products.length ? <> ({res.products.join(", ")})</> : null}.
             </div>
+            {/* 4. Why this differs from the row's figure (Dec 24, 2026). */}
+            {(g.likely?.revenue_at_risk ?? g.revenue_at_risk) != null ? (
+              <div style={{ fontSize: 12.5, color: DIM, marginBottom: 8 }}>
+                These are orders already placed. The row's {money(g.likely?.revenue_at_risk ?? g.revenue_at_risk)} also counts demand customers have not ordered yet, from usage over the shortage.
+              </div>
+            ) : null}
             <div style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse" }}>
                 <thead><tr><th scope="col" style={th}>Customer</th><th scope="col" style={th}>Products · plants</th><th scope="col" style={th}>First order due</th><th scope="col" style={th}>Open value</th></tr></thead>
