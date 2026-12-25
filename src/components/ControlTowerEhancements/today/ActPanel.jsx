@@ -155,14 +155,17 @@ const STATE = {
   waiting: ["Waiting", AMBER],
   overdue: ["Overdue", RED],
   po_seen: ["New PO seen, still short", TEAL],
+  in_approval: ["In approval in your system", MUTED],
 };
 
 export function InProgress({ rows, onChanged }) {
   const [poFor, setPoFor] = useState(null);
   const [poVal, setPoVal] = useState("");
+  const [refFor, setRefFor] = useState(null);   // submitted for approval in the client's own system (Dec 24, 2026)
+  const [refVal, setRefVal] = useState("");
   const [msg, setMsg] = useState("");
   if (!rows?.length) return null;
-  const act = async (body) => { setMsg(""); try { await call("PUT", body); setPoFor(null); onChanged?.(); } catch (e) { setMsg(e.message); } };
+  const act = async (body) => { setMsg(""); try { await call("PUT", body); setPoFor(null); setRefFor(null); onChanged?.(); } catch (e) { setMsg(e.message); } };
   const th = { textAlign: "left", fontSize: 11.5, fontWeight: 600, letterSpacing: ".04em", textTransform: "uppercase", color: MUTED, padding: "10px 12px", borderBottom: "1px solid #22323A", background: "#0F1C22" };
   const td = { padding: "12px", borderBottom: "1px solid #1B2A31", verticalAlign: "top", fontSize: 13.5, color: TEXT };
   const sub = { fontSize: 12, color: MUTED, marginTop: 3 };
@@ -194,8 +197,17 @@ export function InProgress({ rows, onChanged }) {
                   <td style={{ ...td, color: a.state === "overdue" ? RED : TEXT, fontWeight: a.state === "overdue" ? 600 : 400 }}>{a.expected ? day(a.expected) : <span style={{ color: DIM }}>not set</span>}</td>
                   <td style={td}>
                     <span style={{ display: "inline-block", fontSize: 12, fontWeight: 700, color: "#0B1418", background: color, borderRadius: 6, padding: "2px 8px" }}>{label}</span>
+                    {a.approval ? (
+                      <div style={sub}>Submitted {day(a.approval.at)}{a.approval.ref ? ` · ref ${a.approval.ref}` : ""}. Closes when the PO shows in your data.</div>
+                    ) : null}
                     {a.worse ? <div style={{ ...sub, color: RED }}>Worse since you acted: more parts or a higher stage</div> : null}
-                    {poFor === a.id ? (
+                    {refFor === a.id ? (
+                      <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
+                        <input value={refVal} onChange={(e) => setRefVal(e.target.value)} maxLength={80} placeholder="Request or PR number (optional)" aria-label="Reference in your system" style={{ ...field, width: 210 }} />
+                        <button type="button" onClick={() => act({ id: a.id, status: "submitted", ref: refVal })} style={btn(true)}>Save</button>
+                        <button type="button" onClick={() => setRefFor(null)} style={btn(false)}>Cancel</button>
+                      </div>
+                    ) : poFor === a.id ? (
                       <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
                         <input value={poVal} onChange={(e) => setPoVal(e.target.value)} placeholder="PO number" aria-label="PO number" style={{ ...field, width: 130 }} />
                         <button type="button" onClick={() => act({ id: a.id, po: poVal })} style={btn(true)}>Save</button>
@@ -204,6 +216,11 @@ export function InProgress({ rows, onChanged }) {
                     ) : (
                       <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
                         <button type="button" onClick={() => { setPoFor(a.id); setPoVal(a.po || ""); }} style={btn(false)}>{a.po ? "Edit PO" : "Log PO"}</button>
+                        {a.approval ? (
+                          <button type="button" onClick={() => act({ id: a.id, status: "unsubmitted" })} style={btn(false)} title="It is no longer waiting for approval">Not in approval</button>
+                        ) : (
+                          <button type="button" onClick={() => { setRefFor(a.id); setRefVal(""); }} style={btn(false)} title="Sent for approval in your own purchasing system. It will not show as overdue while it waits there.">Submitted for approval</button>
+                        )}
                         <button type="button" onClick={() => act({ id: a.id, status: "closed" })} style={btn(false)} title="Close it yourself">Done</button>
                         <button type="button" onClick={() => act({ id: a.id, status: "cancelled" })} style={btn(false)} title="Back to Decide now to pick another option">Try another option</button>
                       </div>

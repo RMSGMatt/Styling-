@@ -151,3 +151,19 @@ export function HowSure({ g }) {
     </section>
   );
 }
+
+
+// A part that keeps running short (Dec 24, 2026): a one-off buy will not fix it.
+export function KeepsComingBack({ g }) {
+  const r = g.recurring;
+  if (!r) return null;
+  return (
+    <section style={{ ...BOX, borderColor: "#5A4A1E" }} aria-label="Keeps coming back">
+      <div style={LAB}>Keeps coming back</div>
+      <div style={{ fontSize: 13.5, color: TEXT }}>
+        <b style={{ color: "#F5C451" }}>{r.parts.join(", ")}</b> has run short in {r.episodes} separate episodes since {day(r.since)}.
+        A one-off buy will not fix it: consider a second source or a larger buffer.
+      </div>
+    </section>
+  );
+}

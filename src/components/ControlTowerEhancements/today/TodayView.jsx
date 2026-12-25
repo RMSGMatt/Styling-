@@ -11,10 +11,12 @@ import React, { useEffect, useState } from "react";
 import { getApiBase } from "../../../config/apiBase";
 import { ActPanel, InProgress, Closed } from "./ActPanel";
 import SidePanel from "./SidePanel";
-import { WhoItHits, LiveQuotes, NearSuppliers, HowSure } from "./PanelSections";
+import { WhoItHits, LiveQuotes, NearSuppliers, HowSure, KeepsComingBack } from "./PanelSections";
 import { setReturn, getReturn, clearReturn } from "./returnToRow";
 import TeamView, { readLanding } from "./TeamView";
 import { Feed, BriefRows } from "./CommandParts";
+import SupplierView from "./SupplierView";
+import { printCase } from "./casePrint";
 
 const LIME = "#9FD63A";
 const TEXT = "#E2E8F0";
@@ -387,6 +389,13 @@ function RowDetail({ g, actId, setActId, setOpenId, onChanged, renderActions, on
         </button>
       ) : null}
       <RowMarker g={g} onChanged={onChanged} />
+      {/* One page to attach in the client's own approval process (Dec 24, 2026). FOR-C does not place the order. */}
+      <button type="button" title="A one-page summary to attach in your approval or purchasing system. Opens print; choose Save as PDF."
+              onClick={() => printCase(g, () => fetch(`${getApiBase()}/api/today/hits?parts=${encodeURIComponent((g.parts || []).join(","))}`,
+                                                       { headers: { Authorization: `Bearer ${token()}` } }).then((r) => r.json()))}
+              style={{ padding: "6px 12px", borderRadius: 8, background: "transparent", color: "#E2E8F0", border: "1px solid #2B3D45", cursor: "pointer", fontSize: 12.5, whiteSpace: "nowrap" }}>
+        Case for approval
+      </button>
       <span style={{ flex: 1 }} />
       {renderActions && !between ? renderActions(g) : null}
       <button type="button" onClick={() => onOpen(g)} title={g.kind === "chain" ? "Open this chain in Early Warning" : "Open the Dashboard"}
@@ -502,6 +511,12 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                     </span>
                   ) : null}
                   <ConfidenceChip c={g.confidence} />
+                  {g.recurring ? (
+                    <span title={`Short in ${g.recurring.episodes} separate episodes in the last ${g.recurring.window_days} days: ${g.recurring.parts.join(", ")}`}
+                          style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: "#0B1418", background: AMBER, borderRadius: 6, padding: "1px 6px", verticalAlign: "2px", whiteSpace: "nowrap" }}>
+                      Recurring
+                    </span>
+                  ) : null}
                   {STAGE_WORD[g.stage] ? (
                     <span title={STAGE_WORD[g.stage][1]} style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: g.stage === "act" ? RED : AMBER, border: `1px solid ${g.stage === "act" ? RED : AMBER}`, borderRadius: 6, padding: "1px 6px", verticalAlign: "2px" }}>
                       {STAGE_WORD[g.stage][0]}
@@ -803,6 +818,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
   const [tick, setTick] = useState(0);
   const [openId, setOpenId] = useState(null);     // the expanded row; its sites are focused on the map
   const [actId, setActId] = useState(null);       // side panel only: the opened row whose Act panel is showing
+  const [byView, setByView] = useState("decision");   // Decide now grouped by decision or by supplier (Dec 24, 2026)
   const [lens, setLens] = useState(() => (readLanding() === "team" ? "team" : "decisions"));   // team lens only
   const [tickerPaused, setTickerPaused] = useState(false);
   const reload = () => setTick((t) => t + 1);
@@ -881,9 +897,27 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
 
       {!showTeam && (groups.length > 0 || signals.length > 0) && (
         <section id="today-table" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <h3 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>Decide now</h3>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+            <h3 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>Decide now</h3>
+            {/* The same decisions supplier by supplier, the day's chase list (Dec 24, 2026). */}
+            {Array.isArray(res.suppliers) && res.suppliers.length > 0 && (
+              <div role="group" aria-label="Group by" style={{ display: "inline-flex", border: "1px solid #2B3D45", borderRadius: 10, overflow: "hidden" }}>
+                {[["decision", "By decision"], ["supplier", `By supplier (${res.suppliers.length})`]].map(([v, label]) => (
+                  <button key={v} type="button" aria-pressed={byView === v} onClick={() => setByView(v)}
+                          style={{ padding: "6px 12px", border: "none", cursor: "pointer", fontSize: 12.5, fontWeight: byView === v ? 700 : 500,
+                                   background: byView === v ? LIME : "transparent", color: byView === v ? "#0B1418" : MUTED }}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          {byView === "supplier" && Array.isArray(res.suppliers) ? (
+            <SupplierView suppliers={res.suppliers} onOpenDecision={(id) => { if (!panel) setByView("decision"); setOpenId(id); }} />
+          ) : (
           <DecisionTable rows={groups} onOpen={open} renderActions={renderActions} signals={signals} renderSignalActions={renderSignalActions} onChanged={reload}
                          openId={openId} setOpenId={setOpenId} panel={panel} actId={actId} setActId={setActId} compact={command && panel} />
+          )}
           <Parked rows={res.parked} onChanged={reload} />
         </section>
       )}
@@ -989,6 +1023,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
           {openRow ? <RowDetail g={openRow} actId={actId} setActId={setActId} setOpenId={setOpenId} onChanged={reload} renderActions={renderActions} onOpen={openFromPanel}
                                 between={<>
                                   <HowSure g={openRow} />
+                                  <KeepsComingBack g={openRow} />
                                   <WhoItHits g={openRow} />
                                   <NearSuppliers g={openRow} incidents={res.incidents} />
                                   <LiveQuotes g={openRow} />
