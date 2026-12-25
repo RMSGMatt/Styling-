@@ -42,10 +42,11 @@ export default function ChainBriefNote({ g, onOpen }) {
   const rowWeeks = g.stretch?.weeks ? Math.max(4, Math.round(g.stretch.weeks)) : null;
   const aligned = rowWeeks != null && p.duration_weeks != null && Math.abs(Number(p.duration_weeks) - rowWeeks) < 2;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start", maxWidth: 520 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start", maxWidth: 520, minWidth: 0 }}>
       {done && b.headline ? (
         // One line by default; the scenario and full headline on click, so a row stays short (Dec 23, 2026).
-        <div style={{ fontSize: 12, color: MUTED, lineHeight: 1.45 }}>
+        // width 100%: the one-line headline measures against the note's width, never its own length (Dec 24, 2026).
+        <div style={{ fontSize: 12, color: MUTED, lineHeight: 1.45, width: "100%", minWidth: 0 }}>
           <button type="button" onClick={() => setMore(!more)} aria-expanded={more} title={more ? "" : b.headline}
                   style={{ all: "unset", cursor: "pointer", display: "block", ...(more ? {} : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }) }}>
             <span style={{ color: old ? AMBER : DIM, fontWeight: 600 }}>Stress test, {day(b.created_at)}{old ? ` (${age}d old)` : ""}:</span> {b.headline}
