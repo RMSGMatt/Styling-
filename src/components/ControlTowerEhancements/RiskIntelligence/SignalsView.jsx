@@ -267,7 +267,7 @@ export default function SignalsView({ apiBase, authHeader, selected, onSelect, o
           </Section>
 
           <Section title="Options">
-            <Options key={card.id} card={card} apiBase={apiBase} authHeader={authHeader} cutIds={cutIds} onCut={onCut} personalized={res.personalized} />
+            <Options key={card.id} card={card} apiBase={apiBase} authHeader={authHeader} cutIds={cutIds} onCut={onCut} personalized={res.personalized} share={res.allocation_share} />
           </Section>
         </div>
       )}
@@ -368,7 +368,7 @@ function DriftTable({ drift }) {
 
 const money = (v) => (v == null ? null : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
 
-function Options({ card, apiBase, authHeader, cutIds, onCut, personalized }) {
+function Options({ card, apiBase, authHeader, cutIds, onCut, personalized, share: shareIn = null }) {
   const [opt, setOpt] = useState(card.options || null);
   const [knob, setKnob] = useState(() => ({
     // Blank means "use each part's stretch from live quotes" when quotes are available.
@@ -423,9 +423,9 @@ function Options({ card, apiBase, authHeader, cutIds, onCut, personalized }) {
         If nothing arrives (upper bound): <b style={{ color: b.line_down_days > 0 ? "#F87171" : INK }}>{Math.round(b.line_down_days)} line-down days</b> across {b.sites_short} site{b.sites_short === 1 ? "" : "s"}
         {b.revenue_at_risk != null && <>, <b style={{ color: INK }}>{money(b.revenue_at_risk)}</b> of revenue at risk{b.revenue_basis === "site" && <span style={{ color: DIM }}> (whole-site revenue; add a BOM to narrow it)</span>}</>}
         {b.first_short && <>, first part short {fmt(b.first_short)}</>}.
-        {opt.allocation_share != null && b.revenue_at_risk ? (
+        {(opt.allocation_share ?? shareIn) != null && b.revenue_at_risk ? (
           <div style={{ marginTop: 4 }}>
-            Likely: <b style={{ color: INK }}>{money(b.revenue_at_risk * Math.max(0, 1 - opt.allocation_share))}</b>, as on Today, if suppliers on allocation keep shipping {Math.round(opt.allocation_share * 100)}% of your usual volume.
+            Likely: <b style={{ color: INK }}>{money(b.revenue_at_risk * Math.max(0, 1 - (opt.allocation_share ?? shareIn)))}</b>, as on Today, if suppliers on allocation keep shipping {Math.round((opt.allocation_share ?? shareIn) * 100)}% of your usual volume.
           </div>
         ) : null}
       </div>
