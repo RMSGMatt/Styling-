@@ -8,6 +8,7 @@
  */
 import React, { useEffect, useState } from "react";
 import { getApiBase } from "../../../config/apiBase";
+import { printWeekly } from "./weeklyPrint";
 
 const LIME = "#9FD63A";
 const TEXT = "#E2E8F0";
@@ -91,22 +92,45 @@ export default function TeamView({ onOpenDecision, onShowInProgress, tick, onCha
   const [res, setRes] = useState(null);
   const [err, setErr] = useState("");
   const [landing, setLanding] = useState(readLanding() || "today");
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    let live = true;
+    let live = true, again = null;
     fetch(`${getApiBase()}/api/today/team`, { headers: { Authorization: `Bearer ${token()}` } }).then((r) => r.json())
       .then((b) => { if (live) { setRes(b); setErr(""); } })
-      .catch(() => { if (live) setErr("Could not load the team view. Try again in a minute."); });
-    return () => { live = false; };
-  }, [tick, own]);
+      .catch(() => {
+        if (!live) return;
+        setErr("Could not load the team view. The server may be restarting.");
+        // One automatic retry a few seconds later (Dec 25, 2026): a deploy restarts the server for about a minute.
+        if (retry === 0) again = setTimeout(() => setRetry(1), 5000);
+      });
+    return () => { live = false; if (again) clearTimeout(again); };
+  }, [tick, own, retry]);
   const saveLanding = (v) => { setLanding(v); try { localStorage.setItem(LANDING_KEY, v); } catch { /* storage unavailable */ } };
 
-  if (err) return <div style={{ ...CARD, padding: 16, color: RED }}>{err}</div>;
+  if (err) return (
+    <div style={{ ...CARD, padding: 16, color: RED, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+      {err}
+      <button type="button" onClick={() => { setErr(""); setRes(null); setRetry((n) => n + 1); }}
+              style={{ padding: "5px 12px", borderRadius: 8, background: "transparent", color: LIME, border: `1px solid ${LIME}`, cursor: "pointer", fontWeight: 700, fontSize: 12.5 }}>
+        Retry
+      </button>
+    </div>
+  );
   if (!res) return <div style={{ ...CARD, padding: 16, color: MUTED }}>Building the team view…</div>;
   if (res.status !== "ok") return <div style={{ ...CARD, padding: 16, color: MUTED }}>{res.message || "The team view is not available yet."}</div>;
   const t = res.tiles || {};
   const first = [...(res.customers || [])].sort((a, b) => String(a.first_due).localeCompare(String(b.first_due)))[0];
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+      {/* The week on one page, for the manager to send on (Dec 25, 2026): it was only in the Activity tab. */}
+      <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <span style={{ fontSize: 12.5, color: DIM }}>Actions, what got worse, and what comes up next week, on one page.</span>
+        <button type="button" title="Opens print; choose Save as PDF to send it on."
+                onClick={() => printWeekly(() => fetch(`${getApiBase()}/api/today/weekly`, { headers: { Authorization: `Bearer ${token()}` } }).then((r) => r.json()))}
+                style={{ padding: "7px 14px", borderRadius: 8, background: "transparent", color: LIME, border: `1px solid ${LIME}`, cursor: "pointer", fontSize: 13, fontWeight: 700 }}>
+          Weekly status
+        </button>
+      </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12 }}>
         <Tile label="Orders already placed, at risk" value={money(t.open_orders_at_risk)} sub={`${t.customers || 0} customers · ${t.products || 0} products · due after run-out`} />
         {/* The page header already shows the likely revenue at risk; here, when the first customer is hit (Dec 24, 2026). */}
