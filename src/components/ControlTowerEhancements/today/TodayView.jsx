@@ -16,6 +16,7 @@ import { setReturn, getReturn, clearReturn } from "./returnToRow";
 import TeamView, { readLanding } from "./TeamView";
 import { Feed, BriefRows } from "./CommandParts";
 import SupplierView from "./SupplierView";
+import SupplyBase from "./SupplyBase";
 import { printCase } from "./casePrint";
 
 const LIME = "#9FD63A";
@@ -840,7 +841,7 @@ function StartCard({ message, onUpload, onLoaded }) {
 // `sections` are the Dashboard's own components, passed in by ControlTower so both pages show the same thing
 // (Dec 22, 2026): brief (the network read and the items with Brief buttons), ask, watchLog, briefs, latestRun.
 export default function TodayView({ renderMap, networkStrip, headlines = [], onOpenChain, onOpenDashboard, sections = {},
-                                    renderActions, signals = [], renderSignalActions, onOpenPlan, onOpenBrief }) {
+                                    renderActions, signals = [], renderSignalActions, onOpenPlan, onOpenBrief, onOpenBuffer }) {
   const [res, setRes] = useState(null);
   const [err, setErr] = useState("");
   const [tick, setTick] = useState(0);
@@ -1146,6 +1147,8 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
             {sections.latestRun ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.latestRun}</div> : null}
           </div>
         ) },
+        // Quarters out: concentration, supplier scorecard and structural moves (Dec 24, 2026).
+        { key: "supply", label: "Supply base", body: <SupplyBase onOpenBuffer={onOpenBuffer} /> },
         { key: "ask", label: "Ask your network", body: sections.ask ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.ask}</div> : null },
       ]} />}
 
