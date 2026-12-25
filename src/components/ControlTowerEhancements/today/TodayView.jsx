@@ -18,6 +18,7 @@ import { Feed, BriefRows } from "./CommandParts";
 import SupplierView from "./SupplierView";
 import SupplyBase from "./SupplyBase";
 import { printCase } from "./casePrint";
+import { printWeekly } from "./weeklyPrint";
 
 const LIME = "#9FD63A";
 const TEXT = "#E2E8F0";
@@ -1141,6 +1142,15 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         ) },
         { key: "activity", label: `Activity${(res.in_progress || []).length ? ` (${res.in_progress.length} in progress)` : ""}`, body: (
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            {/* The week on one page, to send on (Dec 24, 2026). */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+              <span style={{ fontSize: 13, color: MUTED }}>Actions taken, closed and still open, what got worse, and what comes up next week.</span>
+              <button type="button" title="Opens print; choose Save as PDF to send it on."
+                      onClick={() => printWeekly(() => fetch(`${getApiBase()}/api/today/weekly`, { headers: { Authorization: `Bearer ${token()}` } }).then((r) => r.json()))}
+                      style={{ padding: "7px 14px", borderRadius: 8, background: "transparent", color: LIME, border: `1px solid ${LIME}`, cursor: "pointer", fontSize: 13, fontWeight: 700 }}>
+                Weekly status
+              </button>
+            </div>
             <div id="forc-in-progress" className="forc-ip"><style>{".forc-ip:empty{display:none}"}</style><InProgress rows={res.in_progress} onChanged={reload} /></div>
             <Closed rows={res.closed} />
             {(sections.briefs || sections.briefsAll) ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.briefs || sections.briefsAll}</div> : null}
