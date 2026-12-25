@@ -119,7 +119,7 @@ function rowFor(b, decisions) {
   return (decisions || []).find((g) => [g.name, ...(g.parts || [])].some((n) => n && new RegExp(`[^A-Z0-9_]${String(n).toUpperCase().replace(/[^A-Z0-9_]/g, "")}[^A-Z0-9_]`).test(text))) || null;
 }
 
-export function BriefRows({ decisions, onOpenBrief }) {
+export function BriefRows({ decisions, inProgress = [], onOpenBrief }) {
   const { briefs } = useBriefs();
   // Briefs a row already shows (its Early Warning brief) are left out; the others stay, marked with the row they concern.
   const rows = currentBriefs(briefs || []).filter((b) => needsDecision(b) && !(((b.trigger || {}).scenario === "chain_act") && rowFor(b, decisions)))
@@ -137,6 +137,7 @@ export function BriefRows({ decisions, onOpenBrief }) {
           <div style={{ flex: "1 1 320px", minWidth: 0 }}>
             <div style={{ fontSize: 13.5, color: TEXT }}>{b.headline || "Brief ready"}</div>
             <div style={{ fontSize: 12, color: DIM }}>{[(b.trigger || {}).label || String((b.trigger || {}).scenario || "").replace(/_/g, " "), day(b.created_at)].filter(Boolean).join(" · ")}</div>
+            {!b._row && rowFor(b, inProgress) ? <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>About {rowFor(b, inProgress).title}, which is in progress (under Activity).</div> : null}
             {b._row ? <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>About the {b._row.name || b._row.title} row above. A scenario test, so its dates and dollars differ: the row uses today's stock, orders and quotes.</div> : null}
           </div>
           <button type="button" onClick={() => onOpenBrief?.(b.id)}

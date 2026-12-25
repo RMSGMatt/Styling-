@@ -99,15 +99,22 @@ export function useTodayCheck() {
   return st;
 }
 
-function Stat({ label, value, color, sub }) {
-  return (
-    <div style={{ ...CARD, padding: "12px 18px", minWidth: 150 }}>
+function Stat({ label, value, color, sub, onClick, title }) {
+  const body = (
+    <>
       <div style={{ fontSize: 12, color: MUTED }}>{label}</div>
       <div style={{ fontSize: 26, fontWeight: 700, color }}>{value}</div>
       {sub ? <div style={{ fontSize: 12, color: DIM }}>{sub}</div> : null}
-    </div>
+    </>
   );
+  // A tile that leads somewhere is a button (Dec 24, 2026: In progress opens the Activity tab).
+  return onClick
+    ? <button type="button" onClick={onClick} title={title} style={{ ...CARD, padding: "12px 18px", minWidth: 150, textAlign: "left", cursor: "pointer", font: "inherit" }}>{body}</button>
+    : <div style={{ ...CARD, padding: "12px 18px", minWidth: 150 }}>{body}</div>;
 }
+
+// Opens a combined-layout tab from elsewhere on the page and brings it into view.
+const openCmdTab = (key) => { try { window.dispatchEvent(new CustomEvent("forc:cmdtab", { detail: key })); } catch { /* old browser */ } };
 
 // Why a revenue figure is an upper bound, by the basis Early Warning used for it (Dec 22, 2026).
 const BASIS_TEXT = {
@@ -417,7 +424,7 @@ function Parked({ rows, onChanged }) {
 
 // The opened row's detail: action bar, Act panel and drill. Shown inline under the row, or in the side panel when the
 // account's panel switch is on (Dec 24, 2026). Same pieces either way.
-function RowDetail({ g, actId, setActId, setOpenId, onChanged, renderActions, onOpen, between = null, top = null }) {
+function RowDetail({ g, actId, setActId, setOpenId, onChanged, renderActions, onOpen, between = null, top = null, onActed = null }) {
   return (
     <>
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginTop: 6, marginBottom: 16, paddingBottom: 14, borderBottom: "1px solid #22323A" }}>
@@ -442,7 +449,7 @@ function RowDetail({ g, actId, setActId, setOpenId, onChanged, renderActions, on
         {g.kind === "chain" ? "Early Warning ›" : "Dashboard ›"}
       </button>
     </div>
-    {actId === g.id ? <ActPanel g={g} onDone={() => { setActId(null); setOpenId(null); onChanged?.(); }} onCancel={() => setActId(null)} /> : null}
+    {actId === g.id ? <ActPanel g={g} onDone={() => { setActId(null); setOpenId(null); onActed?.(g); onChanged?.(); }} onCancel={() => setActId(null)} /> : null}
     {between ? (
       // Side panel order (Dec 24, 2026): how sure, the options (the decision), the stress-test note, then what helps
       // weigh it, and the evidence last. Grid columns shrink to the panel so nothing runs off a phone screen.
@@ -464,8 +471,14 @@ function CommandTabs({ tabs }) {
   const [tab, setTab] = useState(() => { try { return localStorage.getItem("forc_cmd_tab") || tabs[0].key; } catch { return tabs[0].key; } });
   const cur = tabs.find((t) => t.key === tab) || tabs[0];
   const pick = (k) => { setTab(k); try { localStorage.setItem("forc_cmd_tab", k); } catch { /* storage unavailable */ } };
+  const ref = React.useRef(null);
+  useEffect(() => {
+    const on = (e) => { if (tabs.some((t) => t.key === e.detail)) { pick(e.detail); setTimeout(() => ref.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); } };
+    window.addEventListener("forc:cmdtab", on);
+    return () => window.removeEventListener("forc:cmdtab", on);
+  }, [tabs]);
   return (
-    <section style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <section ref={ref} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div role="tablist" aria-label="More about your network" style={{ display: "flex", gap: 6, flexWrap: "wrap", borderBottom: "1px solid #22323A", paddingBottom: 8 }}>
         {tabs.map((t) => (
           <button key={t.key} type="button" role="tab" aria-selected={cur.key === t.key} onClick={() => pick(t.key)}
@@ -498,7 +511,7 @@ function ConfidenceChip({ c }) {
 const SEV = { escalate: ["Severe", RED], act: ["Elevated", AMBER], watch: ["Watch", MUTED] };
 
 function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignalActions, onChanged, openId, setOpenId,
-                         panel = false, actId: actIdUp, setActId: setActIdUp, compact = false }) {
+                         panel = false, actId: actIdUp, setActId: setActIdUp, compact = false, onActed = null }) {
   const [actIdOwn, setActIdOwn] = useState(null); // the opened row whose Act panel is showing
   // With the side panel on, Today owns the opened row's Act state so the panel can show it (Dec 24, 2026).
   const actId = panel ? actIdUp : actIdOwn;
@@ -660,7 +673,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
               {isOpen && !panel && (
                 <tr className="forc-sub" style={{ background: "#132229" }}>
                   <td colSpan={5} style={{ ...td, padding: "4px 18px 20px 30px" }}>
-                    <RowDetail g={g} actId={actId} setActId={setActId} setOpenId={setOpenId} onChanged={onChanged} renderActions={renderActions} onOpen={onOpen} />
+                    <RowDetail g={g} actId={actId} setActId={setActId} setOpenId={setOpenId} onChanged={onChanged} renderActions={renderActions} onOpen={onOpen} onActed={onActed} />
                   </td>
                 </tr>
               )}
@@ -873,6 +886,10 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
   const [openId, setOpenId] = useState(null);     // the expanded row; its sites are focused on the map
   const [actId, setActId] = useState(null);       // side panel only: the opened row whose Act panel is showing
   const [byView, setByView] = useState("decision");   // Decide now grouped by decision or by supplier (Dec 24, 2026)
+  // After I sent it, say where the action went (Dec 24, 2026): the row leaves the list and In progress may be in a tab.
+  const [flash, setFlash] = useState(null);
+  useEffect(() => { if (!flash) return undefined; const t = setTimeout(() => setFlash(null), 10000); return () => clearTimeout(t); }, [flash]);
+  const acted = (g) => setFlash(g.name || g.title || "The decision");
   const [lens, setLens] = useState(() => (readLanding() === "team" ? "team" : "decisions"));   // team lens only
   const [tickerPaused, setTickerPaused] = useState(false);
   const reload = () => setTick((t) => t + 1);
@@ -953,6 +970,13 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         <section id="today-table" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
             <h3 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>Decide now</h3>
+            {flash ? (
+              <span role="status" style={{ fontSize: 13, color: TEXT, background: "rgba(159,214,58,.12)", border: `1px solid ${LIME}`, borderRadius: 8, padding: "4px 10px" }}>
+                {flash} moved to In progress{command ? ", under Activity" : " below"}.{" "}
+                <button type="button" onClick={() => (command ? openCmdTab("activity") : document.getElementById("today-inprogress")?.scrollIntoView({ behavior: "smooth" }))}
+                        style={{ all: "unset", cursor: "pointer", color: LIME, fontWeight: 700, textDecoration: "underline" }}>Show it</button>
+              </span>
+            ) : null}
             {/* The same decisions supplier by supplier, the day's chase list (Dec 24, 2026). */}
             {Array.isArray(res.suppliers) && res.suppliers.length > 0 && (
               <div role="group" aria-label="Group by" style={{ display: "inline-flex", border: "1px solid #2B3D45", borderRadius: 10, overflow: "hidden" }}>
@@ -969,7 +993,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
           {byView === "supplier" && Array.isArray(res.suppliers) ? (
             <SupplierView suppliers={res.suppliers} onOpenDecision={(id) => { if (!panel) setByView("decision"); setOpenId(id); }} />
           ) : (
-          <DecisionTable rows={groups} onOpen={open} renderActions={renderActions} signals={signals} renderSignalActions={renderSignalActions} onChanged={reload}
+          <DecisionTable rows={groups} onActed={acted} onOpen={open} renderActions={renderActions} signals={signals} renderSignalActions={renderSignalActions} onChanged={reload}
                          openId={openId} setOpenId={setOpenId} panel={panel} actId={actId} setActId={setActId} compact={command && panel} />
           )}
           <Parked rows={res.parked} onChanged={reload} />
@@ -1030,7 +1054,9 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
           {h.revenue_at_risk_max != null && (h.revenue_likely_max != null
             ? <Stat label="Revenue at risk, likely" value={money(h.revenue_likely_max)} color={RED} sub={`up to ${money(h.revenue_at_risk_max)} if nothing arrives${h.revenue_rows > 1 && topName ? ` · ${topName}, the largest` : ""}`} />
             : <Stat label="Revenue at risk" value={`Up to ${money(h.revenue_at_risk_max)}`} color={RED} sub={h.revenue_rows > 1 ? "largest of your decisions · upper bound" : "upper bound"} />)}
-          {h.in_progress > 0 && <Stat label="In progress" value={String(h.in_progress)} color={h.overdue ? RED : AMBER} sub={h.overdue ? `${h.overdue} overdue` : h.closed_week ? `${h.closed_week} closed this week` : "waiting on suppliers"} />}
+          {h.in_progress > 0 && <Stat label="In progress" value={String(h.in_progress)} color={h.overdue ? RED : AMBER} sub={h.overdue ? `${h.overdue} overdue` : h.closed_week ? `${h.closed_week} closed this week` : "waiting on suppliers"}
+                                       onClick={command ? () => openCmdTab("activity") : () => document.getElementById("today-inprogress")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                                       title="Open the actions in progress" />}
           {/* Combined layout: the two service numbers beside the decision numbers, as the Dashboard's top strip (Dec 24, 2026). */}
           {command && (res.health || []).filter((k) => k.key === "otif" || k.key === "supplier_on_time").map((k) => (
             <Stat key={k.key} label={k.key === "otif" ? "OTIF" : "Supplier on time"} value={`${Number(k.value).toFixed(1)}%`}
@@ -1068,7 +1094,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
 
       {decideEl}
       {/* Combined layout (Dec 24, 2026): briefs that suggest an action but have no part row sit with the decisions. */}
-      {command && !showTeam ? <BriefRows decisions={groups} onOpenBrief={onOpenBrief} /> : null}
+      {command && !showTeam ? <BriefRows decisions={groups} inProgress={res.in_progress || []} onOpenBrief={onOpenBrief} /> : null}
 
       {command ? null : teamOn ? <div id="forc-in-progress" className="forc-ip"><style>{".forc-ip:empty{display:none}"}</style><InProgress rows={res.in_progress} onChanged={reload} /></div>
               : <InProgress rows={res.in_progress} onChanged={reload} />}
@@ -1078,7 +1104,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
       {panel && (
         <SidePanel open={!!openRow} onClose={closePanel} title={openRow ? openRow.name || openRow.title : ""}
                    subtitle={openRow && (openRow.parts || []).length ? `Parts: ${openRow.parts.join(", ")}` : ""}>
-          {openRow ? <RowDetail g={openRow} actId={actId} setActId={setActId} setOpenId={setOpenId} onChanged={reload} renderActions={renderActions} onOpen={openFromPanel}
+          {openRow ? <RowDetail g={openRow} actId={actId} setActId={setActId} setOpenId={setOpenId} onChanged={reload} renderActions={renderActions} onOpen={openFromPanel} onActed={acted}
                                 top={<HowSure g={openRow} onChanged={reload} />}
                                 between={<>
                                   <ActOrWait g={openRow} onCheck={planFromPanel ? () => planFromPanel(openRow) : null} />

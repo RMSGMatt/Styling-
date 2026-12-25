@@ -31,11 +31,11 @@ export function weeklyHtml(w) {
      <td>${esc(d.best_fix || "")}${d.cost != null ? `<div class="sub">${money(d.cost)}</div>` : ""}</td><td>${d.at_risk != null ? money(d.at_risk) : '<span class="sub">not priced</span>'}</td></tr>`));
   const acted = table(["Action", "Owner", "Sent", "Status", "Est. cost"], (w.acted || []).map((a) =>
     `<tr><td><b>${esc(a.title)}</b><div class="sub">${esc(a.option_title || "")}${a.po ? ` · PO ${esc(a.po)}` : ""}</div></td><td>${esc(a.owner || "")}</td>
-     <td>${esc(day(a.sent_at))}</td><td>${a.status === "closed" ? "Closed" : a.in_approval ? "In approval" : "Open"}</td><td>${a.est_cost != null ? money(a.est_cost) : ""}</td></tr>`));
+     <td>${esc(day(a.sent_on || a.sent_at))}</td><td>${a.status === "closed" ? "Closed" : a.in_approval ? "In approval" : "Open"}</td><td>${a.est_cost != null ? money(a.est_cost) : ""}</td></tr>`));
   const open = table(["Action", "Owner", "Expected", "Status"], (w.open || []).map((a) =>
     `<tr><td><b>${esc(a.title)}</b><div class="sub">${esc(a.option_title || "")}</div></td><td>${esc(a.owner || "")}</td>
      <td class="${a.state === "overdue" ? "bad" : ""}">${esc(day(a.expected))}</td><td class="${a.state === "overdue" ? "bad" : ""}">${esc(STATE[a.state] || a.state || "")}</td></tr>`));
-  const closed = (w.closed || []).map((a) => `<li><b>${esc(a.title)}</b>: ${esc(a.option_title || "")}, closed ${esc(day(a.closed_at))} ${a.closed_by === "data" ? "(confirmed by your data)" : "(marked done)"}</li>`).join("");
+  const closed = (w.closed || []).map((a) => `<li><b>${esc(a.title)}</b>: ${esc(a.option_title || "")}, closed ${esc(day(a.closed_on || a.closed_at))} ${a.closed_by === "data" ? "(confirmed by your data)" : "(marked done)"}</li>`).join("");
   const next = (w.next_week || []).map((n) => {
     const when = n.kind === "passed" ? `Passed ${esc(day(n.date))}:` : n.date === w.to ? "Today" : esc(day(n.date));
     return `<li><b class="${n.kind === "passed" || n.date === w.to ? "bad" : ""}">${when}</b> ${esc(n.what)}</li>`;

@@ -7,7 +7,7 @@
  * progress. InProgress and Closed list what was acted on; an action closes itself when the data shows the parts no
  * longer short (the engine does that on each load).
  */
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { getApiBase } from "../../../config/apiBase";
 
 const LIME = "#9FD63A";
@@ -22,6 +22,8 @@ const token = () => localStorage.getItem("token") || localStorage.getItem("acces
 
 const day = (iso) => {
   if (!iso) return "";
+  // A timestamp (sent, submitted, closed) is shown as the viewer's own date, not the UTC one (Dec 24, 2026).
+  if (String(iso).length > 10) { const t = new Date(iso); if (!Number.isNaN(t.getTime())) return t.toLocaleDateString("en-US", { month: "short", day: "numeric" }); }
   const [y, m, d] = String(iso).slice(0, 10).split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 };
@@ -163,9 +165,12 @@ export function InProgress({ rows, onChanged }) {
   const [poVal, setPoVal] = useState("");
   const [refFor, setRefFor] = useState(null);   // submitted for approval in the client's own system (Dec 24, 2026)
   const [refVal, setRefVal] = useState("");
+  // A save shows until the list refreshes (about 10 seconds while Today rebuilds; Dec 24, 2026).
+  const [saving, setSaving] = useState(null);
+  useEffect(() => { setSaving(null); }, [rows]);
   const [msg, setMsg] = useState("");
   if (!rows?.length) return null;
-  const act = async (body) => { setMsg(""); try { await call("PUT", body); setPoFor(null); setRefFor(null); onChanged?.(); } catch (e) { setMsg(e.message); } };
+  const act = async (body) => { setMsg(""); setSaving(body.id); try { await call("PUT", body); setPoFor(null); setRefFor(null); onChanged?.(); } catch (e) { setMsg(e.message); setSaving(null); } };
   const th = { textAlign: "left", fontSize: 11.5, fontWeight: 600, letterSpacing: ".04em", textTransform: "uppercase", color: MUTED, padding: "10px 12px", borderBottom: "1px solid #22323A", background: "#0F1C22" };
   const td = { padding: "12px", borderBottom: "1px solid #1B2A31", verticalAlign: "top", fontSize: 13.5, color: TEXT };
   const sub = { fontSize: 12, color: MUTED, marginTop: 3 };
@@ -197,6 +202,7 @@ export function InProgress({ rows, onChanged }) {
                   <td style={{ ...td, color: a.state === "overdue" ? RED : TEXT, fontWeight: a.state === "overdue" ? 600 : 400 }}>{a.expected ? day(a.expected) : <span style={{ color: DIM }}>not set</span>}</td>
                   <td style={td}>
                     <span style={{ display: "inline-block", fontSize: 12, fontWeight: 700, color: "#0B1418", background: color, borderRadius: 6, padding: "2px 8px" }}>{label}</span>
+                    {saving === a.id ? <div style={{ ...sub, color: LIME }} role="status">Saving...</div> : null}
                     {a.approval ? (
                       <div style={sub}>Submitted {day(a.approval.at)}{a.approval.ref ? ` · ref ${a.approval.ref}` : ""}. Closes when the PO shows in your data.</div>
                     ) : null}
