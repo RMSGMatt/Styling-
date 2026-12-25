@@ -11,7 +11,7 @@ import React, { useEffect, useState } from "react";
 import { getApiBase } from "../../../config/apiBase";
 import { ActPanel, InProgress, Closed } from "./ActPanel";
 import SidePanel from "./SidePanel";
-import { WhoItHits, LiveQuotes, NearSuppliers, HowSure, KeepsComingBack } from "./PanelSections";
+import { WhoItHits, LiveQuotes, NearSuppliers, HowSure, KeepsComingBack, ActOrWait } from "./PanelSections";
 import { setReturn, getReturn, clearReturn } from "./returnToRow";
 import TeamView, { readLanding } from "./TeamView";
 import { Feed, BriefRows } from "./CommandParts";
@@ -345,6 +345,28 @@ function SinceStrip({ since, overdue = [] }) {
   );
 }
 
+// Better or worse than about a week ago (Dec 24, 2026). Before there is a week of history, the market direction from
+// the row's signal tiers stands in, labelled as such.
+function TrendChip({ t }) {
+  if (!t) return null;
+  const C = { worse: [RED, "\u2191 Worse"], better: [LIME, "\u2193 Better"], steady: [MUTED, "Steady"], new: [AMBER, "New"] }[t.dir];
+  if (!C) return null;
+  const label = t.market ? (t.dir === "worse" ? "\u2191 Market tightening" : t.dir === "better" ? "\u2193 Market easing" : "Market steady") : C[1];
+  const bits = [];
+  if (t.market) bits.push(`${t.tiers_up || 0} signal type${t.tiers_up === 1 ? "" : "s"} tightening, ${t.tiers_down || 0} easing. Your own trend shows after a week of history.`);
+  else if (t.dir === "new") bits.push(`Not on the list on ${day(t.since)}.`);
+  else {
+    if (t.runs_short_days) bits.push(`Runs short ${Math.abs(t.runs_short_days)} days ${t.runs_short_days < 0 ? "sooner" : "later"} than on ${day(t.since)}`);
+    if (t.money_change) bits.push(`money at risk ${t.money_change > 0 ? "up" : "down"} ${Math.round(Math.abs(t.money_change) * 100)}%`);
+    if (!bits.length) bits.push(`About the same as on ${day(t.since)}`);
+  }
+  return (
+    <span title={bits.join("; ")} style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: C[0], border: `1px solid ${C[0]}`, borderRadius: 6, padding: "0 6px", verticalAlign: "2px", whiteSpace: "nowrap", opacity: t.market ? 0.8 : 1 }}>
+      {label}
+    </span>
+  );
+}
+
 function Parked({ rows, onChanged }) {
   const [open, setOpen] = useState(false);
   if (!rows?.length) return null;
@@ -511,6 +533,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                     </span>
                   ) : null}
                   <ConfidenceChip c={g.confidence} />
+                  <TrendChip t={g.trend} />
                   {g.recurring ? (
                     <span title={`Short in ${g.recurring.episodes} separate episodes in the last ${g.recurring.window_days} days: ${g.recurring.parts.join(", ")}`}
                           style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: "#0B1418", background: AMBER, borderRadius: 6, padding: "1px 6px", verticalAlign: "2px", whiteSpace: "nowrap" }}>
@@ -551,6 +574,11 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                           <div style={sub}>
                             {g.likely.worst_days_down != null ? `About ${Math.round(g.likely.worst_days_down)} days down${g.sites_short ? ` at ${g.sites_short} plant${g.sites_short === 1 ? "" : "s"}` : ""}` : ""}
                           </div>
+                          {g.wait?.per_week ? (
+                            <div style={{ ...sub, color: "#F59E8B" }} title="Quick estimate of what each week of delay adds. Open the row for detail.">
+                              {g.wait.free_until ? `+${money(g.wait.per_week)} a week after ${day(g.wait.free_until)}` : `+${money(g.wait.per_week)} per week of delay`}
+                            </div>
+                          ) : null}
                           {!compact && (
                           <div style={{ ...sub, color: DIM }} title={basisText(g.revenue_basis)}>
                             Up to {money(g.revenue_at_risk)} and {Math.round(g.worst_days_down || 0)} days if nothing arrives
@@ -1022,7 +1050,8 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
                    subtitle={openRow && (openRow.parts || []).length ? `Parts: ${openRow.parts.join(", ")}` : ""}>
           {openRow ? <RowDetail g={openRow} actId={actId} setActId={setActId} setOpenId={setOpenId} onChanged={reload} renderActions={renderActions} onOpen={openFromPanel}
                                 between={<>
-                                  <HowSure g={openRow} />
+                                  <HowSure g={openRow} onChanged={reload} />
+                                  <ActOrWait g={openRow} onCheck={planFromPanel ? () => planFromPanel(openRow) : null} />
                                   <KeepsComingBack g={openRow} />
                                   <WhoItHits g={openRow} />
                                   <NearSuppliers g={openRow} incidents={res.incidents} />
@@ -1052,7 +1081,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         <section style={{ ...CARD, padding: "14px 18px", display: "flex", flexWrap: "wrap", gap: "8px 28px", alignItems: "baseline" }}>
           <h3 style={{ margin: 0, fontSize: 14.5, color: "#FFFFFF" }}>Watching, no action yet</h3>
           {res.watching.map((r) => (
-            <span key={r.sku} style={{ fontSize: 13 }}><b style={{ color: "#FFFFFF" }}>{r.sku}</b> · {(r.why[0] || {}).label || "watching"}</span>
+            <span key={r.sku} style={{ fontSize: 13 }} title={r.recheck ? `Re-check: ${r.recheck.why}` : undefined}><b style={{ color: "#FFFFFF" }}>{r.sku}</b> · {(r.why[0] || {}).label || "watching"}{r.recheck ? <span style={{ color: DIM }}> · re-check {day(r.recheck.date)}</span> : null}</span>
           ))}
         </section>
       )}
@@ -1088,7 +1117,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
                 <section style={{ ...CARD, padding: "12px 16px", display: "flex", flexDirection: "column", gap: 6 }}>
                   <h4 style={{ margin: 0, fontSize: 14, color: "#FFFFFF" }}>Watching, no action yet</h4>
                   {res.watching.map((r) => (
-                    <span key={r.sku} style={{ fontSize: 13 }}><b style={{ color: "#FFFFFF" }}>{r.sku}</b> · {(r.why[0] || {}).label || "watching"}</span>
+                    <span key={r.sku} style={{ fontSize: 13 }} title={r.recheck ? `Re-check: ${r.recheck.why}` : undefined}><b style={{ color: "#FFFFFF" }}>{r.sku}</b> · {(r.why[0] || {}).label || "watching"}{r.recheck ? <span style={{ color: DIM }}> · re-check {day(r.recheck.date)}</span> : null}</span>
                   ))}
                 </section>
               )}

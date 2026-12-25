@@ -137,16 +137,75 @@ export function NearSuppliers({ g, incidents }) {
 const SURE = { high: ["High confidence", LIME, "Measured lead times, confirmed by several signal types."],
                medium: ["Medium confidence", "#F5C451", "Partly measured, or confirmed by one signal type: check the quote before a large buy."],
                low: ["Low confidence", RED, "The dates rest on an assumed lead time. Get a quote to firm them up."] };
-export function HowSure({ g }) {
+export function HowSure({ g, onChanged }) {
   const c = g.confidence;
+  const [mpn, setMpn] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
   if (!c || !SURE[c.level]) return null;
   const [word, col, what] = SURE[c.level];
+  // Parts with no manufacturer part number get no live quote (Dec 24, 2026): set one here, same as in Signals.
+  const save = async () => {
+    const mapping = Object.fromEntries(Object.entries(mpn).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
+    if (!Object.keys(mapping).length) return;
+    setBusy(true); setMsg("");
+    try {
+      const r = await fetch(`${getApiBase()}/api/network-parts/mpn`, { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token()}` }, body: JSON.stringify({ mapping }) });
+      const j = await r.json();
+      if (!r.ok || j.status !== "ok") throw new Error((j.errors || [])[0] || "Not saved");
+      setMpn({}); onChanged?.();
+    } catch (e) { setMsg(e.message); } finally { setBusy(false); }
+  };
   return (
     <section style={BOX} aria-label="How sure these numbers are">
       <div style={LAB}>How sure</div>
       <div style={{ fontSize: 13.5, color: TEXT }}><b style={{ color: col }}>{word}.</b> {what}</div>
       <div style={{ fontSize: 12.5, color: DIM, marginTop: 4 }}>
         Rests on: {[...(c.reasons || []), c.stock_date ? `stock as of ${day(c.stock_date)}` : null].filter(Boolean).join(" · ")}
+      </div>
+      {(c.unmapped || []).length ? (
+        <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid #22323A" }}>
+          <div style={{ fontSize: 13, color: TEXT }}>
+            No part number mapped for <b>{c.unmapped.join(", ")}</b>, so there is no live quote{c.quotes_on ? "." : " (live quotes are not switched on for this account)."}
+            {c.quotes_on ? " Set the manufacturer part number to firm up the dates." : ""}
+          </div>
+          {c.quotes_on ? (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8, alignItems: "center" }}>
+              {c.unmapped.slice(0, 4).map((sku) => (
+                <input key={sku} value={mpn[sku] || ""} onChange={(e) => setMpn({ ...mpn, [sku]: e.target.value })} maxLength={60}
+                       placeholder={`Part number for ${sku}`} aria-label={`Manufacturer part number for ${sku}`}
+                       style={{ background: "#0B1418", border: "1px solid #2B3D45", borderRadius: 8, color: TEXT, padding: "6px 9px", fontSize: 12.5, width: 200 }} />
+              ))}
+              <button type="button" disabled={busy} onClick={save}
+                      style={{ fontSize: 12.5, fontWeight: 700, padding: "6px 12px", borderRadius: 8, cursor: "pointer", background: "#9FD63A", color: "#0B1418", border: "none" }}>
+                Set part number
+              </button>
+              {msg ? <span style={{ fontSize: 12, color: "#F59E8B" }}>{msg}</span> : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+// Act now or wait (Dec 24, 2026): a quick estimate from the row's own numbers; the full replay is in Simulate.
+export function ActOrWait({ g, onCheck }) {
+  const w = g.wait;
+  if (!w) return null;
+  return (
+    <section style={BOX} aria-label="Act now or wait">
+      <div style={LAB}>Act now or wait</div>
+      <div style={{ fontSize: 13.5, color: TEXT }}>
+        {w.free_until
+          ? <>You can wait until <b>{day(w.free_until)}</b> at no extra cost. After that, each week adds about <b style={{ color: "#F59E8B" }}>{money(w.per_week)}</b>.</>
+          : <>Each week you wait adds about <b style={{ color: "#F59E8B" }}>{money(w.per_week)}</b> at risk.</>}
+      </div>
+      <div style={{ fontSize: 12.5, color: DIM, marginTop: 4 }}>
+        Estimate: a week later keeps {w.sites} plant{w.sites === 1 ? "" : "s"} down about a week longer, at the {w.basis === "likely" ? "likely" : "upper-bound"} money at risk per plant-day.
+        {onCheck ? (
+          <> <button type="button" onClick={onCheck} style={{ all: "unset", cursor: "pointer", color: "#9FD63A", fontWeight: 700, textDecoration: "underline" }}>Check precisely</button> runs the cost-of-waiting replay in Simulate.</>
+        ) : null}
       </div>
     </section>
   );
