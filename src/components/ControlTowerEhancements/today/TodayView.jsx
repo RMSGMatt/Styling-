@@ -14,7 +14,7 @@ import SidePanel from "./SidePanel";
 import { WhoItHits, LiveQuotes, NearSuppliers, HowSure, KeepsComingBack, ActOrWait } from "./PanelSections";
 import { setReturn, getReturn, clearReturn } from "./returnToRow";
 import TeamView, { readLanding } from "./TeamView";
-import { Feed, BriefRows } from "./CommandParts";
+import { Feed, BriefRows, AcceptedBriefNote, rowFor } from "./CommandParts";
 import SupplierView from "./SupplierView";
 import SupplyBase from "./SupplyBase";
 import { printCase } from "./casePrint";
@@ -890,6 +890,19 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
   const [flash, setFlash] = useState(null);
   useEffect(() => { if (!flash) return undefined; const t = setTimeout(() => setFlash(null), 10000); return () => clearTimeout(t); }, [flash]);
   const acted = (g) => setFlash(g.name || g.title || "The decision");
+  // From an accepted brief: open the decision it is about, with its drafts (Dec 25, 2026).
+  useEffect(() => {
+    const on = (e) => {
+      const d = e.detail || {};
+      const g = rowFor({ trigger: { params: d.params || {}, label: d.label }, headline: d.headline }, (res && res.decisions) || []);
+      if (!g) return;
+      setOpenId(g.id);
+      if (res && res.panel) setActId(g.id);   // the panel opens straight on the drafts
+      setTimeout(() => document.getElementById("today-table")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+    };
+    window.addEventListener("forc:actrow", on);
+    return () => window.removeEventListener("forc:actrow", on);
+  }, [res]);
   const [lens, setLens] = useState(() => (readLanding() === "team" ? "team" : "decisions"));   // team lens only
   const [tickerPaused, setTickerPaused] = useState(false);
   const reload = () => setTick((t) => t + 1);
@@ -1105,7 +1118,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         <SidePanel open={!!openRow} onClose={closePanel} title={openRow ? openRow.name || openRow.title : ""}
                    subtitle={openRow && (openRow.parts || []).length ? `Parts: ${openRow.parts.join(", ")}` : ""}>
           {openRow ? <RowDetail g={openRow} actId={actId} setActId={setActId} setOpenId={setOpenId} onChanged={reload} renderActions={renderActions} onOpen={openFromPanel} onActed={acted}
-                                top={<HowSure g={openRow} onChanged={reload} />}
+                                top={<><HowSure g={openRow} onChanged={reload} /><AcceptedBriefNote g={openRow} onOpenBrief={onOpenBrief} /></>}
                                 between={<>
                                   <ActOrWait g={openRow} onCheck={planFromPanel ? () => planFromPanel(openRow) : null} />
                                   <KeepsComingBack g={openRow} />

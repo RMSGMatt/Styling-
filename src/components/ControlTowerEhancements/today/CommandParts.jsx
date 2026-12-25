@@ -107,7 +107,7 @@ export function Feed({ incidents, decisions, onAct }) {
 const needsDecision = (b) => b.status === "done" && !b.decision && !b.other_network && (b.outcome === "action" || b.outcome === "no_payback");
 
 // The decision row a brief is about: its chain, the parts it names, or a row's name or part in its text (Dec 24, 2026).
-function rowFor(b, decisions) {
+export function rowFor(b, decisions) {
   const t = b.trigger || {};
   const p = t.params || {};
   const byChain = (decisions || []).find((g) => g.id && g.id === p.chain);
@@ -147,5 +147,25 @@ export function BriefRows({ decisions, inProgress = [], onOpenBrief }) {
         </div>
       ))}
     </section>
+  );
+}
+
+
+// A brief accepted in the last two weeks about this decision (Dec 25, 2026): accepting records the choice, so the
+// decision's panel says it was made and which response, until the buyer acts on it.
+export function AcceptedBriefNote({ g, onOpenBrief }) {
+  const { briefs } = useBriefs();
+  const cutoff = Date.now() - 14 * 864e5;
+  const b = (briefs || []).filter((x) => x.decision && x.decision.decision === "accepted" && new Date(x.decision.at).getTime() >= cutoff
+    && rowFor(x, [g])).sort((a, c) => String(c.decision.at).localeCompare(String(a.decision.at)))[0];
+  if (!b) return null;
+  const opt = (b.options || []).find((o) => o.key === b.decision.option);
+  const when = new Date(b.decision.at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return (
+    <div style={{ background: "rgba(159,214,58,.06)", border: "1px solid rgba(159,214,58,.35)", borderRadius: 12, padding: "10px 14px", fontSize: 13, color: "#E2E8F0" }}>
+      <b style={{ color: "#9FD63A" }}>Brief accepted {when}</b>{opt ? `: ${opt.title}` : ""}{b.decision.by ? ` (${b.decision.by})` : ""}.{" "}
+      <span style={{ color: "#94A3B8" }}>{(b.trigger || {}).label || "Scenario brief"}. Act on this below to send the drafts and track it.</span>
+      {onOpenBrief ? <> <button type="button" onClick={() => onOpenBrief(b.id)} style={{ all: "unset", cursor: "pointer", color: "#9FD63A", textDecoration: "underline" }}>Open brief</button></> : null}
+    </div>
   );
 }

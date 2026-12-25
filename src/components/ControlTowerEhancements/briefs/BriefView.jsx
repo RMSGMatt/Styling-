@@ -25,6 +25,20 @@ const localIso = (iso) => {
 };
 const day = (raw) => { const iso = localIso(raw); return (iso && iso.length >= 10 ? `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}` : iso || ""); };
 const pretty = (s) => String(s || "").replace(/_/g, " ");
+// Dates in words in anything read (Dec 25, 2026): older briefs stored "2027-06-21" in notes and assumptions.
+const isoWords = (s) => String(s ?? "").replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (_, y, m, d) => `${MONTHS[Number(m) - 1]} ${Number(d)}, ${y}`);
+// Names as stored (TIER1_PLANT_IN), even where an older brief wrote them with spaces (Dec 25, 2026).
+let NAMES = [];
+const setNames = (b) => {
+  const sc = (b && b.scope) || {}, dn = (b && b.do_nothing) || {};
+  NAMES = [...(sc.parts || []), ...(sc.plants || []), ...(sc.suppliers || []), dn.first_shortage_at, dn.first_shortage_part]
+    .filter((n) => n && String(n).includes("_")).sort((a, c) => String(c).length - String(a).length);
+};
+const keepNames = (s) => NAMES.reduce((t, n) => t.replace(new RegExp(`(?<![A-Za-z0-9_])${String(n).replace(/_/g, " ").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9_])`, "g"), n), String(s ?? ""));
+const todayIso = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
+// A date a buyer would act by, marked when it has passed (Dec 25, 2026: a 4-day-old brief showed Dec 21 plainly on Dec 25).
+const actDay = (iso) => (iso && String(iso).slice(0, 10) < todayIso()
+  ? <span style={{ color: "#FCA5A5" }}>{day(iso)} (passed)</span> : day(iso));
 const nameOf = (s) => String(s || "");   // site and part names as in the data
 const STATUS_NOTE = { does_not_help: "Does not help", not_tested: "Not tested", too_slow: "Too slow", not_applicable: "Not applicable", no_usage: "Cannot be sized" };
 
@@ -49,8 +63,8 @@ function OptionRow({ o, recommended, onOpenRun }) {
             {recommended && <span style={{ marginLeft: 8, fontSize: 10, fontWeight: 700, color: "#0B0F13", background: LIME, borderRadius: 20, padding: "2px 7px" }}>RECOMMENDED</span>}
             {!ok && <span style={{ marginLeft: 8, fontSize: 11, color: "#FCD34D" }}>{STATUS_NOTE[o.status] || pretty(o.status)}</span>}
           </div>
-          <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>{o.what}</div>
-          {!ok && o.note && <div style={{ fontSize: 12, color: MUTED, marginTop: 4 }}>{o.note}</div>}
+          <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>{keepNames(o.what)}</div>
+          {!ok && o.note && <div style={{ fontSize: 12, color: MUTED, marginTop: 4 }}>{isoWords(o.note)}</div>}
         </div>
         {ok && o.run_id && onOpenRun && (
           <button type="button" onClick={() => onOpenRun(o.run_id)} style={{ flexShrink: 0, fontSize: 11, fontWeight: 600, color: LIME, background: "transparent", border: "1px solid rgba(159,214,58,0.35)", borderRadius: 8, padding: "4px 10px", cursor: "pointer" }}>
@@ -61,8 +75,8 @@ function OptionRow({ o, recommended, onOpenRun }) {
       {ok && (
         <>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 8, marginTop: 8 }}>
-            {[["Revenue protected", money(o.revenue_protected)], ...(o.margin_protected != null ? [["Margin protected", money(o.margin_protected)]] : []), ["Cost", money(o.cost)], ["Net", money(o.net)], ...(o.act_by_after_first_shortage && o.order_by_before_first_shortage ? [["Order by (no shortage)", day(o.order_by_before_first_shortage)]] : []),
-              [o.act_by_after_first_shortage ? "Latest start" : "Act by", day(o.act_by)],
+            {[["Revenue protected", money(o.revenue_protected)], ...(o.margin_protected != null ? [["Margin protected", money(o.margin_protected)]] : []), ["Cost", money(o.cost)], ["Net", money(o.net)], ...(o.act_by_after_first_shortage && o.order_by_before_first_shortage ? [["Order by (no shortage)", actDay(o.order_by_before_first_shortage)]] : []),
+              [o.act_by_after_first_shortage ? "Latest start" : "Act by", actDay(o.act_by)],
               ["First shortage", o.first_shortage_date ? day(o.first_shortage_date) : "None"]].map(([k, v]) => (
               <div key={k}>
                 <div style={{ fontSize: 10.5, color: DIM, textTransform: "uppercase", letterSpacing: "0.04em" }}>{k}</div>
@@ -79,7 +93,7 @@ function OptionRow({ o, recommended, onOpenRun }) {
             <div style={{ marginTop: 6, fontSize: 12, color: MUTED }}>
               {o.lines.map((l, i) => (
                 <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "3px 0", borderTop: i ? `1px solid ${LINE}` : 0 }}>
-                  <span>{l.label}<span style={{ color: DIM }}> · {l.basis}{l.default ? " · FOR-C default" : ""}</span></span>
+                  <span>{keepNames(l.label)}<span style={{ color: DIM }}> · {l.basis}{l.default ? " · FOR-C default" : ""}</span></span>
                   <span style={{ color: TEXT, whiteSpace: "nowrap" }}>{money(l.amount)}</span>
                 </div>
               ))}
@@ -94,13 +108,14 @@ function OptionRow({ o, recommended, onOpenRun }) {
   );
 }
 
-function DecisionPanel({ b, onSaved }) {
+function DecisionPanel({ b, onSaved, onActOnRow }) {
   const okOpts = (b.options || []).filter((o) => o.status === "ok");
   const [option, setOption] = useState(b.recommended || okOpts[0]?.key || "");
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
   const [editing, setEditing] = useState(!b.decision);
+  const [actable, setActable] = useState(false);   // just accepted: offer the way to act on the decision it is about
   const d = b.decision;
 
   const save = async (decision) => {
@@ -108,6 +123,7 @@ function DecisionPanel({ b, onSaved }) {
     try {
       const x = await decideBrief(b.id, decision, decision === "accepted" ? option : "", reason.trim());
       onSaved(x); setEditing(false); setReason("");
+      if (decision === "accepted") setActable(true);
     } catch (e) { setErr(e.message); }
     setSaving(false);
   };
@@ -126,6 +142,16 @@ function DecisionPanel({ b, onSaved }) {
           <button type="button" onClick={() => setEditing(true)} style={{ marginLeft: "auto", fontSize: 11, color: MUTED, background: "transparent", border: 0, cursor: "pointer", textDecoration: "underline" }}>Change</button>
         </div>
         {d.reason && <div style={{ marginTop: 6, fontSize: 13, color: MUTED }}>{d.reason}</div>}
+        {d.decision === "accepted" && (actable || onActOnRow) ? (
+          // Accepting records the choice; acting happens on the decision in Today, with its drafts and tracking (Dec 25, 2026).
+          <div style={{ marginTop: 10, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            <button type="button" onClick={() => onActOnRow?.(b)}
+                    style={{ padding: "7px 14px", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer", background: LIME, color: "#0B0F13", border: 0 }}>
+              Act on it in Today
+            </button>
+            <span style={{ fontSize: 12, color: DIM }}>Opens the decision this brief is about, with its drafts and tracking.</span>
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -162,6 +188,11 @@ function DecisionPanel({ b, onSaved }) {
 }
 
 export default function BriefView({ briefId, onClose, onOpenRun }) {
+  // Hands the brief to Today, which opens the matching decision's drafts (Dec 25, 2026).
+  const actOnRow = (br) => {
+    try { window.dispatchEvent(new CustomEvent("forc:actrow", { detail: { params: (br.trigger || {}).params || {}, headline: br.headline, label: (br.trigger || {}).label } })); } catch { /* old browser */ }
+    onClose?.();
+  };
   const [b, setB] = useState(null);
   const [err, setErr] = useState("");
   const [costs, setCosts] = useState(false);
@@ -197,7 +228,8 @@ export default function BriefView({ briefId, onClose, onOpenRun }) {
     return () => window.removeEventListener("keydown", k);
   }, [onClose]);
 
-  const text = (b && b.text) || {};
+  setNames(b);
+  const text = Object.fromEntries(Object.entries((b && b.text) || {}).map(([k, v]) => [k, keepNames(isoWords(v))]));
   const tr = (b && b.trigger) || {};
   const dn = (b && b.do_nothing) || null;
   const sc = (b && b.scope) || {};
@@ -241,6 +273,16 @@ export default function BriefView({ briefId, onClose, onOpenRun }) {
             <div style={{ marginTop: 4, fontSize: 11, color: DIM }}>
               {day(b.created_at)}{b.simulations ? ` · ${b.simulations} simulations` : ""}{b.seconds ? ` · ${Math.round(b.seconds / 60) || 1} min` : ""}
             </div>
+            {(() => {
+              // How old the brief is, so its dates are read as of when it ran (Dec 25, 2026).
+              const made = localIso(b.created_at);
+              const age = made ? Math.round((new Date(`${todayIso()}T00:00:00`) - new Date(`${String(made).slice(0, 10)}T00:00:00`)) / 864e5) : 0;
+              return age >= 1 ? (
+                <div style={{ marginTop: 6, fontSize: 12, color: "#FCD34D" }}>
+                  {age} day{age === 1 ? "" : "s"} old: dates and figures as of {day(b.created_at)}. Dates already passed are marked; Run again for today's view.
+                </div>
+              ) : null;
+            })()}
 
             {b.ai_off && (
               <div style={{ marginTop: 8, fontSize: 11.5, color: MUTED }}>
@@ -278,11 +320,11 @@ export default function BriefView({ briefId, onClose, onOpenRun }) {
                 </div>
               </Section>
             )}
-            {(b.outcome === "action" || b.outcome === "no_payback" || b.decision) && <DecisionPanel b={b} onSaved={(x) => setB(x)} />}
+            {(b.outcome === "action" || b.outcome === "no_payback" || b.decision) && <DecisionPanel b={b} onSaved={(x) => setB(x)} onActOnRow={actOnRow} />}
             {(b.ruled_out || []).length > 0 && (
               <Section title="Ruled out">
                 {b.ruled_out.map((r) => (
-                  <div key={r.key} style={{ fontSize: 13, color: MUTED, marginBottom: 4 }}><b style={{ color: TEXT, fontWeight: 600 }}>{r.title}.</b> {r.note}</div>
+                  <div key={r.key} style={{ fontSize: 13, color: MUTED, marginBottom: 4 }}><b style={{ color: TEXT, fontWeight: 600 }}>{r.title}.</b> {isoWords(r.note)}</div>
                 ))}
               </Section>
             )}
@@ -295,7 +337,7 @@ export default function BriefView({ briefId, onClose, onOpenRun }) {
             {(b.assumptions || []).length > 0 && (
               <Section title="Assumptions">
                 <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: MUTED, lineHeight: 1.6 }}>
-                  {b.assumptions.map((a, i) => <li key={i}>{a}</li>)}
+                  {b.assumptions.map((a, i) => <li key={i}>{isoWords(a)}</li>)}
                   {(sc.parts || []).length > 0 && <li>Parts in scope: {sc.parts.map(pretty).join(", ")}</li>}
                   {b.defaults_used && (
                     <li>Costs use FOR-C defaults until replaced with your own.{" "}
