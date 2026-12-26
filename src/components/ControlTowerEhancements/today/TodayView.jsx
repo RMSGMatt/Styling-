@@ -1158,6 +1158,20 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
                                               style={{ all: "unset", cursor: "pointer", color: LIME, fontWeight: 700, textDecoration: "underline" }}>
                                         Test it in Simulate ›
                                       </button>
+                                      {command && sections.ask ? (
+                                        <>
+                                          {" or "}
+                                          <button type="button" onClick={() => {
+                                            // Ask about this decision, the question filled in and editable (Dec 25, 2026).
+                                            const text = `What if ${(openRow.lead_part || (openRow.parts || [])[0] || openRow.name || "this part")} lead times slip four more weeks?`;
+                                            try { sessionStorage.setItem("forc_ask_prefill", text); } catch { /* storage unavailable */ }
+                                            closePanel(); openCmdTab("ask");
+                                            setTimeout(() => { try { window.dispatchEvent(new CustomEvent("forc:ask", { detail: text })); } catch { /* old browser */ } }, 100);
+                                          }} style={{ all: "unset", cursor: "pointer", color: LIME, fontWeight: 700, textDecoration: "underline" }}>
+                                            Ask about this ›
+                                          </button>
+                                        </>
+                                      ) : null}
                                       {" "}A way back to this row stays at the top of the page.
                                     </div>
                                   )}

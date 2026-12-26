@@ -87,6 +87,14 @@ function RunCard({ run, onOpen }) {
 export default function AskNetworkCard({ apiBase, examples = [], simulationHistory, onReloadRun, onRefreshHistory, compact = false }) {
   const [showRecent, setShowRecent] = useState(false);
   const [q, setQ] = useState("");
+  // A question handed over from a decision's panel ("Ask about this", Dec 25, 2026).
+  useEffect(() => {
+    const take = (text) => { if (text) setQ(String(text).slice(0, 500)); };
+    try { const t = sessionStorage.getItem("forc_ask_prefill"); if (t) { take(t); sessionStorage.removeItem("forc_ask_prefill"); } } catch { /* storage unavailable */ }
+    const on = (e) => { take(e.detail); try { sessionStorage.removeItem("forc_ask_prefill"); } catch { /* storage unavailable */ } };
+    window.addEventListener("forc:ask", on);
+    return () => window.removeEventListener("forc:ask", on);
+  }, []);
   const [ask, setAsk] = useState(null);
   const [usage, setUsage] = useState(null);
   const [recent, setRecent] = useState([]);
@@ -169,7 +177,7 @@ export default function AskNetworkCard({ apiBase, examples = [], simulationHisto
       {!compact && <p className="text-sm mt-1" style={{ color: MUTED }}>Ask a what-if in plain words. FOR-C builds the scenario, runs it against normal operations and answers from the results.</p>}
 
       <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-        <input value={q} onChange={(e) => setQ(e.target.value)} maxLength={500} disabled={running || out}
+        <input value={q} onChange={(e) => setQ(e.target.value)} maxLength={500} disabled={running || out} aria-label="Ask a question about your network"
                placeholder={aiOff ? "AI features are switched off for this account." : locked ? "Ask your network is part of the Pro and Enterprise plans." : out ? "You have used this month's questions." : (examples[0] || "What if a key supplier is down for three weeks?")}
                className="flex-1 min-w-0 rounded-lg px-3 py-2 text-sm outline-none" style={{ background: "rgba(2,6,23,0.5)", border: "1px solid rgba(148,163,184,0.25)", color: TEXT }} />
         <button type="submit" disabled={running || busy || out || !q.trim()} className="shrink-0 px-4 py-2 rounded-lg text-sm font-bold"

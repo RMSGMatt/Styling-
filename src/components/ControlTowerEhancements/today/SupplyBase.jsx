@@ -90,7 +90,7 @@ export default function SupplyBase({ onOpenBuffer }) {
                 </div>
                 {scoutFor === r ? (
                   <div style={{ marginTop: 10 }}>
-                    <ScoutPanel source={`supplybase:${r.parts.join(",")}`} prefill={{ category: r.parts.join(", "), region: r.region || "" }} />
+                    <ScoutPanel source={`supplybase:${r.parts.join(",")}`} prefill={{ category: r.category || r.parts.join(", "), region: r.region || "" }} />
                   </div>
                 ) : null}
               </div>
