@@ -5,6 +5,7 @@ import { getApiBase } from "../../config/apiBase";
 import WatchReview from "./watch/WatchReview";
 import OnboardReview from "./onboard/OnboardReview";
 import IncidentQueue from "./incidents/IncidentQueue";
+import UflpaReview from "./uflpa/UflpaReview";
 
 // Canonical API base (single source of truth)
 const API_BASE = getApiBase();
@@ -219,6 +220,7 @@ const TABS = [
   { id: "watch", label: "Watch review", icon: "🛰️" },
   { id: "incidents", label: "Incident candidates", icon: "📍" },
   { id: "onboard", label: "Onboarding", icon: "📥" },
+  { id: "uflpa", label: "UFLPA list", icon: "🛂" },
 ];
 
 /** ====== MAIN ====== */
@@ -420,6 +422,7 @@ export default function AdminPanelLive({ switchView }) {
           {tab === "watch" && <WatchReview />}
           {tab === "incidents" && <IncidentQueue />}
           {tab === "onboard" && <OnboardReview />}
+          {tab === "uflpa" && <UflpaReview />}
         </div>
       </div>
 

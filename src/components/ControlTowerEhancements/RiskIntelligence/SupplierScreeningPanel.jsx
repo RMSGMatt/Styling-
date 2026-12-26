@@ -244,7 +244,7 @@ export default function SupplierScreeningPanel() {
               )}
               {results && results[0] && results[0].uflpa && results[0].uflpa.as_of && (
                 <div style={{ fontSize: 13, padding: "6px 0", color: "#94A3B8", flexBasis: "100%" }} data-testid="uflpa-list-date">
-                  Checked against the DHS UFLPA Entity List as of {listDay(results[0].uflpa.as_of)} ({results[0].uflpa.entries} entries). Entities DHS added after that date are not caught.
+                  Checked against the DHS UFLPA Entity List as of {listDay(results[0].uflpa.as_of)} ({results[0].uflpa.entries} entries{results[0].uflpa.checked ? `; list last checked against the DHS page ${listDay(results[0].uflpa.checked)}` : ""}). Entities DHS added after that are not caught.
                 </div>
               )}
               <button
