@@ -141,7 +141,14 @@ export default function SupplyBase({ onOpenBuffer }) {
       </section>
 
       <section aria-label="Supplier scorecard">
-        <h3 style={{ margin: "0 0 8px", fontSize: 15, color: "#FFFFFF" }}>Supplier scorecard</h3>
+        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, flexWrap: "wrap", margin: "0 0 8px" }}>
+          <h3 style={{ margin: 0, fontSize: 15, color: "#FFFFFF" }}>Supplier scorecard</h3>
+          {/* Compliance screening from where supplier reviews start (Dec 25, 2026). */}
+          <button type="button" onClick={() => { try { sessionStorage.setItem("forc_ri_tab", "supplierlist"); } catch { /* storage unavailable */ } window.dispatchEvent(new CustomEvent("forc:view", { detail: "risk" })); }}
+                  style={{ all: "unset", cursor: "pointer", color: "#9FD63A", fontWeight: 700, fontSize: 13, textDecoration: "underline" }}>
+            Screen these suppliers ›
+          </button>
+        </div>
         <div style={{ ...CARD, overflowX: "auto" }}>
           <table style={{ width: "100%", minWidth: 760, borderCollapse: "separate", borderSpacing: 0 }}>
             <thead><tr>

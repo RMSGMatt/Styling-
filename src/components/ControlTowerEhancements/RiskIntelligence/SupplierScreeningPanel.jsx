@@ -14,6 +14,8 @@ import { riskColor100 as riskColor, riskLabel100 as riskLabel } from "./riskScor
 import { COMMODITY_REGISTRY } from "./commodityRegistry";
 
 const API_BASE = getApiBase();
+// "2026-06-28" -> "Jun 28, 2026": the date of the UFLPA list a result was checked against (Dec 25, 2026).
+const listDay = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "");
 
 // riskColor/riskLabel now imported from riskScoreEngine.js, see
 // CorridorRiskPanel.jsx for why this was consolidated.
@@ -122,10 +124,10 @@ export default function SupplierScreeningPanel() {
     <div style={S.wrap}>
       <div style={S.header}>
         <div style={{ fontSize: 15, color: "#94A3B8", lineHeight: 1.6 }}>
-          Screen your suppliers against the same
-          authoritative signals used throughout Risk Intelligence, UFLPA Entity List,
-          State Department Travel Advisories, and AI-scored corridor risk. Results are
-          sorted highest-risk-first; hard compliance flags always sort to the top.
+          Screen your suppliers against the DHS UFLPA Entity List and State Department
+          travel advisories, with an AI-scored corridor risk for each country. Not checked:
+          the BIS Entity List and OFAC sanctions lists. Results are sorted highest risk first;
+          UFLPA matches always sort to the top.
         </div>
       </div>
 
@@ -240,6 +242,11 @@ export default function SupplierScreeningPanel() {
                   ⚠ {summary.high_or_critical_risk} high/critical risk
                 </div>
               )}
+              {results && results[0] && results[0].uflpa && results[0].uflpa.as_of && (
+                <div style={{ fontSize: 13, padding: "6px 0", color: "#94A3B8", flexBasis: "100%" }} data-testid="uflpa-list-date">
+                  Checked against the DHS UFLPA Entity List as of {listDay(results[0].uflpa.as_of)} ({results[0].uflpa.entries} entries). Entities DHS added after that date are not caught.
+                </div>
+              )}
               <button
                 onClick={() => { setResults(null); setSummary(null); setFile(null); }}
                 style={{
@@ -294,6 +301,12 @@ export default function SupplierScreeningPanel() {
                           color: r.uflpa.matched_entity ? "#f87171" : "#facc15",
                         }}>
                           {r.uflpa.matched_entity ? "UFLPA MATCH" : "UFLPA ADVISORY"}
+                        </span>
+                      )}
+                      {r.uflpa && !r.uflpa.flagged && (
+                        <span title={r.uflpa.as_of ? `Not on the DHS UFLPA Entity List as of ${listDay(r.uflpa.as_of)}` : "Not on the DHS UFLPA Entity List"}
+                              style={{ fontSize: 11, padding: "3px 8px", borderRadius: 20, color: "#94A3B8", border: "0.5px solid rgba(148,163,184,0.35)" }}>
+                          UFLPA: not listed
                         </span>
                       )}
 

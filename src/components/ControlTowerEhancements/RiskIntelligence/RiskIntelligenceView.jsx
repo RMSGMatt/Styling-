@@ -262,7 +262,11 @@ function LoadingState() {
 // always on the "forward" tab / semiconductors commodity regardless of what
 // they came here to look at.
 export default function RiskIntelligenceView({ switchView, initialTab, initialCommodity }) {
-    const [activeTab,         setActiveTab]         = useState(initialTab || "forward");
+    // A page can ask for a tab, e.g. Supply base's "Screen these suppliers" (Dec 25, 2026).
+    const [activeTab,         setActiveTab]         = useState(() => {
+      try { const t = sessionStorage.getItem("forc_ri_tab"); if (t) { sessionStorage.removeItem("forc_ri_tab"); return t; } } catch { /* storage unavailable */ }
+      return initialTab || "forward";
+    });
   // Derived, not separately stored, the active tab's own `group` field
   // is the single source of truth, so group and tab can never fall out
   // of sync with each other.

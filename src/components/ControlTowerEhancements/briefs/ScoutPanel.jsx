@@ -47,7 +47,7 @@ function Candidate({ c, onQualify, busy }) {
       <div style={{ fontSize: 12.5, color: MUTED, marginTop: 3 }}>{c.products}{sites ? ` · makes it in ${sites}` : ""}{c.hq_country ? ` · HQ ${c.hq_country}` : ""}</div>
       {c.fit && <div style={{ fontSize: 12.5, color: TEXT, marginTop: 3 }}>{c.fit}</div>}
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
-        {s.uflpa?.flagged ? <Chip tone="bad">UFLPA Entity List match: {s.uflpa.matched_entity}</Chip> : <Chip>No UFLPA match</Chip>}
+        {s.uflpa?.flagged ? <Chip tone="bad">UFLPA Entity List match: {s.uflpa.matched_entity}</Chip> : <Chip>{s.uflpa?.as_of ? `Not on UFLPA list as of ${new Date(`${s.uflpa.as_of}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : "Not on UFLPA list"}</Chip>}
         {(s.advisories || []).map((a) => (
           <Chip key={a.country_code} tone={a.level >= 4 ? "bad" : a.level >= 3 ? "warn" : undefined}>{a.country_code} travel advisory level {a.level}</Chip>
         ))}
@@ -141,7 +141,7 @@ export default function ScoutPanel({ briefId, source, prefill }) {
       {!form && (
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
           <span style={{ fontSize: 12.5, color: MUTED }}>
-            {scout ? `Searched for ${scout.category} · ${scout.region}` : "Search the web for manufacturers that could become a second source, screened for compliance and country risk."}
+            {scout ? `Searched for ${scout.category} · ${scout.region}` : "Search the web for manufacturers that could become a second source, checked against the UFLPA Entity List, travel advisories and country risk (not the BIS Entity List or OFAC sanctions)."}
           </span>
           <button type="button" onClick={openForm} style={{ ...btn, marginLeft: "auto" }} disabled={scout && scout.status === "running"}>
             {scout ? "New search" : "Find alternate suppliers"}
