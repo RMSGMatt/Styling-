@@ -297,10 +297,10 @@ export default function SupplierScreeningPanel() {
                       {r.uflpa?.flagged && (
                         <span style={{
                           fontSize: 11, fontWeight: 700, padding: "3px 8px", borderRadius: 20,
-                          background: r.uflpa.matched_entity ? "rgba(239,68,68,0.15)" : "rgba(234,179,8,0.15)",
-                          color: r.uflpa.matched_entity ? "#f87171" : "#facc15",
-                        }}>
-                          {r.uflpa.matched_entity ? "UFLPA MATCH" : "UFLPA ADVISORY"}
+                          background: r.uflpa.matched_entity && r.uflpa.match !== "possible" ? "rgba(239,68,68,0.15)" : "rgba(234,179,8,0.15)",
+                          color: r.uflpa.matched_entity && r.uflpa.match !== "possible" ? "#f87171" : "#facc15",
+                        }} title={r.uflpa.matched_entity ? `${r.uflpa.match === "possible" ? "Possible match, check before acting" : "Matches"}: ${r.uflpa.matched_entity}${r.uflpa.matched_on && r.uflpa.matched_on !== r.uflpa.matched_entity ? ` (listed as ${r.uflpa.matched_on})` : ""}` : undefined}>
+                          {r.uflpa.match === "possible" ? "UFLPA POSSIBLE MATCH" : r.uflpa.matched_entity ? "UFLPA MATCH" : "UFLPA ADVISORY"}
                         </span>
                       )}
                       {r.uflpa && !r.uflpa.flagged && (

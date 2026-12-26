@@ -47,7 +47,7 @@ function Candidate({ c, onQualify, busy }) {
       <div style={{ fontSize: 12.5, color: MUTED, marginTop: 3 }}>{c.products}{sites ? ` · makes it in ${sites}` : ""}{c.hq_country ? ` · HQ ${c.hq_country}` : ""}</div>
       {c.fit && <div style={{ fontSize: 12.5, color: TEXT, marginTop: 3 }}>{c.fit}</div>}
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
-        {s.uflpa?.flagged ? <Chip tone="bad">UFLPA Entity List match: {s.uflpa.matched_entity}</Chip> : <Chip>{s.uflpa?.as_of ? `Not on UFLPA list as of ${new Date(`${s.uflpa.as_of}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : "Not on UFLPA list"}</Chip>}
+        {s.uflpa?.flagged ? <Chip tone={s.uflpa.match === "possible" ? "warn" : "bad"}>{s.uflpa.match === "possible" ? "Possible UFLPA match, check" : "UFLPA Entity List match"}: {s.uflpa.matched_entity}</Chip> : <Chip>{s.uflpa?.as_of ? `Not on UFLPA list as of ${new Date(`${s.uflpa.as_of}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : "Not on UFLPA list"}</Chip>}
         {(s.advisories || []).map((a) => (
           <Chip key={a.country_code} tone={a.level >= 4 ? "bad" : a.level >= 3 ? "warn" : undefined}>{a.country_code} travel advisory level {a.level}</Chip>
         ))}
