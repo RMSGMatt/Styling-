@@ -899,7 +899,11 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
     return () => { live = false; };
   }, []);
   useEffect(() => { if (!flash) return undefined; const t = setTimeout(() => setFlash(null), 10000); return () => clearTimeout(t); }, [flash]);
-  const acted = (g) => setFlash(g.name || g.title || "The decision");
+  // The row leaves the list as soon as the action is saved, not when the rebuilt page arrives (about 9 seconds later),
+  // so the message and the old row never show together (Dec 26, 2026, sitting 1 carry-over).
+  const [actedIds, setActedIds] = useState(() => new Set());
+  const acted = (g) => { setFlash(g.name || g.title || "The decision"); setActedIds((s) => new Set(s).add(g.id)); };
+  useEffect(() => { if (res && !res.cached && res.status === "ok") setActedIds(new Set()); }, [res]);
   // Arrived from Early Warning's "Open in Today": open that chain's decision (Dec 25, 2026).
   useEffect(() => {
     if (!res || !res.decisions) return;
@@ -959,7 +963,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
   if (res.status !== "ok") return <div style={{ ...CARD, padding: 16, color: MUTED }}>The Today view is not available. <button type="button" onClick={onOpenDashboard} style={{ color: LIME, background: "none", border: "none", cursor: "pointer", textDecoration: "underline" }}>Open the Dashboard</button></div>;
 
   const h = res.headline || {};
-  const groups = res.decisions || [];
+  const groups = (res.decisions || []).filter((g) => !actedIds.has(g.id));
   // Map colours: suppliers behind a decision red, behind a watching part amber.
   const health = {};
   for (const g of groups) for (const s of g.suppliers || []) health[s] = { status: "bad", reason: `${g.title}: ${g.parts.join(", ")}` };

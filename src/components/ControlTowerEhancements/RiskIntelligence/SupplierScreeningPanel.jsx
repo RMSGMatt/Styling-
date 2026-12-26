@@ -8,7 +8,7 @@
 // batch. This is the bridge between FOR-C's generic country-level tools
 // and a customer's specific named Tier N supply base.
 // ─────────────────────────────────────────────────────────────────────────────
-import React, { useState, useCallback, useRef } from "react";
+import React, { useState, useCallback, useRef, useEffect } from "react";
 import { getApiBase } from "../../../config/apiBase";
 import { riskColor100 as riskColor, riskLabel100 as riskLabel } from "./riskScoreEngine";
 import { COMMODITY_REGISTRY } from "./commodityRegistry";
@@ -36,6 +36,44 @@ export default function SupplierScreeningPanel() {
   const [error,     setError]     = useState(null);
   const [expanded,  setExpanded]  = useState(null);
   const fileInputRef = useRef(null);
+  // Screening runs in the background and keeps its last result (Dec 26, 2026): show it on arrival, poll while running.
+  const [job, setJob] = useState(null);           // {done, total} while a run is going
+  const [last, setLast] = useState(null);         // {at, source} of the result shown
+  const pollRef = useRef(null);
+  const authHeaders = () => {
+    const token = localStorage.getItem("access_token") || localStorage.getItem("token") || sessionStorage.getItem("access_token") || sessionStorage.getItem("token") || "";
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  };
+  const loadLast = useCallback(async (quiet = false) => {
+    try {
+      const res = await fetch(`${API_BASE}/api/supplier-screening/last`, { headers: authHeaders() });
+      const data = await res.json().catch(() => ({}));
+      if (data.status === "running") {
+        setLoading(true); setJob({ done: data.done || 0, total: data.total || 0 });
+        pollRef.current = setTimeout(() => loadLast(true), 3000);
+      } else if (data.status === "done") {
+        setLoading(false); setJob(null); setError(null);
+        setResults(data.results || []); setSummary(data.summary || null); setSkipped(data.skipped || []);
+        setLast({ at: data.finished_at, source: data.source });
+      } else if (data.status === "error" || data.status === "interrupted") {
+        setLoading(false); setJob(null); setError(data.error || "Screening failed.");
+      } else if (!quiet) {
+        setLoading(false); setJob(null);
+      }
+    } catch {
+      if (quiet) pollRef.current = setTimeout(() => loadLast(true), 5000);
+    }
+  }, []);
+  useEffect(() => { loadLast(); return () => clearTimeout(pollRef.current); }, [loadLast]);
+  const started = (data, res) => {
+    if (res.status === 202 && data.status === "running") {
+      setJob({ done: 0, total: data.total || 0 });
+      clearTimeout(pollRef.current);
+      pollRef.current = setTimeout(() => loadLast(true), 3000);
+      return true;
+    }
+    return false;
+  };
 
   const handleFileChange = (e) => {
     const f = e.target.files?.[0];
@@ -81,19 +119,15 @@ export default function SupplierScreeningPanel() {
         body: formData,
       });
 
-      const data = await res.json();
-      if (data.status === "success") {
-        setResults(data.results);
-        setSummary(data.summary);
-      } else {
-        setError(data.error || "Screening failed.");
-      }
+      const data = await res.json().catch(() => ({}));
+      if (started(data, res)) return;                  // the poll ends the loading state
+      setError(data.error || "Screening failed.");
+      setLoading(false);
     } catch (e) {
       setError("Could not reach the screening service.");
-    } finally {
       setLoading(false);
     }
-  }, [file]);
+  }, [file, loadLast]);
 
   // Screen the suppliers already in the loaded network, no CSV needed (Dec 20, 2026 UI pass, item 46).
   const [skipped, setSkipped] = useState([]);
@@ -105,14 +139,14 @@ export default function SupplierScreeningPanel() {
         method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: "{}",
       });
       const data = await res.json().catch(() => ({}));
-      if (data.status === "success") { setResults(data.results); setSummary(data.summary); setSkipped(data.skipped || []); }
-      else setError(data.error || (res.status === 402 ? "Supplier screening needs an Enterprise plan." : "Screening failed."));
+      if (started(data, res)) return;
+      setError(data.error || (res.status === 402 ? "Supplier screening needs an Enterprise plan." : "Screening failed."));
+      setLoading(false);
     } catch {
       setError("Could not reach the screening service.");
-    } finally {
       setLoading(false);
     }
-  }, []);
+  }, [loadLast]);
 
   const S = {
     wrap: { background: "rgba(2,6,23,0.5)", border: "0.5px solid rgba(148,163,184,0.15)", borderRadius: 12, overflow: "hidden" },
@@ -210,7 +244,7 @@ export default function SupplierScreeningPanel() {
             }} />
             <style>{`@keyframes forc-ssp-spin { to { transform: rotate(360deg); } }`}</style>
             <div style={{ fontSize: 14, color: "#94A3B8" }}>
-              Screening suppliers against UFLPA, State Dept, and corridor risk. This takes about 15 seconds a supplier.
+              Screening suppliers against UFLPA, State Dept, and corridor risk{job && job.total ? `: ${job.done} of ${job.total} done` : ""}. A new country takes about 15 seconds; one screened in the last 7 days is quick. You can leave this page; the result is kept.
             </div>
           </div>
         )}
@@ -230,7 +264,7 @@ export default function SupplierScreeningPanel() {
             )}
             <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap" }}>
               <div style={{ fontSize: 14, padding: "6px 12px", borderRadius: 20, background: "rgba(148,163,184,0.1)", color: "#94A3B8", fontWeight: 500 }}>
-                {summary.total_screened} screened
+                {summary.total_screened} screened{last && last.at ? ` · ${last.source === "upload" ? "uploaded list" : "your network"}, ${new Date(last.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}
               </div>
               {summary.uflpa_flagged > 0 && (
                 <div style={{ fontSize: 14, padding: "6px 12px", borderRadius: 20, background: "rgba(239,68,68,0.15)", color: "#f87171", fontWeight: 600 }}>

@@ -1802,12 +1802,17 @@ export default function ControlTower({
   };
 
   const goToBilling = () => setActiveView("billing");
+  // Narrow windows (under 900 px): the sidebar hides behind a Menu button and slides in over the page (Dec 26, 2026).
+  const [navOpen, setNavOpen] = useState(false);
 
   return (
     <div className="flex h-screen font-sans overflow-hidden" style={{ background: "radial-gradient(circle at top left, #0B3D2E 0, #020617 40%, #020617 100%)" }}>
 
       {/* ── Sidebar ── */}
-      <aside className="w-64 bg-[#0a2e22] text-white p-6 space-y-6 h-screen overflow-y-auto">
+      <style>{`.forc-menu-btn{display:none} @media (max-width: 899px){ .forc-aside{position:fixed;left:0;top:0;z-index:60;transform:translateX(-100%);transition:transform .2s ease;box-shadow:8px 0 24px rgba(0,0,0,.45)} .forc-aside.forc-open{transform:none} .forc-menu-btn{display:inline-flex} .forc-scrim{display:block} } .forc-scrim{display:none}`}</style>
+      {navOpen ? <div className="forc-scrim" onClick={() => setNavOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 55, background: "rgba(0,0,0,.4)" }} /> : null}
+      <aside className={`forc-aside w-64 bg-[#0a2e22] text-white p-6 space-y-6 h-screen overflow-y-auto${navOpen ? " forc-open" : ""}`}
+             onClick={(e) => { if (e.target.closest && e.target.closest("a,button")) setNavOpen(false); }}>
         <div className="flex items-center justify-center mb-4">
           <img src="/logo-horizontal-dark.png" alt="FOR-C Logo" className="h-12 w-auto" />
         </div>
@@ -1996,6 +2001,8 @@ export default function ControlTower({
         {/* Sticky header */}
         <div className="sticky top-0 z-10 border-b backdrop-blur" style={{ background: "rgba(2,6,23,0.85)", borderColor: "#123528" }}>
           <div className="flex items-center justify-between px-6 py-3">
+            <button type="button" className="forc-menu-btn items-center rounded-lg border px-2.5 py-1 text-sm mr-3" aria-label="Open the menu"
+                    onClick={() => setNavOpen(true)} style={{ borderColor: "#123528", color: "#E2E8F0" }}>☰ Menu</button>
             <h1 className="text-2xl font-bold" style={{ color: "#9FD63A" }}>{embedded ? "Simulate" : (({ today: "Today", early: "Early Warning", risk: "Risk Intelligence", safetystock: "Safety Stock", simulations: "Simulation History", scenario: "Scenario Library", reports: "Reports", billing: "Billing", admin: "Admin" })[activeView] || "Control Tower")}</h1>
             <button
               onClick={onLogout || (() => {})}
@@ -2160,7 +2167,7 @@ export default function ControlTower({
           {activeView === "dashboard" && (
             <>
               <div className="mb-2 text-lg" style={{ color: "#94A3B8" }}>
-                Welcome back, <strong style={{ color: "#E2E8F0" }}>{(displayName(userName) || "there").split(/\s+/)[0]}</strong> 👋
+                {snapshot ? "Welcome back" : "Welcome"}, <strong style={{ color: "#E2E8F0" }}>{(displayName(userName) || "there").split(/\s+/)[0]}</strong> 👋
               </div>
 
               {scenarioName && (
