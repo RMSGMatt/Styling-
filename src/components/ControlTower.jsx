@@ -2167,7 +2167,7 @@ export default function ControlTower({
           {activeView === "dashboard" && (
             <>
               <div className="mb-2 text-lg" style={{ color: "#94A3B8" }}>
-                {snapshot ? "Welcome back" : "Welcome"}, <strong style={{ color: "#E2E8F0" }}>{(displayName(userName) || "there").split(/\s+/)[0]}</strong> 👋
+                {snapshotState === "none" ? "Welcome" : "Welcome back"}, <strong style={{ color: "#E2E8F0" }}>{(displayName(userName) || "there").split(/\s+/)[0]}</strong> 👋
               </div>
 
               {scenarioName && (
