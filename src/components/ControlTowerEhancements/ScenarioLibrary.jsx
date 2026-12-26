@@ -482,13 +482,20 @@ export default function ScenarioLibrary({ userPlan, getCurrentScenario, onApplyS
   // Row buttons are smaller so Apply, Edit and Del fit on one line (Dec 19, 2026 UI pass).
   const rowBase = "inline-flex items-center justify-center rounded-lg px-2.5 py-1.5 text-xs font-semibold transition active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed";
 
-  const activeScenarioLoaded = (() => {
+  // A stored baseline (no disruptions, adjustments or layers) is not a scenario: the badge said "Active scenario loaded"
+  // with nothing on (Dec 26, 2026).
+  const activeScenario = (() => {
     try {
-      return !!getCurrentScenario?.();
+      const sc = getCurrentScenario?.();
+      if (!sc || typeof sc !== "object") return null;
+      const on = ["disruptionScenarios", "demandAdjustments", "laneAdjustments", "inventoryPolicies", "layers"].some((k) => Array.isArray(sc[k]) && sc[k].length)
+        || !!sc?.meta?.sampleDir;
+      return on ? sc : null;
     } catch {
-      return false;
+      return null;
     }
   })();
+  const activeScenarioLoaded = !!activeScenario;
 
   return (
     <div className="w-full">
@@ -512,7 +519,7 @@ export default function ScenarioLibrary({ userPlan, getCurrentScenario, onApplyS
 
               {activeScenarioLoaded ? (
                 <span className="text-[11px] px-2 py-1 rounded-full border border-emerald-800/60 bg-emerald-950/30 text-emerald-200">
-                  Active scenario loaded
+                  Active scenario: {activeScenario?.name || "unnamed"}
                 </span>
               ) : (
                 <span className="text-[11px] px-2 py-1 rounded-full border border-emerald-900/30 bg-[#020617] text-slate-300">
@@ -625,7 +632,9 @@ export default function ScenarioLibrary({ userPlan, getCurrentScenario, onApplyS
           <div className="divide-y divide-emerald-900/30 bg-[#020617]">
             {filtered.length === 0 ? (
               <div className="p-4 text-sm text-slate-300">
-                No scenarios found. Try clearing filters or saving your current scenario.
+                {scenarios.length === 0
+                  ? "No saved scenarios yet. To make one, open a decision on Today and choose Test it in Simulate, or build one in Simulate's Scenario Builder, then come back and choose Save Current."
+                  : "No scenarios match. Try clearing filters."}
               </div>
             ) : (
               filtered.map((s) => (

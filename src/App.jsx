@@ -698,6 +698,7 @@ export default function App() {
 
         setUserPlan(planFromDb);
         setUserRole(roleFromDb);
+        try { localStorage.setItem("plan", planFromDb); } catch { /* storage unavailable */ }
 
         // Pro+ only: fetch remote history and merge with local
         if (isProPlusPlan(planFromDb)) {
@@ -2431,7 +2432,12 @@ setSimulationHistory((prev) => {
         // - bulk corridor gate: { error: "upgrade_required", limit: "bulk_corridor" }
         // Map all of these to the right tier label for the modal.
         const limit = data?.limit;
+        // A free account hits the plan check before the size check, which said "requires pro" for a network that
+        // needs Enterprise (Dec 26, 2026). Use the size Simulate loaded to name the right plan.
+        const netSize = (() => { try { return JSON.parse(sessionStorage.getItem("forc_sim_net_size") || "null"); } catch { return null; } })();
+        const bigNet = !!netSize && (netSize.facilities > 5 || netSize.skus > 15);
         const requiredTier =
+          (bigNet && !limit ? ["enterprise"] : null) ||
           data?.required ||
           (limit === "complexity" || limit === "monthly_runs" || limit === "bulk_corridor"
             ? ["enterprise"]
@@ -2445,6 +2451,8 @@ setSimulationHistory((prev) => {
             ? `You've used ${data?.used} of ${data?.max} simulation runs this month.`
             : limit === "bulk_corridor"
             ? "Country Watch List and Best Place to Buy bulk scanning require an Enterprise plan."
+            : bigNet
+            ? `Your network (${netSize.facilities} facilities, ${netSize.skus} SKUs) is larger than the Pro plan covers (5 facilities / 15 SKUs), so it needs Enterprise.`
             : null;
 
         setUpgradeGate({
@@ -2683,6 +2691,7 @@ setSimulationHistory((prev) => {
         if (!me) return;
         setUserPlan(me.plan || "free");
         setUserRole(me.role || "user");
+        try { localStorage.setItem("plan", me.plan || "free"); } catch { /* storage unavailable */ }
       })
       .catch(() => {});
 

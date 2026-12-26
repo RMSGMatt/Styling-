@@ -2136,7 +2136,11 @@ export default function ControlTower({
                 headlines={newsHeadlines}
                 onOpenChain={(id) => openEarlyWarning(id)}
                 onOpenDashboard={() => setActiveView("dashboard")}
-                onOpenPlan={switchView ? () => switchView("simulation") : undefined}
+                onOpenPlan={switchView ? (g) => {
+                  // Test it in Simulate starts from the decision, not a blank baseline (Dec 26, 2026).
+                  if (g && g.sim_scenario) applyScenario(g.sim_scenario, g.sim_scenario.name);
+                  else switchView("simulation");
+                } : undefined}
                 onOpenBuffer={() => setActiveView("safetystock")}
                 onOpenBrief={setTodayBrief}
               />

@@ -948,6 +948,18 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
     load(0);
     return () => { live = false; };
   }, [tick]);
+  // What Today shows, kept for the Simulate Verdict so it can say why its dates and dollars differ (Dec 26, 2026).
+  useEffect(() => {
+    if (!res || res.status !== "ok") return;
+    const ds = res.decisions || [];
+    const shorts = ds.map((g) => g.runs_short).filter(Boolean).sort();
+    const h = res.headline || {};
+    try {
+      sessionStorage.setItem("forc_today_glance", JSON.stringify({
+        first_short: shorts[0] || null, likely: h.revenue_likely_max ?? null, max: h.revenue_at_risk_max ?? null, decisions: ds.length,
+      }));
+    } catch { /* storage unavailable */ }
+  }, [res]);
   // Back from Early Warning, the Dashboard or Simulate: reopen the row the side panel was showing (Dec 24, 2026).
   useEffect(() => {
     if (!res || res.status !== "ok" || !res.panel) return;

@@ -1587,6 +1587,14 @@ export default function SimulationDashboard({
   const filesRefSim = useRef(files);
   filesRefSim.current = files;
   const autoLoadedRef = AUTO_LOADED; // module-level so it survives leaving and re-entering the Simulation tab
+  // With the account's network loaded, the page leads with it: the eight file slots fold away and the first-run card
+  // drops the sample and distributor examples to a link (Dec 26, 2026).
+  const [netLoaded, setNetLoaded] = useState(() => !!AUTO_LOADED.current);
+  const [showFiles, setShowFiles] = useState(false);
+  const [showExamples, setShowExamples] = useState(false);
+  // The plan this network needs, shown before the Run button rather than after a click (Dec 26, 2026). Pro covers up
+  // to 5 facilities and 15 SKUs (PRO_MAX_FACILITIES / PRO_MAX_SKUS in the backend); larger networks need Enterprise.
+  const [netSize, setNetSize] = useState(() => { try { return JSON.parse(sessionStorage.getItem("forc_sim_net_size") || "null"); } catch { return null; } });
   const [sampleLoading, setSampleLoading] = useState(false);
   const [sampleError, setSampleError] = useState("");
   // Runs built from a loaded network start from today's stock and open POs (no warm-up). startInfo is the server's
@@ -3005,6 +3013,12 @@ export default function SimulationDashboard({
       setStartInfo({ on: !!useState_, ...(body.summary?.start_state || {}) });
       setNetworkNotes({ distributor: body.summary?.distributor || null, warnings: Array.isArray(body.warnings) ? body.warnings : [] });
       autoLoadedRef.current = true;
+      setNetLoaded(true);
+      if (body.summary && body.summary.facilities != null) {
+        const sz = { facilities: Number(body.summary.facilities) || 0, skus: Number(body.summary.skus) || 0 };
+        setNetSize(sz);
+        try { sessionStorage.setItem("forc_sim_net_size", JSON.stringify(sz)); } catch { /* storage unavailable */ }
+      }
       let fileRows;
       try { fileRows = typeof body.files?.disruptions === "string" ? (Papa.parse(body.files.disruptions.replace(/^\uFEFF/, ""), { header: true, skipEmptyLines: true, transformHeader: (h) => h.replace(/^\uFEFF/, "").trim() }).data || []) : undefined; } catch { fileRows = undefined; }
       const label = opts.label || baselineLabel_(fileRows);
@@ -3119,6 +3133,20 @@ export default function SimulationDashboard({
       ? " Most open PO lines are a month or more past their promise, so this run assumes a normal pipeline instead of your open POs; real cover may be thinner. Upload a current PO file and run again."
       : " Your file has no open POs, so this run assumes a normal pipeline; real cover may be thinner.") : "";
     const subFull = sub + revText + brokerText + baseText + pipeText;
+    // Today and this run answer different questions; say so when the account has Today (Dec 26, 2026). Shown on screen,
+    // not added to exports.
+    const todayNote = (() => {
+      let g = null;
+      try { g = JSON.parse(sessionStorage.getItem("forc_today_glance") || "null"); } catch { g = null; }
+      if (!g || !g.decisions || !scorecard?.ok || d0) return "";   // baselines only: a scenario run has its own comparison
+      if (d1 && g.first_short && String(d1).slice(0, 10) < String(g.first_short).slice(0, 10)) return "";   // the run is earlier: nothing to explain
+      const usd = (v) => (v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
+      const rv = g.likely > 0 ? ` and ${usd(g.likely)} likely at risk` : g.max > 0 ? ` and up to ${usd(g.max)} at risk` : "";
+      const nAssumed = (startInfo && startInfo.on && startInfo.used && (startInfo.assumed_parts || []).length) || 0;
+      return `Why this differs from Today: Today shows plants short${g.first_short ? ` from ${fmt(g.first_short)}` : ""}${rv}, at quoted lead times. ` +
+        `This run dates when customers feel it, which comes later, and counts revenue only on customer shipments it misses` +
+        `${nAssumed ? `; it also assumed a normal pipeline for ${nAssumed} part${nAssumed === 1 ? "" : "s"} with no open POs` : ""}.`;
+    })();
     const clock = computeClock(clockLevers, clockDate(scorecard?.first_shortage_date, scorecard?.plant_need_by, scorecard?.disruption_start), scorecard?.disruption_start);
     // Exports are titled with the run on screen, not the Run name box, which holds the name for the NEXT run: a layered
     // run printed as "Baseline Dec 21" because that was in the box (Dec 21, 2026, item 60).
@@ -3147,6 +3175,7 @@ export default function SimulationDashboard({
           })()}
           <h3 className="text-2xl font-semibold tracking-tight text-slate-50">{headline}</h3>
           <p className="text-sm text-slate-300 mt-2 max-w-3xl leading-6">{subFull}</p>
+          {todayNote ? <p className="text-xs text-slate-400 mt-2 max-w-3xl leading-5" data-testid="verdict-today-note">{todayNote}</p> : null}
         </div>
         {scorecard?.ok && (
           <DecisionClock firstShortageDate={scorecard?.first_shortage_date} disruptionStart={scorecard?.disruption_start} sku={scorecard?.first_shortage_sku} facility={scorecard?.first_shortage_facility} levers={clockLevers} setLevers={setClockLevers} plantNeedBy={scorecard?.plant_need_by}
@@ -3174,6 +3203,23 @@ export default function SimulationDashboard({
   };
 
   const renderTabContent = () => {
+    if (!hasNarrativeRun && netLoaded && !showExamples) {
+      return (
+        <div className="flex flex-col items-center justify-center py-20 gap-4" data-testid="first-run-network">
+          <div className="text-center">
+            <p className="text-slate-200 font-semibold text-base mb-2">Your network is loaded</p>
+            <p className="text-slate-400 text-sm max-w-md leading-relaxed">Run it as it is to see where it runs short with no disruption, or open a decision on Today and choose Test it in Simulate to run that decision.</p>
+          </div>
+          <button type="button" onClick={() => loadNetwork()} disabled={sampleLoading || isRunning}
+            className="rounded-md px-5 py-2.5 text-sm font-semibold disabled:opacity-50" style={{ background: "#9FD63A", color: "#0B1220" }}>
+            {sampleLoading || isRunning || pendingSample ? "Running" : "Simulate my network"}
+          </button>
+          <button type="button" onClick={() => setShowExamples(true)} className="text-xs text-slate-400 underline hover:text-slate-200">Try an example network instead</button>
+          {sampleError && <p className="text-xs text-amber-300 max-w-md text-center">{sampleError}</p>}
+          {healthIssues.map((m) => <p key={m} className="text-xs text-amber-300 max-w-md text-center">{m}</p>)}
+        </div>
+      );
+    }
     if (!hasNarrativeRun) {
       return (
         <div className="flex flex-col items-center justify-center py-24 gap-4">
@@ -3285,9 +3331,19 @@ export default function SimulationDashboard({
             <div className={`${embedded ? "xl:col-span-2" : "lg:col-span-2"} min-w-0 rounded-2xl p-4 border`} style={{ background: "linear-gradient(150deg, rgba(18,23,30,0.98), rgba(12,15,20,0.98))", borderColor: "#1E2733" }}>
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-sm font-semibold text-slate-50">📂 Simulation Inputs</h2>
-                <button type="button" onClick={() => { ["demand", "disruptions", "locations", "processes", "bom", "locationMaterials", "lanes", "unitCosts"].forEach((key) => handleFileChange(key, null)); }} className="px-2.5 py-1 rounded-md text-[11px] font-semibold border transition" style={{ borderColor: "#2A3542", color: "#E2E8F0", backgroundColor: "rgba(2, 6, 23, 0.45)" }}>Clear All</button>
+                {netLoaded && !showFiles ? (
+                  <button type="button" onClick={() => setShowFiles(true)} className="px-2.5 py-1 rounded-md text-[11px] font-semibold border transition" style={{ borderColor: "#2A3542", color: "#E2E8F0", backgroundColor: "rgba(2, 6, 23, 0.45)" }}>Show files</button>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    {netLoaded && <button type="button" onClick={() => setShowFiles(false)} className="px-2.5 py-1 rounded-md text-[11px] font-semibold border transition" style={{ borderColor: "#2A3542", color: "#E2E8F0", backgroundColor: "rgba(2, 6, 23, 0.45)" }}>Hide files</button>}
+                    <button type="button" onClick={() => { autoLoadedRef.current = false; setNetLoaded(false); ["demand", "disruptions", "locations", "processes", "bom", "locationMaterials", "lanes", "unitCosts"].forEach((key) => handleFileChange(key, null)); }} className="px-2.5 py-1 rounded-md text-[11px] font-semibold border transition" style={{ borderColor: "#2A3542", color: "#E2E8F0", backgroundColor: "rgba(2, 6, 23, 0.45)" }}>Clear All</button>
+                  </div>
+                )}
               </div>
               
+              {netLoaded && !showFiles ? (
+                <p className="text-xs text-slate-400 mb-1" data-testid="sim-files-folded">Your network from Control Tower is loaded ({["demand", "disruptions", "locations", "processes", "bom", "locationMaterials", "lanes", "unitCosts"].filter((k) => files[k]).length} files). Show files to check or replace them.</p>
+              ) : (<>
                 <a href="/forc-sample-data.zip" download className="flex items-center justify-center gap-2 w-full py-2 rounded-xl text-xs font-semibold border transition mb-3" style={{ borderColor: "#2EC4A6", color: "#2EC4A6", background: "rgba(46,196,166,0.07)" }}>📦 Download Sample Data</a>
 
               <div
@@ -3335,7 +3391,7 @@ export default function SimulationDashboard({
                       <span className="text-[11px]" style={{ color: files[key] ? "#9CF700" : "#94a3b8", fontWeight: files[key] ? "500" : "400" }}>{files[key] ? `✓ ${files[key].name}` : "No file selected"}</span>
                     </div>
                     <div className="flex items-center gap-1">
-                      <input key={`upload-${key}-${files[key]?.name || "empty"}`} id={`upload-${key}`} type="file" accept=".csv" onChange={(e) => { autoLoadedRef.current = false; return handleFileChange(key, e.target.files[0]); }} className="hidden" />
+                      <input key={`upload-${key}-${files[key]?.name || "empty"}`} id={`upload-${key}`} type="file" accept=".csv" onChange={(e) => { autoLoadedRef.current = false; setNetLoaded(false); return handleFileChange(key, e.target.files[0]); }} className="hidden" />
                       <label htmlFor={`upload-${key}`} className="cursor-pointer px-3 py-1 rounded-md text-[11px] border text-slate-200 hover:bg-slate-800/70 transition" style={{ borderColor: "#2A3542", backgroundColor: "rgba(2,6,23,0.55)" }}>Upload</label>
                       {files[key] ? <button type="button" onClick={() => handleFileChange(key, null)} className="h-7 w-7 rounded-md text-[12px] font-bold border transition" style={{ borderColor: "rgba(248,113,113,0.45)", color: "#fca5a5", backgroundColor: "rgba(127,29,29,0.18)" }} title={`Clear ${label}`}>×</button> : null}
                     </div>
@@ -3343,6 +3399,7 @@ export default function SimulationDashboard({
                 ))}
               </div>
               </div>
+              </>)}
               <div className="mt-3">
                 <label htmlFor="run-name-input" className="text-xs text-slate-400 mb-1 block">Run Name (optional)</label>
                 <input id="run-name-input" type="text" value={runName} onChange={(e) => setRunName(e.target.value)} onFocus={(e) => { if (runName && runName === autoRunNameRef.current) e.target.select(); }} placeholder="Name this run (e.g. Taiwan Blockade July)" className="w-full px-3 py-2 rounded-lg text-sm bg-slate-800 border border-slate-600 text-slate-200 placeholder-slate-500 focus:outline-none focus:border-lime-400" />
@@ -3364,6 +3421,23 @@ export default function SimulationDashboard({
                   })()}</span>
                 )}
               </div>
+              {(() => {
+                const plan = String(userPlan || "").toLowerCase();
+                const role = (() => { try { return String(localStorage.getItem("role") || "").toLowerCase(); } catch { return ""; } })();
+                if (!plan || role === "admin" || !netLoaded) return null;
+                const big = !!netSize && (netSize.facilities > 5 || netSize.skus > 15);
+                const need = big ? "Enterprise" : "Pro";
+                if (!(plan === "free" || (big && plan === "pro"))) return null;
+                return (
+                  <div className="mt-3 rounded-lg border px-3 py-2 text-xs text-amber-200" data-testid="sim-plan-note" style={{ borderColor: "rgba(251,191,36,0.55)", background: "rgba(120,53,15,0.18)" }}>
+                    Running this network needs the {need} plan
+                    {big ? ` (${netSize.facilities} facilities and ${netSize.skus} SKUs; Pro covers up to 5 facilities and 15 SKUs)` : ""}.
+                    {" "}You are on {plan === "free" ? "Free" : "Pro"}.{" "}
+                    <button type="button" onClick={() => { try { window.dispatchEvent(new CustomEvent("forc:view", { detail: "billing" })); } catch { /* ignore */ } }}
+                      className="underline font-semibold text-amber-100">See plans</button>
+                  </div>
+                );
+              })()}
               <button
                 onClick={() => { const activeScenario = scenarioData && Object.keys(scenarioData).length > 0 ? scenarioData : null; const nm = effectiveRunName(); if (nm !== runName) setRunName(nm); handleRunSimulationWithScenario(activeScenario, nm); }}
                 disabled={isSimulateDisabled}
