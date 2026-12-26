@@ -173,6 +173,11 @@ export default function AskNetworkCard({ apiBase, examples = [], simulationHisto
         <h2 className="text-lg font-bold" style={{ color: LIME }}>Ask your network</h2>
         {usage && usage.limit > 0 && <span className="text-[11px]" style={{ color: DIM }}>{usage.used} of {usage.limit} questions this month</span>}
         {locked && <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full" style={{ color: aiOff ? MUTED : LIME, border: `1px solid ${aiOff ? "rgba(148,163,184,0.4)" : "rgba(159,214,58,0.4)"}` }}>{aiOff ? "AI off for this account" : "Pro and Enterprise"}</span>}
+        {locked && !aiOff && (
+          // A way forward from the plan lock (Dec 26, 2026, empty-account walk).
+          <button type="button" onClick={() => { try { window.dispatchEvent(new CustomEvent("forc:view", { detail: "billing" })); } catch { /* old browser */ } }}
+                  className="text-[11px] font-semibold underline" style={{ all: "unset", cursor: "pointer", color: LIME, fontSize: 11, fontWeight: 600, textDecoration: "underline" }}>See plans ›</button>
+        )}
       </div>
       {!compact && <p className="text-sm mt-1" style={{ color: MUTED }}>Ask a what-if in plain words. FOR-C builds the scenario, runs it against normal operations and answers from the results.</p>}
 

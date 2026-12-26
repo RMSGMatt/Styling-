@@ -1079,6 +1079,14 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         </div>
       )}
 
+      {res.example_preview ? (
+        // The example network on a free plan shows the full Pro view; say so, and what the account's own data gets (Dec 26, 2026).
+        <div role="note" style={{ ...CARD, padding: "10px 14px", borderColor: "rgba(252,211,77,.45)", fontSize: 13.5, color: TEXT, display: "flex", flexWrap: "wrap", gap: "6px 14px", alignItems: "baseline" }}>
+          <span><b style={{ color: AMBER }}>Example network, Pro view.</b> You are seeing what Pro and Enterprise add: decisions split by upstream supply chain, with revenue at risk, costed options and Early Warning signals. On your own data, the free plan lists parts to order or expedite, without the chain analysis or dollar figures.</span>
+          <button type="button" onClick={() => { try { window.dispatchEvent(new CustomEvent("forc:view", { detail: "billing" })); } catch { /* old browser */ } }}
+                  style={{ all: "unset", cursor: "pointer", color: LIME, fontWeight: 700, textDecoration: "underline" }}>See plans ›</button>
+        </div>
+      ) : null}
       <div id="today-headline" style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
         <div style={{ flex: "1 1 480px" }}>
           <h2 style={{ margin: 0, fontSize: 30, lineHeight: 1.2, color: "#FFFFFF" }}>{title}</h2>
