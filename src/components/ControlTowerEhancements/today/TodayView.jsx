@@ -479,9 +479,9 @@ function CommandTabs({ tabs }) {
   }, [tabs]);
   return (
     <section ref={ref} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <div role="tablist" aria-label="More about your network" style={{ display: "flex", gap: 6, flexWrap: "wrap", borderBottom: "1px solid #22323A", paddingBottom: 8 }}>
+      <div role="tablist" id="today-tabs" aria-label="More about your network" style={{ display: "flex", gap: 6, flexWrap: "wrap", borderBottom: "1px solid #22323A", paddingBottom: 8 }}>
         {tabs.map((t) => (
-          <button key={t.key} type="button" role="tab" aria-selected={cur.key === t.key} onClick={() => pick(t.key)}
+          <button key={t.key} id={`today-tab-${t.key}`} type="button" role="tab" aria-selected={cur.key === t.key} onClick={() => pick(t.key)}
                   style={{ padding: "7px 14px", borderRadius: 999, fontSize: 13.5, cursor: "pointer", fontWeight: cur.key === t.key ? 700 : 500,
                            background: cur.key === t.key ? LIME : "transparent", color: cur.key === t.key ? "#0B1418" : TEXT, border: `1px solid ${cur.key === t.key ? LIME : "#2B3D45"}` }}>
             {t.label}
@@ -867,7 +867,7 @@ function StartCard({ message, onUpload, onLoaded }) {
         <button type="button" disabled={busy} onClick={example} style={{ padding: "11px 16px", borderRadius: 10, background: LIME, color: "#0B1418", fontWeight: 700, border: "none", cursor: "pointer", fontSize: 14 }}>
           {busy ? "Loading the example…" : "Try the example network"}
         </button>
-        <button type="button" onClick={onUpload} style={{ padding: "11px 16px", borderRadius: 10, background: "transparent", color: TEXT, fontWeight: 700, border: "1px solid #2B3D45", cursor: "pointer", fontSize: 14 }}>
+        <button type="button" onClick={() => { try { sessionStorage.setItem("forc_return_today", "1"); } catch { /* storage unavailable */ } onUpload?.(); }} style={{ padding: "11px 16px", borderRadius: 10, background: "transparent", color: TEXT, fontWeight: 700, border: "1px solid #2B3D45", cursor: "pointer", fontSize: 14 }}>
           Upload your files
         </button>
       </div>

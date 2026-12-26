@@ -644,7 +644,7 @@ const TOUR_STEPS_TODAY = [
   { id: "plan", target: "today-plan", position: "bottom", title: "Today's plan",
     body: "The decisions in a few sentences: what runs short, when, and the fix that still works." },
   { id: "table", target: "today-table", position: "top", title: "One row per decision",
-    body: "When it runs short, what waiting costs, the best fix and the date to act by. Click a row to see why, which plants run short and every option with its cost." },
+    body: "When it runs short, what waiting costs, the best fix and the date to act by. Click a row to open its panel: why, which plants run short, every option with its cost, and a what-if to ask." },
   { id: "start", target: "today-start", position: "top", title: "Start",
     body: "Opens a ready draft of the best fix: a request for quote, an expedite request or PO lines, filled from your data. You send it from your own email or ERP." },
   { id: "progress", target: "today-inprogress", position: "top", title: "In progress",
@@ -653,6 +653,15 @@ const TOUR_STEPS_TODAY = [
     body: "Your sites and live incidents sorted by how close they are. Open a row and the map shows its suppliers and plants." },
   { id: "ask", target: "today-ask", position: "top", title: "Ask your network",
     body: "Ask in plain words, such as what happens if a supplier is down for six weeks. FOR-C runs it and answers with dates and revenue." },
+  // The tabbed layout (Dec 25, 2026): these show only when the tabs are on, and the steps above that sit inside a tab are skipped.
+  { id: "tabs", target: "today-tabs", position: "top", title: "More about your network",
+    body: "Under the decisions: what is happening near your sites, network health, country risk, and the tabs below." },
+  { id: "activity", target: "today-tab-activity", position: "top", title: "Activity",
+    body: "What you have acted on waits here with its owner and expected date, and closes by itself when your next upload shows it done. Weekly status turns the week into one page to send on." },
+  { id: "supply", target: "today-tab-supply", position: "top", title: "Supply base",
+    body: "For the quarters ahead: single sources, chokepoints and buffers at their floor, with the moves that fix them." },
+  { id: "tabask", target: "today-tab-ask", position: "top", title: "Ask your network",
+    body: "Ask in plain words, such as what happens if lead times slip four more weeks. FOR-C runs it and answers with dates and revenue." },
 ];
 
 const TOUR_STEPS_CONTROL_TOWER = [
@@ -1479,19 +1488,30 @@ export default function ControlTower({
   const [showSnapshotCard, setShowSnapshotCard] = useState(false);
   const [moreMetrics, setMoreMetrics] = useState(false);
   const [showSuppliers, setShowSuppliers] = useState(false); // per-supplier table under Network health
+  const [snapshotTry, setSnapshotTry] = useState(0);
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
+    // Only the server's own "none" means no network. A failed request (server waking or restarting) keeps
+    // "Connecting…" and tries again every 5 seconds for 90 seconds, then offers Retry, so an account with data
+    // is never shown the upload card by mistake (Dec 25, 2026).
+    let cancelled = false, timer = null;
+    const started = Date.now();
+    setSnapshotState("loading");
+    const attempt = async () => {
+      let res = null, body = {};
       try {
         const token = localStorage.getItem("token") || localStorage.getItem("access_token") || "";
-        const res = await fetch(`${API_BASE_CT}/api/network-snapshot`, { headers: { Authorization: `Bearer ${token}` } });
-        const body = await res.json().catch(() => ({}));
-        if (cancelled) return;
-        if (res.ok && body.status === "ok") { setSnapshot(body); setSnapshotState("ready"); } else { setSnapshot(null); setSnapshotState("none"); }
-      } catch { if (!cancelled) setSnapshotState("none"); }
-    })();
-    return () => { cancelled = true; };
-  }, [API_BASE_CT]);
+        res = await fetch(`${API_BASE_CT}/api/network-snapshot`, { headers: { Authorization: `Bearer ${token}` } });
+        body = await res.json().catch(() => ({}));
+      } catch { res = null; }
+      if (cancelled) return;
+      if (res && res.ok && body.status === "ok") { setSnapshot(body); setSnapshotState("ready"); return; }
+      if (res && res.ok && body.status === "none") { setSnapshot(null); setSnapshotState("none"); return; }
+      if (Date.now() - started < 90000) timer = setTimeout(attempt, 5000);
+      else setSnapshotState("unreachable");
+    };
+    attempt();
+    return () => { cancelled = true; if (timer) clearTimeout(timer); };
+  }, [API_BASE_CT, snapshotTry]);
   const removeSnapshot = async () => {
     // Removing the network deletes everything stored with it, not just the data files.
     if (!window.confirm("Remove your network? This also deletes your decision briefs, Safety Stock proposals and accepted targets, Cost settings and part mapping. Your simulation runs stay in Simulation History.")) return;
@@ -2170,8 +2190,20 @@ export default function ControlTower({
                   Connecting to your network data. The server can take up to a minute to wake up.
                 </div>
               )}
-              {snapshotState !== "loading" && (!snapshot || showSnapshotCard) && (
-                <SnapshotDataCard apiBase={API_BASE_CT} onCancel={snapshot ? () => setShowSnapshotCard(false) : null} onLoaded={(body) => { setSnapshot(body); setSnapshotState("ready"); setShowSnapshotCard(false); }} />
+              {snapshotState === "unreachable" && (
+                <div className="mb-4 rounded-xl px-4 py-3 text-sm flex flex-wrap items-center gap-3" style={{ background: "#111B21", border: "1px solid #1f3a2e", color: "#94A3B8" }} data-testid="snapshot-unreachable">
+                  Could not reach the server to load your network data. Your data is safe; this is a connection problem.
+                  <button type="button" onClick={() => setSnapshotTry((n) => n + 1)} className="px-3 py-1 rounded-lg text-sm font-semibold border" style={{ borderColor: "rgba(159,214,58,0.35)", color: "#9FD63A" }}>Retry</button>
+                </div>
+              )}
+              {(snapshotState === "none" || snapshotState === "ready") && (!snapshot || showSnapshotCard) && (
+                <SnapshotDataCard apiBase={API_BASE_CT} onCancel={snapshot ? () => setShowSnapshotCard(false) : null} onLoaded={(body) => {
+                  setSnapshot(body); setSnapshotState("ready"); setShowSnapshotCard(false);
+                  // Sent here by Today's "Upload your files": back to Today once the data is in (Dec 25, 2026).
+                  let back = false;
+                  try { back = sessionStorage.getItem("forc_return_today") === "1"; sessionStorage.removeItem("forc_return_today"); } catch { /* storage unavailable */ }
+                  if (back && todayOn) setActiveView("today");
+                }} />
               )}
               {snapshot && showSnapshotCard && <IngestKeysCard apiBase={API_BASE_CT} />}
 
@@ -2399,7 +2431,7 @@ export default function ControlTower({
                     </>
                   ) : (
                     <div className="rounded-xl border p-4 text-sm" style={{ background: "#111B21", borderColor: "#1f3a2e", color: "#64748B" }}>
-                      {snapshotState === "loading" ? "Loading your sites…" : "Load the example network or upload your exports to see which sites are at risk."}
+                      {snapshotState === "loading" ? "Loading your sites…" : snapshotState === "unreachable" ? "Could not reach the server; use Retry above." : "Load the example network or upload your exports to see which sites are at risk."}
                     </div>
                   )}
                 </div>
