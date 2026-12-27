@@ -6,7 +6,8 @@
 // Never auto-pushes to simulation, procurement directors must approve.
 // Provides audit trail of trigger events.
 // ─────────────────────────────────────────────────────────────────────────────
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { getApiBase } from "../../../config/apiBase";
 import { getRiskBand } from "./riskScoreEngine";
 import { SCENARIO_CONFIG } from "./scenarioConfig";
 import BriefButton from "../briefs/BriefButton";
@@ -53,7 +54,7 @@ function ConvergenceIndicator({ count, required, total }) {
 }
 
 // ── Trigger card ──────────────────────────────────────────────────────────────
-function TriggerCard({ trigger, onLaunch, onDismiss, dismissed, commodity, onOpenBrief }) {
+function TriggerCard({ trigger, onLaunch, onDismiss, dismissed, commodity, onOpenBrief, todayRows = [], onOpenToday }) {
   const [expanded, setExpanded] = useState(false);
   const config = SCENARIO_CONFIG[trigger.scenario];
   if (!config) return null;
@@ -95,6 +96,19 @@ function TriggerCard({ trigger, onLaunch, onDismiss, dismissed, commodity, onOpe
             Signal: {Math.round(trigger.signalValue * 100)} / threshold: {Math.round(trigger.threshold * 100)}
           </span>
         </div>
+        {/* The same event as Today's decisions in this commodity, linked (Dec 26, 2026). */}
+        {todayRows.length > 0 && (
+          <div style={{ marginTop: 6, fontSize: 13, color: "#CBD5E1" }} data-testid="trigger-on-today">
+            On Today:{" "}
+            {todayRows.map((r, i) => (
+              <span key={r.id}>
+                {i ? ", " : ""}
+                <button type="button" onClick={(e) => { e.stopPropagation(); onOpenToday && onOpenToday(r); }}
+                        style={{ all: "unset", cursor: "pointer", color: "#9FD63A", textDecoration: "underline" }}>{r.label}</button>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Expanded detail */}
@@ -194,18 +208,30 @@ function EmptyState() {
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
-export default function TriggerQueue({ triggers, onLaunchScenario, commodity }) {
-  const [dismissed, setDismissed] = useState([]);
+export default function TriggerQueue({ triggers, onLaunchScenario, commodity, todayRows = [], onOpenToday }) {
+  // Dismissals and approvals are saved with who and when (Dec 26, 2026); a dismissal used to live only in this page.
+  const [dismissedRows, setDismissedRows] = useState([]);
+  const dismissed = dismissedRows.map((d) => d.scenario);
+  const tok = () => localStorage.getItem("token") || localStorage.getItem("access_token") || "";
+  const loadLog = () => fetch(`${getApiBase()}/api/risk/trigger-log?commodity=${encodeURIComponent(commodity || "")}`, { headers: { Authorization: `Bearer ${tok()}` } })
+    .then((r) => r.json()).then((b) => { if (b?.status === "ok") setDismissedRows(b.dismissed || []); }).catch(() => {});
+  useEffect(() => { loadLog(); }, [commodity]); // eslint-disable-line react-hooks/exhaustive-deps
+  const logAction = (scenario, action) => fetch(`${getApiBase()}/api/risk/trigger-log`, {
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok()}` },
+    body: JSON.stringify({ commodity: commodity || "", scenario, action }),
+  }).then((r) => r.json()).then((b) => { if (b?.status === "ok") setDismissedRows(b.dismissed || []); }).catch(() => {});
   const [openBrief, setOpenBrief] = useState(null);
 
   const triggered = triggers.filter((t) => t.status === "triggered" && !dismissed.includes(t.scenario));
   const watching  = triggers.filter((t) => t.status === "watch"     && !dismissed.includes(t.scenario));
 
   function handleDismiss(scenarioKey) {
-    setDismissed((d) => [...d, scenarioKey]);
+    setDismissedRows((d) => [...d, { scenario: scenarioKey, by: "you", at: new Date().toISOString() }]);
+    logAction(scenarioKey, "dismiss");
   }
 
   function handleLaunch(scenarioKey, params) {
+    logAction(scenarioKey, "approve");
     if (onLaunchScenario) {
       onLaunchScenario({ scenario: scenarioKey, params });
     }
@@ -258,6 +284,8 @@ export default function TriggerQueue({ triggers, onLaunchScenario, commodity }) 
                     dismissed={dismissed}
                     commodity={commodity}
                     onOpenBrief={setOpenBrief}
+                    todayRows={todayRows}
+                    onOpenToday={onOpenToday}
                   />
                 ))}
             </div>
@@ -280,6 +308,8 @@ export default function TriggerQueue({ triggers, onLaunchScenario, commodity }) 
                     dismissed={dismissed}
                     commodity={commodity}
                     onOpenBrief={setOpenBrief}
+                    todayRows={todayRows}
+                    onOpenToday={onOpenToday}
                   />
                 ))}
             </div>
@@ -297,7 +327,17 @@ export default function TriggerQueue({ triggers, onLaunchScenario, commodity }) 
         color:    "#94A3B8",
         lineHeight: 1.6,
       }}>
-        <strong>Audit trail:</strong> All trigger events, approvals, and dismissals are logged with timestamp and user. Enterprise plan includes full trigger history export.
+        {dismissedRows.length > 0 && (
+          <div style={{ marginBottom: 8 }} data-testid="trigger-dismissed">
+            {dismissedRows.map((d) => (
+              <div key={d.scenario}>
+                Dismissed: {(SCENARIO_CONFIG[d.scenario] || {}).label || d.scenario}, by {d.by}{d.at ? ` on ${new Date(d.at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}.{" "}
+                <button type="button" onClick={() => logAction(d.scenario, "restore")} style={{ all: "unset", cursor: "pointer", color: "#9FD63A", textDecoration: "underline" }}>Restore</button>
+              </div>
+            ))}
+          </div>
+        )}
+        <strong>Record:</strong> each approval, dismissal and restore is saved with who did it and when.
       </div>
       {openBrief && <BriefView briefId={openBrief} onClose={() => setOpenBrief(null)} />}
     </div>

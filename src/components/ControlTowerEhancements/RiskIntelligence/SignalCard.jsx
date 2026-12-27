@@ -157,7 +157,7 @@ export default function SignalCard({ signalKey, value, detailData, isLive = fals
                   border: "0.5px solid rgba(74,222,128,0.4)",
                   letterSpacing: "0.03em",
                 }}
-                title="This signal is pulled from a real, live public data source, not the sample/mock values the rest of this commodity currently uses."
+                title="From a live public data source, read each time the page loads."
               >
                 LIVE
               </span>
@@ -174,7 +174,7 @@ export default function SignalCard({ signalKey, value, detailData, isLive = fals
                   border: "0.5px solid rgba(96,165,250,0.4)",
                   letterSpacing: "0.03em",
                 }}
-                title={`No reliable free live source exists for this signal, investigated and confirmed (2026-08-15). Set from analyst judgment, reviewed periodically against real quarterly earnings/investor commentary${lastAnalystReview ? `, last reviewed ${lastAnalystReview}` : ""}. Not automated, not stale, a deliberate, periodically-checked estimate.`}
+                title={`No live public source exists for this signal, so an analyst sets it from company results and industry reports${lastAnalystReview ? `. Last reviewed ${lastAnalystReview}` : ""}.`}
               >
                 ANALYST EST.
               </span>

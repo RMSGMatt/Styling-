@@ -12,7 +12,7 @@ import CorridorRiskPanel    from "./CorridorRiskPanel";
 import BestPlaceToBuyPanel  from "./BestPlaceToBuyPanel";
 import CountryWatchListPanel from "./CountryWatchListPanel";
 import SupplierScreeningPanel from "./SupplierScreeningPanel";
-import { launchScenarioToSimulation } from "./riskScoreEngine";
+import { launchScenarioToSimulation, getRiskBand, riskLabel100 } from "./riskScoreEngine";
 import { MOCK_SIGNAL_DETAIL, MOCK_LITHIUM_SIGNAL_DETAIL, MOCK_RARE_EARTH_SIGNAL_DETAIL, MOCK_STEEL_ALUMINUM_SIGNAL_DETAIL, MOCK_RESINS_SIGNAL_DETAIL, MOCK_RUBBER_SIGNAL_DETAIL, MOCK_TUNGSTEN_SIGNAL_DETAIL, MOCK_GASES_SIGNAL_DETAIL, API_BASE } from "./signalSources";
 import RiskScoreHistoryChart from "./RiskScoreHistoryChart";
 import SignalContributionWaterfall from "./SignalContributionWaterfall";
@@ -20,6 +20,8 @@ import CommoditySelector from "./CommoditySelector";
 import { COMMODITY_REGISTRY } from "./commodityRegistry";
 import { buildSnapshotRawSignals } from "./liveSignals";
 import { fetchServerProfiles, signalSetsFromProfile } from "./serverProfiles";
+import { getApiBase } from "../../../config/apiBase";
+import { setReturn } from "../today/returnToRow";
 
 // ── Tab config ────────────────────────────────────────────────────────────────
 // Three real, distinct kinds of tab, grouped for a two-level nav -
@@ -95,11 +97,12 @@ const TABS = [
     {
     key:         "supplierlist",
     label:       "Supplier Screening",
-    badge:       "AI",
-    badgeColor:  "#185FA5",
-    badgeBg:     "#E6F1FB",
-    badgeBorder: "#85B7EB",
-    description: "Upload and screen your actual supplier list",
+    // A list check against the UFLPA Entity List, not AI (Dec 26, 2026).
+    badge:       "List check",
+    badgeColor:  "#5F5E5A",
+    badgeBg:     "rgba(148,163,184,0.1)",
+    badgeBorder: "#B4B2A9",
+    description: "Screen your suppliers against the UFLPA Entity List",
     group:       "tools",
   },
     {
@@ -115,7 +118,10 @@ function SummaryBar({ scoreResult, lastUpdated }) {
   if (!scoreResult) return null;
 
   const { riskScore, summary } = scoreResult;
-  const band = riskScore.band;
+  // One band scale on every page (Dec 26, 2026): the shown 0-100 number decides the word, the same cut-offs as
+  // Network health, Parts at risk and the signal panels (35 / 60 / 80). 80 read HIGH here and CRITICAL there.
+  const band = getRiskBand((Number(riskScore.score) || 0) / 100);
+  const word = (v) => { const l = riskLabel100(Math.round(Number(v) || 0)); return l.charAt(0) + l.slice(1).toLowerCase(); };
 
   return (
     <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 20 }}>
@@ -145,13 +151,13 @@ function SummaryBar({ scoreResult, lastUpdated }) {
           <div>
             <div style={{ fontSize: 11, color: "#94A3B8" }}>Current</div>
             <div style={{ fontSize: 14, fontWeight: 500, color: "#E2E8F0" }}>
-              {Math.round(riskScore.current.score)} ({riskScore.current.band.label})
+              {Math.round(riskScore.current.score)} ({word(riskScore.current.score)})
             </div>
           </div>
           <div>
             <div style={{ fontSize: 11, color: "#94A3B8" }}>Future</div>
             <div style={{ fontSize: 14, fontWeight: 500, color: "#E2E8F0" }}>
-              {Math.round(riskScore.future.score)} ({riskScore.future.band.label})
+              {Math.round(riskScore.future.score)} ({word(riskScore.future.score)})
             </div>
           </div>
         </div>
@@ -280,6 +286,16 @@ export default function RiskIntelligenceView({ switchView, initialTab, initialCo
     if (firstTabInGroup) setActiveTab(firstTabInGroup.key);
   };
   const [forwardSignals,    setForwardSignals]    = useState(null);
+  // Which of the account's parts sit in each commodity, and Today's decisions on them (Dec 26, 2026): the page never
+  // said which parts a commodity hits, and the Scenario queue repeated Today's decisions without a link.
+  const [netParts, setNetParts] = useState(null);
+  const [todayDecisions, setTodayDecisions] = useState([]);
+  useEffect(() => {
+    const tk = localStorage.getItem("token") || localStorage.getItem("access_token") || "";
+    const hd = { headers: { Authorization: `Bearer ${tk}` } };
+    fetch(`${getApiBase()}/api/network-parts`, hd).then((r) => r.json()).then((b) => { if (b?.status === "ok") setNetParts(b.skus || []); }).catch(() => {});
+    fetch(`${getApiBase()}/api/today?cached=1`, hd).then((r) => r.json()).then((b) => { if (b?.status === "ok") setTodayDecisions(b.decisions || []); }).catch(() => {});
+  }, []);
 
   const [liveSignalKeys,    setLiveSignalKeys]    = useState([]);
   // No reliable free live source exists for this signal, Murata, TDK,
@@ -519,6 +535,16 @@ export default function RiskIntelligenceView({ switchView, initialTab, initialCo
     ? Math.round(((allVisibleSignalKeys.length - uncoveredSignalKeys.length) / allVisibleSignalKeys.length) * 100)
     : 0;
 
+  const myParts = (netParts || []).filter((x) => x.commodity === selectedCommodity).map((x) => String(x.sku));
+  const myPartSet = new Set(myParts.map((x) => x.toUpperCase()));
+  const shortDay = (d) => (d ? new Date(`${String(d).slice(0, 10)}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "");
+  const todayRows = todayDecisions.filter((g) => (g.parts || []).some((p) => myPartSet.has(String(p).toUpperCase())))
+    .map((g) => ({ id: g.id, label: `${g.name || g.title}${g.runs_short ? `, short from ${shortDay(g.runs_short)}` : ""}`, title: g.name || g.title }));
+  const openToday = (r) => {
+    if (r && r.id) setReturn(r.id, r.title);
+    try { window.dispatchEvent(new CustomEvent("forc:view", { detail: "today" })); } catch { /* old browsers */ }
+  };
+
   const detailData = selectedCommodity === "lithium_battery" ? MOCK_LITHIUM_SIGNAL_DETAIL
     : selectedCommodity === "rare_earth_metals" ? MOCK_RARE_EARTH_SIGNAL_DETAIL
     : selectedCommodity === "steel_aluminum" ? MOCK_STEEL_ALUMINUM_SIGNAL_DETAIL
@@ -615,7 +641,7 @@ export default function RiskIntelligenceView({ switchView, initialTab, initialCo
             ? "A standing, commodity-agnostic risk ranking of every tracked country, geopolitical, political, disaster, and chokepoint exposure only."
             : activeTab === "chokepoints"
             ? "Common components traced to the process steps and materials they share, scored on market structure, current supply and policy risk. Mapped to your own parts, with the day each one runs dry if a chokepoint is cut."
-            : "Two-layer predictive risk model. Forward signals identify what's building upstream 3–18 months ahead. Current conditions confirm the regime your network is operating in today."}
+            : "How much supply risk is building in this commodity: what the market shows now, and what leading signals say about the next 3 to 18 months."}
         </p>
         {lastUpdated && activeTab !== "corridor" && activeTab !== "bestplace" && activeTab !== "watchlist" && activeTab !== "supplierlist" && (
           <div style={{ fontSize: 13, color: "#B4B2A9", marginTop: 6 }}>
@@ -632,6 +658,18 @@ export default function RiskIntelligenceView({ switchView, initialTab, initialCo
       {/* Summary bar, hidden on corridor tab */}
       {activeTab !== "corridor" && activeTab !== "bestplace" && activeTab !== "watchlist" && activeTab !== "supplierlist" && !loading && (
         <SummaryBar scoreResult={scoreResult} lastUpdated={lastUpdated} />
+      )}
+      {netParts && (activeGroup === "analysis" || activeGroup === "trends") && (
+        <div style={{ marginTop: -8, marginBottom: 16, fontSize: 14, color: "#CBD5E1" }} data-testid="ri-your-parts">
+          {myParts.length
+            ? <>Your parts in this commodity: <b style={{ color: "#E2E8F0" }}>{myParts.join(", ")}</b>
+                {todayRows.length
+                  ? <> · on Today: {todayRows.map((r, i) => (
+                      <span key={r.id}>{i ? ", " : ""}<button type="button" onClick={() => openToday(r)} style={{ all: "unset", cursor: "pointer", color: "#9FD63A", textDecoration: "underline" }}>{r.label}</button></span>
+                    ))}</>
+                  : " · none on Today"}</>
+            : <>None of your parts are mapped to this commodity. Check the mapping under Parts at risk on Network health.</>}
+        </div>
       )}
 
             {/* Group navigation, top level */}
@@ -726,6 +764,8 @@ export default function RiskIntelligenceView({ switchView, initialTab, initialCo
               triggers={scoreResult.triggers}
               onLaunchScenario={handleLaunchScenario}
               commodity={selectedCommodity}
+              todayRows={todayRows}
+              onOpenToday={openToday}
             />
           )}
         </>
