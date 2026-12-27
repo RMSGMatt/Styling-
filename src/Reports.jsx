@@ -376,12 +376,13 @@ function normalizeRunKpis(selectedRun, live) {
 function MetricCard({ label, value, valueClassName, note }) {
   return (
     <div
-      className="rounded-2xl px-4 py-3 border border-slate-800 bg-slate-900/50"
+      className="rounded-2xl px-4 py-3 border border-slate-800 bg-slate-900/50 min-w-0 overflow-hidden"
     >
       <div className="text-[11px] uppercase tracking-[0.18em] text-slate-400 mb-2">
         {label}
       </div>
-      <div className={`text-[2rem] font-semibold tracking-tight ${valueClassName || "text-white"}`}>
+      {/* Long values (19,090,608, $40,101,397, Not recovered) ran past the card edge: they step down in size (Dec 26, 2026). */}
+      <div className={`${String(value ?? "").length > 11 ? "text-[1.25rem]" : String(value ?? "").length > 8 ? "text-[1.5rem]" : "text-[2rem]"} font-semibold tracking-tight leading-tight break-words ${valueClassName || "text-white"}`}>
         {value}
       </div>
       {note ? <div className="text-[11px] text-slate-500 mt-1 leading-4">{note}</div> : null}
@@ -756,7 +757,7 @@ export default function Reports(props) {
 
                     {/* The Network Resilience Score was removed: a second score used nowhere else in the app (item 48). */}
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5 gap-3">
                       <MetricCard
                         label="On-time delivery"
                         note="Share of demand shipped on the day it was due"
