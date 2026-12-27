@@ -704,6 +704,7 @@ function UsersSection() {
                   <th className="py-3 px-4">Email</th>
                   <th className="py-3 px-4">Plan</th>
                   <th className="py-3 px-4">Role</th>
+                  <th className="py-3 px-4" title="Linked to a Stripe customer. A plan set here, with no Stripe link, shows as managed by FOR-C on Billing.">Stripe</th>
                   <th className="py-3 px-4 w-[240px]">Actions</th>
                 </tr>
               </thead>
@@ -716,6 +717,7 @@ function UsersSection() {
                     </td>
                     <td className="py-3 px-4">{r.plan}</td>
                     <td className="py-3 px-4">{r.role}</td>
+                    <td className="py-3 px-4">{r.stripe ? "Linked" : "No"}</td>
                     <td className="py-3 px-4">
                       <div className="flex flex-wrap gap-2">
                         <Select
@@ -745,7 +747,7 @@ function UsersSection() {
                 ))}
                 {!rows.length && (
                   <tr>
-                    <td className="py-6 px-4 text-gray-500" colSpan={5}>
+                    <td className="py-6 px-4 text-gray-500" colSpan={6}>
                       No users found.
                     </td>
                   </tr>
