@@ -633,6 +633,19 @@ function UsersSection() {
     }
   };
 
+  // Today's four switches per account (Dec 26, 2026): set by console commands before, now here.
+  const TODAY_SWITCHES = [["view", "today-view", "Today page"], ["panel", "today-panel", "Side panel"], ["command", "today-command", "Combined layout"], ["team", "today-team", "Team view"]];
+  const setToday = async (row, key, route, on) => {
+    try {
+      const base = normalizeBase(API_BASE);
+      const r = await fetch(`${base}/api/admin/${route}`, { method: "PUT", headers: authHeaders(), body: JSON.stringify({ email: row.email, on }) });
+      if (!r.ok) throw new Error(explainAdminError(r.status));
+      setRows((rs) => rs.map((x) => (x.id === row.id ? { ...x, today: { ...(x.today || {}), [key]: on } } : x)));
+    } catch (e) {
+      alert(`Failed: ${String(e?.message || e)}`);
+    }
+  };
+
   return (
     <Panel>
       <PanelHeader
@@ -705,6 +718,7 @@ function UsersSection() {
                   <th className="py-3 px-4">Plan</th>
                   <th className="py-3 px-4">Role</th>
                   <th className="py-3 px-4" title="Linked to a Stripe customer. A plan set here, with no Stripe link, shows as managed by FOR-C on Billing.">Stripe</th>
+                  <th className="py-3 px-4" title="Today page, side panel, combined layout and team view for this account. Takes effect on the account's next page load.">Today</th>
                   <th className="py-3 px-4 w-[240px]">Actions</th>
                 </tr>
               </thead>
@@ -718,6 +732,18 @@ function UsersSection() {
                     <td className="py-3 px-4">{r.plan}</td>
                     <td className="py-3 px-4">{r.role}</td>
                     <td className="py-3 px-4">{r.stripe ? "Linked" : "No"}</td>
+                    <td className="py-3 px-4" data-testid="admin-today-switches">
+                      {r.today ? (
+                        <div className="flex flex-col gap-0.5 text-xs">
+                          {TODAY_SWITCHES.map(([key, route, label]) => (
+                            <label key={key} className="flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+                              <input type="checkbox" checked={!!r.today[key]} onChange={(e) => setToday(r, key, route, e.target.checked)} />
+                              {label}
+                            </label>
+                          ))}
+                        </div>
+                      ) : <span className="text-gray-400 text-xs">n/a</span>}
+                    </td>
                     <td className="py-3 px-4">
                       <div className="flex flex-wrap gap-2">
                         <Select
@@ -747,7 +773,7 @@ function UsersSection() {
                 ))}
                 {!rows.length && (
                   <tr>
-                    <td className="py-6 px-4 text-gray-500" colSpan={6}>
+                    <td className="py-6 px-4 text-gray-500" colSpan={7}>
                       No users found.
                     </td>
                   </tr>

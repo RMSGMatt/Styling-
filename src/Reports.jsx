@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { getApiBase } from "./config/apiBase";
+import { printWeekly } from "./components/ControlTowerEhancements/today/weeklyPrint";
 
 // Runs that /api/run-kpis has answered 404 for, kept for a week (same idea as the repository chips in ControlTower).
 const KPI_MISS_KEY = "forc_run_kpis_miss_v1";
@@ -372,7 +373,7 @@ function normalizeRunKpis(selectedRun, live) {
   };
 }
 
-function MetricCard({ label, value, valueClassName }) {
+function MetricCard({ label, value, valueClassName, note }) {
   return (
     <div
       className="rounded-2xl px-4 py-3 border border-slate-800 bg-slate-900/50"
@@ -382,6 +383,43 @@ function MetricCard({ label, value, valueClassName }) {
       </div>
       <div className={`text-[2rem] font-semibold tracking-tight ${valueClassName || "text-white"}`}>
         {value}
+      </div>
+      {note ? <div className="text-[11px] text-slate-500 mt-1 leading-4">{note}</div> : null}
+    </div>
+  );
+}
+
+// The reports a buyer sends live on Today and Network health; Reports points to them first (Dec 26, 2026).
+function ReportsToSend({ apiBase }) {
+  const tk = () => localStorage.getItem("token") || localStorage.getItem("access_token") || "";
+  const go = (view, scrollId) => {
+    try { window.dispatchEvent(new CustomEvent("forc:view", { detail: view })); } catch { /* old browsers */ }
+    if (scrollId) setTimeout(() => document.getElementById(scrollId)?.scrollIntoView({ behavior: "smooth", block: "start" }), 600);
+  };
+  const card = "rounded-2xl px-4 py-3 border border-slate-800 bg-slate-900/50 flex flex-col gap-2";
+  const btn = "self-start rounded-lg px-3 py-1.5 text-xs font-semibold border bg-[#9FD63A]/10 text-[#9FD63A] border-[#9FD63A]/30 hover:bg-[#9FD63A]/20";
+  return (
+    <div className="mb-5" data-testid="reports-to-send">
+      <h2 className="text-sm uppercase tracking-[0.22em] text-slate-400 mb-2">Reports to send</h2>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className={card}>
+          <div className="text-sm font-semibold text-white">Weekly status</div>
+          <div className="text-xs text-slate-400">The week's decisions, what moved, what is due and the suppliers to chase. The same PDF as on Today.</div>
+          <button type="button" className={btn}
+                  onClick={() => printWeekly(() => fetch(`${apiBase}/api/today/weekly`, { headers: { Authorization: `Bearer ${tk()}` } }).then((r) => r.json()))}>
+            Open weekly status (PDF)
+          </button>
+        </div>
+        <div className={card}>
+          <div className="text-sm font-semibold text-white">Case for approval</div>
+          <div className="text-xs text-slate-400">One decision with its options, cost and who it protects, for the person who signs off. Made from the decision on Today.</div>
+          <button type="button" className={btn} onClick={() => go("today")}>Open Today</button>
+        </div>
+        <div className={card}>
+          <div className="text-sm font-semibold text-white">Decision briefs</div>
+          <div className="text-xs text-slate-400">Each response to a risk, simulated and priced, with a recommendation. Listed under Activity on Network health.</div>
+          <button type="button" className={btn} onClick={() => go("dashboard", "all-briefs")}>Open briefs</button>
+        </div>
       </div>
     </div>
   );
@@ -403,7 +441,11 @@ export default function Reports(props) {
     }
   })();
 
-  const runs = useMemo(() => normalizeRuns(simulationHistory), [simulationHistory]);
+  const allRuns = useMemo(() => normalizeRuns(simulationHistory), [simulationHistory]);
+  // Runs a decision brief made are marked and can be hidden (Dec 26, 2026): they filled the list unmarked.
+  const isBriefRun = (r) => /^Brief:\s/.test(String(r?.label || ""));
+  const [hideBriefRuns, setHideBriefRuns] = useState(false);
+  const runs = useMemo(() => (hideBriefRuns ? allRuns.filter((r) => !isBriefRun(r)) : allRuns), [allRuns, hideBriefRuns]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [selectedRunId, setSelectedRunId] = useState("");
 
@@ -461,7 +503,7 @@ export default function Reports(props) {
     const base =
       normalizeExecutiveReport(selectedRun.report, selectedRun) || {
         title: selectedRun.label || "Run summary",
-        subtitle: "Scorecard summary for this run. No written narrative was generated for it.",
+        subtitle: "The run's scorecard. Download the PDF for a version to share.",
         generatedAt: null,
         scenarioName: selectedRun.label || "",
         dateRangeStart: null,
@@ -536,7 +578,7 @@ export default function Reports(props) {
         <div>
           <h1 className="text-3xl font-bold text-[#9FD63A]">Reports</h1>
           <p className="text-slate-400 mt-1 text-sm">
-            Select a simulation run to review its executive summary, KPIs and recommended actions.
+            The reports you send, then the report for each simulation run.
           </p>
         </div>
         {!embedded && switchView ? (
@@ -549,7 +591,10 @@ export default function Reports(props) {
         ) : null}
       </div>
 
+      <ReportsToSend apiBase={apiBase} />
+
       <div>
+      <h2 className="text-sm uppercase tracking-[0.22em] text-slate-400 mb-2">Simulation run reports</h2>
       {!runs.length ? (
         <div
           className="rounded-2xl p-8 border border-slate-800 bg-slate-900/50"
@@ -571,6 +616,12 @@ export default function Reports(props) {
               <p className="text-xs text-slate-500 mt-1">
                 {runs.length} total
               </p>
+              {allRuns.some(isBriefRun) && (
+                <label className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-400 cursor-pointer">
+                  <input type="checkbox" checked={hideBriefRuns} onChange={(e) => setHideBriefRuns(e.target.checked)} />
+                  Hide runs made by briefs
+                </label>
+              )}
             </div>
 
             <div className="space-y-3">
@@ -604,13 +655,16 @@ export default function Reports(props) {
                     </div>
 
                     <div className="mt-3 flex flex-wrap gap-2">
+                      {isBriefRun(run) && (
+                        <span className="text-[10px] px-2 py-1 rounded-full bg-sky-500/10 text-sky-300 border border-sky-400/20">From a brief</span>
+                      )}
                       {hasReport ? (
                         <span className="text-[10px] px-2 py-1 rounded-full bg-[#9FD63A]/10 text-[#9FD63A] border border-[#9FD63A]/20">
                           Report ready
                         </span>
                       ) : (
                         <span className="text-[10px] px-2 py-1 rounded-full bg-slate-500/15 text-slate-300 border border-slate-400/20">
-                          Scorecard only
+                          Scorecard and PDF
                         </span>
                       )}
                     </div>
@@ -704,22 +758,26 @@ export default function Reports(props) {
 
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
                       <MetricCard
-                        label="Service Level"
+                        label="On-time delivery"
+                        note="Share of demand shipped on the day it was due"
                         value={formatPercent(selectedRunKpis?.serviceLevel)}
                         valueClassName={getKpiValueClass("serviceLevel", selectedRunKpis?.serviceLevel)}
                       />
                       <MetricCard
-                        label="Demand at Risk"
+                        label="Demand at risk"
+                        note="Units of customer demand late or short over the run"
                         value={formatNumber(selectedRunKpis?.demandAtRisk)}
                         valueClassName={getKpiValueClass("demandAtRisk", selectedRunKpis?.demandAtRisk)}
                       />
                       <MetricCard
-                        label="Unfulfilled Demand"
+                        label="Peak backorder"
+                        note="Largest unfilled customer demand at any point"
                         value={formatNumber(selectedRunKpis?.unfulfilledDemand)}
                         valueClassName={getKpiValueClass("unfulfilledDemand", selectedRunKpis?.unfulfilledDemand)}
                       />
                       <MetricCard
-                        label="TTR"
+                        label="Time to recover"
+                        note="Days until service is back to where it would be without the scenario"
                         value={
                           selectedRunKpis?.ttrDays === Infinity
                             ? "Not recovered"
@@ -730,7 +788,8 @@ export default function Reports(props) {
                         valueClassName={getKpiValueClass("ttrDays", selectedRunKpis?.ttrDays)}
                       />
                       <MetricCard
-                        label="Revenue at Risk"
+                        label="Revenue at risk"
+                        note="Estimate from unit values; indicative"
                         value={formatCurrency(selectedRunKpis?.revenueExposure)}
                         valueClassName={getKpiValueClass("revenueExposure", selectedRunKpis?.revenueExposure)}
                       />
