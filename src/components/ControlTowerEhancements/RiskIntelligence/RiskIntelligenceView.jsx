@@ -539,7 +539,7 @@ export default function RiskIntelligenceView({ switchView, initialTab, initialCo
   const myPartSet = new Set(myParts.map((x) => x.toUpperCase()));
   const shortDay = (d) => (d ? new Date(`${String(d).slice(0, 10)}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "");
   const todayRows = todayDecisions.filter((g) => (g.parts || []).some((p) => myPartSet.has(String(p).toUpperCase())))
-    .map((g) => ({ id: g.id, label: `${g.name || g.title}${g.runs_short ? `, short from ${shortDay(g.runs_short)}` : ""}`, title: g.name || g.title }));
+    .map((g) => ({ id: g.id, label: `${g.name || g.title}${g.runs_short ? ` (short from ${shortDay(g.runs_short)})` : ""}`, title: g.name || g.title }));
   const openToday = (r) => {
     if (r && r.id) setReturn(r.id, r.title);
     try { window.dispatchEvent(new CustomEvent("forc:view", { detail: "today" })); } catch { /* old browsers */ }
