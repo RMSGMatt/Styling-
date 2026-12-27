@@ -24,6 +24,8 @@ export default function UpgradeModal({
       : import.meta.env.VITE_STRIPE_PRICE_PRO) || import.meta.env.VITE_STRIPE_PRICE_PRO;
 
   async function startCheckout() {
+    // A paid plan changes its existing subscription in the portal; a new checkout would start a second one (Dec 26, 2026).
+    if (["pro", "enterprise"].includes(String(plan || "").toLowerCase())) return openCustomerPortal();
     try {
       setBusy(true);
 
@@ -33,9 +35,7 @@ export default function UpgradeModal({
         (import.meta.env.VITE_STRIPE_RETURN_URL || window.location.origin).replace(/\/$/, "");
 
       if (!priceId) {
-        alert(
-          "Missing Stripe price ID.\n\nSet VITE_STRIPE_PRICE_PRO (and optionally VITE_STRIPE_PRICE_ENTERPRISE) in your frontend .env."
-        );
+        alert("Checkout is not available right now. Please try again later.");
         return;
       }
 
@@ -44,18 +44,14 @@ export default function UpgradeModal({
       const url = res?.data?.url;
 
       if (!url) {
-        alert("Checkout session did not return a URL.");
+        alert("Could not start checkout. Please try again in a minute.");
         return;
       }
 
       window.location.href = url;
     } catch (e) {
       console.error("❌ Checkout error:", e);
-      const msg =
-        e?.response?.data?.error ||
-        e?.response?.data?.message ||
-        "Unable to start checkout. Check backend logs.";
-      alert(msg);
+      alert("Could not start checkout. Please try again in a minute.");
     } finally {
       setBusy(false);
     }
@@ -71,18 +67,14 @@ export default function UpgradeModal({
       const url = res?.data?.url;
 
       if (!url) {
-        alert("Customer portal did not return a URL.");
+        alert("Could not open the billing portal. Please try again in a minute.");
         return;
       }
 
       window.location.href = url;
     } catch (e) {
       console.error("❌ Portal error:", e);
-      const msg =
-        e?.response?.data?.error ||
-        e?.response?.data?.message ||
-        "Unable to open billing portal.";
-      alert(msg);
+      alert("Could not open the billing portal. Please try again in a minute.");
     } finally {
       setBusy(false);
     }

@@ -1418,6 +1418,23 @@ export default function ControlTower({
   // The page the sidebar highlights: Simulate when it is shown inside this shell.
   const shownView = embedded ? "simulate" : activeView;
   // From inside an embedded page (Simulate), a sidebar link leaves that page for the Control Tower view it names.
+  // Back from Stripe checkout: open Billing with the outcome (Dec 26, 2026). The query is removed so a refresh does
+  // not repeat it.
+  const [billingReturn, setBillingReturn] = useState(null);
+  useEffect(() => {
+    if (embedded) return;
+    try {
+      const u = new URL(window.location.href);
+      const b = u.searchParams.get("billing");
+      if (b === "success" || b === "canceled" || b === "done") {
+        setBillingReturn(b);
+        setActiveView("billing");
+        u.searchParams.delete("billing");
+        u.searchParams.delete("session_id");
+        window.history.replaceState({}, "", u.pathname + (u.search ? u.search : ""));
+      }
+    } catch { /* old browsers */ }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Another page asks to move to a view, e.g. Early Warning's "Open in Today" (Dec 25, 2026).
   useEffect(() => {
     const on = (e) => { if (typeof e.detail === "string") setActiveView(e.detail); };
@@ -2660,7 +2677,7 @@ export default function ControlTower({
           {/* ── Billing ── */}
           {activeView === "billing" && (
             <section className="mt-10">
-              <BillingView switchView={switchView} />
+              <BillingView switchView={switchView} returned={billingReturn} />
             </section>
           )}
 

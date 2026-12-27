@@ -206,7 +206,7 @@ function PricingCard({
   );
 }
 
-export default function BillingView() {
+export default function BillingView({ returned = null }) {
   const [me, setMe] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
@@ -216,6 +216,8 @@ export default function BillingView() {
   const [agents, setAgents] = useState(null);
   const [withAgents, setWithAgents] = useState(false);
   const [routes, setRoutes] = useState([]);
+  // {has_subscription, past_due} from Stripe; null until loaded (Dec 26, 2026).
+  const [billing, setBilling] = useState(null);
 
   const currentPlan = useMemo(() => (me?.plan || "free").toLowerCase(), [me]);
   const isAdmin = useMemo(() => (me?.role || "user") === "admin", [me]);
@@ -236,17 +238,34 @@ export default function BillingView() {
   }, []);
 
   useEffect(() => {
-    const url = new URL(window.location.href);
-    if (url.searchParams.get("success")) {
-      setInfo("✅ Billing action completed successfully.");
-      url.searchParams.delete("success");
-      window.history.replaceState({}, "", url.pathname);
-    } else if (url.searchParams.get("canceled")) {
-      setError("Payment was canceled.");
-      url.searchParams.delete("canceled");
-      window.history.replaceState({}, "", url.pathname);
-    }
+    let alive = true;
+    apiFetch("/api/billing/status").then((b) => { if (alive && b?.status === "ok") setBilling(b); }).catch(() => {});
+    return () => { alive = false; };
   }, []);
+
+  // Back from Stripe checkout (Dec 26, 2026). Stripe confirms the plan a few seconds after payment, so wait for it,
+  // then reload once so every page reads the new plan.
+  useEffect(() => {
+    if (returned === "canceled") { setInfo("Checkout canceled. Nothing was charged."); return; }
+    if (returned === "done") { setInfo(`Payment received. Your plan is now ${String(me?.plan || "").toUpperCase() || "updated"}.`); return; }
+    if (returned !== "success") return;
+    let alive = true;
+    setInfo("Payment received. Waiting for Stripe to confirm your new plan…");
+    (async () => {
+      for (let i = 0; i < 12 && alive; i++) {
+        try {
+          const m = await apiFetch("/auth/me");
+          if (["pro", "enterprise"].includes(String(m?.plan || "").toLowerCase())) {
+            window.location.href = "/control-tower?billing=done";
+            return;
+          }
+        } catch { /* retry */ }
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+      if (alive) setInfo("Payment received. Stripe has not confirmed the new plan yet; refresh this page in a minute.");
+    })();
+    return () => { alive = false; };
+  }, [returned, me?.plan]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function openPortal() {
     setError("");
@@ -257,7 +276,7 @@ export default function BillingView() {
       if (url) window.location.assign(url);
       else throw new Error("No portal URL in response.");
     } catch (e) {
-      setError(e?.message || "Failed to open billing portal.");
+      setError("Could not open the billing portal. Please try again in a minute.");
     } finally {
       setBusy("");
     }
@@ -273,11 +292,7 @@ export default function BillingView() {
         ? PRICE_ENT
         : "";
     if (!priceId) {
-      setError(
-        plan === "pro"
-          ? "Missing VITE_STRIPE_PRICE_PRO"
-          : "Missing VITE_STRIPE_PRICE_ENT"
-      );
+      setError("Checkout is not available right now. Please try again later.");
       return;
     }
     try {
@@ -291,13 +306,26 @@ export default function BillingView() {
       if (!url) throw new Error("No checkout URL returned.");
       window.location.assign(url);
     } catch (e) {
-      setError(e?.message || "Failed to start checkout.");
+      setError("Could not start checkout. Please try again in a minute.");
     } finally {
       setBusy("");
     }
   }
 
   const canSelfServe = true;
+  const paid = ["pro", "enterprise"].includes(currentPlan);
+  // A plan FOR-C set by hand (pilots, test accounts) has no Stripe subscription: the portal would be empty.
+  const managed = paid && !isAdmin && billing && billing.has_subscription === false;
+  // On a paid plan another plan is a change to the existing subscription, made in the portal; a new checkout would
+  // start a second subscription (Dec 26, 2026).
+  const cardCta = (plan, label) => {
+    if (currentPlan === plan) return managed ? "Your plan" : busyPortal ? "Opening…" : "Manage subscription";
+    if (managed) return "Contact FOR-C to change";
+    if (paid) return busyPortal ? "Opening…" : plan === "pro" ? "Switch to Pro" : "Move to Enterprise";
+    return busy === plan ? "Starting…" : label;
+  };
+  const cardClick = (plan) => (managed ? () => {} : currentPlan === plan || paid ? openPortal : () => startCheckout(plan));
+  const cardDisabled = (plan) => managed || (currentPlan === plan || paid ? busyPortal : busy === plan);
   const busyPortal = busy === "portal";
   const busyPro = busy === "pro";
   const busyEnt = busy === "enterprise";
@@ -334,7 +362,7 @@ export default function BillingView() {
         title="Your Subscription"
         right={
           <div className="flex items-center gap-2">
-            {["pro", "enterprise"].includes(currentPlan) && (
+            {paid && !managed && (
               <button
                 onClick={openPortal}
                 disabled={busyPortal}
@@ -348,12 +376,12 @@ export default function BillingView() {
                 {busyPortal ? "Opening…" : "Open Billing Portal"}
               </button>
             )}
-            <button
+            {isAdmin && <button
               onClick={() => setShowDebug((s) => !s)}
               className="rounded-lg px-4 py-2 text-sm font-semibold border border-slate-800 bg-slate-900/50 hover:bg-slate-900/40 shadow-sm"
             >
               {showDebug ? "Hide Debug" : "Show Debug"}
-            </button>
+            </button>}
           </div>
         }
       >
@@ -369,6 +397,19 @@ export default function BillingView() {
             </div>
           </div>
         </div>
+        {managed && (
+          <p className="mt-4 text-sm text-slate-400" data-testid="plan-managed">
+            Your plan is managed by FOR-C, so there is no card or invoice here. To change it, contact your FOR-C contact.
+          </p>
+        )}
+        {billing?.past_due && (
+          <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-300 px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-3" data-testid="past-due">
+            <span>Your last payment did not go through. Your plan stays on while Stripe retries the card; update it to keep your plan.</span>
+            <button onClick={openPortal} disabled={busyPortal} className="rounded-lg px-3 py-1.5 font-semibold bg-amber-400 text-slate-900">
+              {busyPortal ? "Opening…" : "Update card"}
+            </button>
+          </div>
+        )}
       </Section>
 
       <AgentsAddonPanel onStatus={setAgents} />
@@ -396,68 +437,44 @@ export default function BillingView() {
             disabled
             highlight={currentPlan === "free"}
             features={[
-              "Run sample simulations",
-              "Scenario library (read-only)",
-              "Community support",
+              "Today, Early Warning and Supply base on the example network, to see how it works",
+              "Load your own network and see where it stands",
+              "Scenario library (view only)",
             ]}
-            foot="Use anytime. No credit card required."
+            foot="No credit card required."
           />
 
           <PricingCard
             name="Pro"
             price="$1,500"
-            cta={
-              currentPlan === "pro"
-                ? busyPortal
-                  ? "Opening…"
-                  : "Manage subscription"
-                : busyPro
-                ? "Starting…"
-                : "Upgrade to Pro"
-            }
-            onClick={
-              currentPlan === "pro" ? openPortal : () => startCheckout("pro")
-            }
-            disabled={currentPlan === "pro" ? busyPortal : busyPro}
+            cta={cardCta("pro", "Upgrade to Pro")}
+            onClick={cardClick("pro")}
+            disabled={cardDisabled("pro")}
             highlight={currentPlan === "pro"}
             features={[
-              "Up to 10 simulations/month",
-              "Networks up to 5 facilities / 15 SKUs",
-              "War Room scenario builder",
-              "Corridor Risk single-country lookup",
-              "Up to 3 executive PDF reports/month",
-              "Agents add-on available: +$500/month",
+              "This week: Today's decisions on your own network, with order-by dates and revenue at risk",
+              "Next 1 to 6 months: Early Warning and supply chain analysis matched to your parts",
+              "Simulate: up to 10 runs a month, networks up to 5 facilities and 15 SKUs",
+              "Up to 3 executive PDF reports a month",
+              "Agents add-on: +$500 a month (Ask your network, decision briefs, incident watcher, supplier scout)",
             ]}
-            foot="Perfect for teams that need more volume and flexibility."
+            foot="For a buyer or a small team running one network."
           />
 
           <PricingCard
             name="Enterprise"
             price="$5,000"
-            cta={
-              currentPlan === "enterprise"
-                ? busyPortal
-                  ? "Opening…"
-                  : "Manage subscription"
-                : busyEnt
-                ? "Starting…"
-                : "Upgrade to Enterprise"
-            }
-            onClick={
-              currentPlan === "enterprise"
-                ? openPortal
-                : () => startCheckout("enterprise")
-            }
-            disabled={currentPlan === "enterprise" ? busyPortal : busyEnt}
+            cta={cardCta("enterprise", "Upgrade to Enterprise")}
+            onClick={cardClick("enterprise")}
+            disabled={cardDisabled("enterprise")}
             highlight={currentPlan === "enterprise"}
             features={[
-              "Everything in Pro, unlimited",
-              "Full Risk Intelligence Suite (Country Watch List, Supplier Screening, Best Place to Buy)",
-              "Dedicated success manager",
-              "Priority SLA support",
-              "Agents add-on available: +$1,500/month",
+              "Everything in Pro, with no limit on runs, reports or network size",
+              "Quarters out: compliance screening of your whole supplier list and the full Risk Intelligence suite",
+              "Dedicated success manager and priority support",
+              "Agents add-on: +$1,500 a month",
             ]}
-            foot="For organizations with controls, scale, and support needs."
+            foot="For organizations with larger networks, compliance needs and support needs."
           />
         </div>
       </Section>
