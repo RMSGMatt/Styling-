@@ -2180,7 +2180,7 @@ export default function ControlTower({
           {/* ── v3: Safety Stock Monitor ── */}
           {activeView === "safetystock" && (
             <section className="mt-2">
-              <SafetyStockView />
+              <SafetyStockView onOpenToday={() => setActiveView("today")} />
             </section>
           )}
 

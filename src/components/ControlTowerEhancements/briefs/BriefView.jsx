@@ -341,7 +341,7 @@ export default function BriefView({ briefId, onClose, onOpenRun }) {
                   {(sc.parts || []).length > 0 && <li>Parts in scope: {sc.parts.map(pretty).join(", ")}</li>}
                   {b.defaults_used && (
                     <li>Costs use FOR-C defaults until replaced with your own.{" "}
-                      <button type="button" onClick={() => setCosts(true)} style={{ color: LIME, background: "transparent", border: 0, padding: 0, cursor: "pointer", textDecoration: "underline", fontSize: 12 }}>Set your costs</button>
+                      <button type="button" onClick={() => setCosts(true)} style={{ color: LIME, background: "transparent", border: 0, padding: 0, cursor: "pointer", textDecoration: "underline", fontSize: 12 }}>Cost settings</button>
                     </li>
                   )}
                 </ul>

@@ -65,7 +65,7 @@ export default function BriefCostSettings({ onClose }) {
       const b = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(b.message || "The settings could not be saved.");
       load(b);
-      setMsg("Saved. Briefs started from now on use these figures.");
+      setMsg("Saved. Today, new briefs and Cost of waiting use these figures.");
     } catch (e) { setMsg(e.message); }
     setSaving(false);
   };
@@ -79,9 +79,9 @@ export default function BriefCostSettings({ onClose }) {
       <div className="forc-cost" onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 860, background: "#0B1220", border: `1px solid ${LINE}`, borderRadius: 14, padding: "20px 22px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
           <div>
-            <div style={{ fontSize: 11, color: LIME, textTransform: "uppercase", letterSpacing: "0.08em" }}>Decision briefs</div>
-            <div style={{ fontSize: 18, fontWeight: 700, color: TEXT, marginTop: 2 }}>Your cost figures</div>
-            <div style={{ fontSize: 12.5, color: MUTED, marginTop: 4 }}>Briefs price each response with these. Leave a field blank to use the FOR-C default shown in grey.</div>
+            <div style={{ fontSize: 11, color: LIME, textTransform: "uppercase", letterSpacing: "0.08em" }}>Settings</div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: TEXT, marginTop: 2 }}>Cost settings</div>
+            <div style={{ fontSize: 12.5, color: MUTED, marginTop: 4 }}>Today (the likely figure and the broker price), decision briefs and Cost of waiting use these. Leave a field blank to use the FOR-C default shown in grey.</div>
           </div>
           <button type="button" onClick={onClose} style={{ background: "transparent", border: 0, color: MUTED, fontSize: 18, cursor: "pointer", lineHeight: 1, alignSelf: "flex-start" }} aria-label="Close">×</button>
         </div>

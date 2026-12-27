@@ -13,6 +13,7 @@ import Papa from "papaparse";
 import { getApiBase } from "../../../config/apiBase";
 import { buildSafetyStockPayload } from "../../SimulationDashboard";
 import ProposedTargets from "./ProposedTargets";
+import { setReturn } from "../today/returnToRow";
 import PageTour, { usePageTour, TourLink, TOUR_SAFETY_STOCK } from "../tour/PageTour";
 import {
   loadLatestSnapshot,
@@ -35,7 +36,7 @@ const SEVERITY_STYLE = {
   ok:       { color: "#86efac", bg: "rgba(34,197,94,0.10)", border: "rgba(34,197,94,0.3)", label: "OK" },
 };
 
-export default function SafetyStockView() {
+export default function SafetyStockView({ onOpenToday } = {}) {
   const [ssTouring, startSsTour, endSsTour] = usePageTour("safety_stock");
   const [manualSnapshot, setSnapshot] = useState(() => loadLatestSnapshot());
   const [manualPrevious, setPrevious] = useState(() => loadPreviousSnapshot());
@@ -46,6 +47,29 @@ export default function SafetyStockView() {
     fetchNetworkSafetyStock().then((n) => { if (!cancelled) setNet(n); });
     return () => { cancelled = true; };
   }, [netKey]);
+  // Alert percentages, account-wide (Dec 26, 2026): under target by, and down since the last reading by.
+  const [alertForm, setAlertForm] = useState(null);
+  const [alertMsg, setAlertMsg] = useState("");
+  useEffect(() => {
+    const token = localStorage.getItem("token") || localStorage.getItem("access_token") || "";
+    fetch(`${getApiBase()}/api/safety-stock/alert-settings`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => r.json()).then((b) => { if (b?.status === "ok") setAlertForm({ below: String(b.settings.below_target_pct), drop: String(b.settings.drop_pct) }); })
+      .catch(() => {});
+  }, []);
+  const saveAlerts = async () => {
+    setAlertMsg("");
+    const token = localStorage.getItem("token") || localStorage.getItem("access_token") || "";
+    try {
+      const r = await fetch(`${getApiBase()}/api/safety-stock/alert-settings`, {
+        method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ below_target_pct: Number(alertForm.below), drop_pct: Number(alertForm.drop) }),
+      });
+      const b = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(b.message || "Could not save.");
+      setAlertMsg("Saved. Alerts here and on Today use these percentages.");
+      setNetKey((k) => k + 1);
+    } catch (e) { setAlertMsg(e.message || "Could not save."); }
+  };
   // A CSV the user uploaded wins; otherwise days on hand come from the loaded network.
   const snapshot = manualSnapshot || net?.current || null;
   const previous = manualSnapshot ? manualPrevious : (net?.previous || null);
@@ -90,8 +114,12 @@ export default function SafetyStockView() {
         const fac = String(r.facility).toUpperCase();
         const sku = String(r.sku).toUpperCase();
         if (r.avg_daily_usage > 0) {
+          // Measured usage replaces the mean; the variability from customer orders is kept, scaled to that usage
+          // (it was set to zero, so the optimizer saw no demand variability at all; Dec 26, 2026).
+          const mean0 = Number((demandByFac[fac] || {})[sku]) || 0;
+          const sig0 = Number((sigmaByFac[fac] || {})[sku]) || 0;
           demandByFac[fac] = { ...(demandByFac[fac] || {}), [sku]: r.avg_daily_usage };
-          sigmaByFac[fac] = { ...(sigmaByFac[fac] || {}), [sku]: 0 };
+          sigmaByFac[fac] = { ...(sigmaByFac[fac] || {}), [sku]: mean0 > 0 ? sig0 * (r.avg_daily_usage / mean0) : sig0 };
         }
         if (r.unit_cost > 0) (costBy[sku] = costBy[sku] || []).push(r.unit_cost);
       }
@@ -191,7 +219,10 @@ export default function SafetyStockView() {
     return {
       ...row,
       floor,
-      severity: alert?.building ? "build" : (alert?.severity || "ok"),
+      // Network rows carry the server's level: Today's decisions and the account's alert percentages (Dec 26, 2026).
+      severity: fromNetwork && row.level
+        ? (row.level === "act" ? "act" : alert?.building ? "build" : row.level)
+        : alert?.building ? "build" : (alert?.severity || "ok"),
       buildUnits: alert?.buildUnits ?? null,
       dropPct: alert?.dropPct ?? null,
       previousDoh: prevRow ? prevRow.current_doh : null,
@@ -218,12 +249,11 @@ export default function SafetyStockView() {
             </span>
           </h2>
           <p className="text-xs mt-1" style={{ color: "#94A3B8" }}>
-            Inventory against target, from your live network data. Targets can be raised by buffers you accept from Layered disruptions.
-            {snapshot && (
-              <> Last snapshot: {new Date(snapshot.timestamp).toLocaleString()}
-                {previous && ` · compared against ${new Date(previous.timestamp).toLocaleString()}`}.
-              </>
-            )}
+            Stock against your safety-stock targets, site by site{fromNetwork ? ", from your network" : ", from the CSV you uploaded"}. For what to order this week, use Today.
+            {snapshot && (() => {
+              const d = (t) => fromNetwork ? new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : new Date(t).toLocaleString();
+              return <> Stock as of {d(snapshot.timestamp)}{previous && `, compared with ${d(previous.timestamp)}`}.</>;
+            })()}
           </p>
         </div>
         {manualSnapshot && (
@@ -237,6 +267,29 @@ export default function SafetyStockView() {
         )}
       </div>
 
+      {fromNetwork && alertForm && (
+        <div className="rounded-xl px-4 py-3 mb-4 text-sm flex flex-wrap items-center gap-2" style={{ background: "rgba(9,25,19,0.5)", border: "1px solid rgba(159,214,58,0.2)", color: "#CBD5E1" }} data-testid="ss-alert-settings">
+          <span>Alert me when stock falls</span>
+          <input value={alertForm.below} onChange={(e) => setAlertForm((f) => ({ ...f, below: e.target.value }))} inputMode="decimal" aria-label="Percent under target"
+                 className="w-14 rounded px-2 py-1 text-right" style={{ background: "#0B1220", border: "1px solid #334155", color: "#E2E8F0" }} />
+          <span>% under its target, or</span>
+          <input value={alertForm.drop} onChange={(e) => setAlertForm((f) => ({ ...f, drop: e.target.value }))} inputMode="decimal" aria-label="Percent down since the last reading"
+                 className="w-14 rounded px-2 py-1 text-right" style={{ background: "#0B1220", border: "1px solid #334155", color: "#E2E8F0" }} />
+          <span>% since the last reading.</span>
+          <button type="button" onClick={saveAlerts} className="text-xs font-semibold px-3 py-1.5 rounded-lg" style={{ background: "#9FD63A", color: "#0B0F13" }}>Save</button>
+          {alertMsg && <span className="text-xs" style={{ color: alertMsg.startsWith("Saved") ? "#86efac" : "#FCA5A5" }}>{alertMsg}</span>}
+          <span className="text-xs w-full" style={{ color: "#64748B" }}>Alerts show here and on Today. A part Today already has a decision on shows ACT here whatever the percentages.</span>
+        </div>
+      )}
+      {fromNetwork && (() => {
+        const al = (snapshot?.rows || []).filter((r) => r.alert);
+        if (!al.length) return null;
+        return (
+          <div className="rounded-xl px-4 py-2.5 mb-4 text-sm" style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.35)", color: "#FCD34D" }} data-testid="ss-alert-summary">
+            {al.length} alert{al.length === 1 ? "" : "s"}: {al.slice(0, 3).map((r) => `${r.sku} at ${r.facility} (${(r.reasons || []).join(", ")})`).join("; ")}{al.length > 3 ? ` and ${al.length - 3} more` : ""}.
+          </div>
+        );
+      })()}
       <ProposedTargets onChanged={() => setNetKey((k) => k + 1)} />
 
       {/* Upload zone */}
@@ -294,6 +347,7 @@ export default function SafetyStockView() {
                 <th className="text-right px-4 py-2.5 text-xs font-semibold" style={{ color: "#64748B" }}>Current DOH</th>
                 <th className="text-right px-4 py-2.5 text-xs font-semibold" style={{ color: "#64748B" }}>Floor</th>
                 <th className="text-right px-4 py-2.5 text-xs font-semibold" style={{ color: "#64748B" }}>Change</th>
+                {fromNetwork && <th className="text-right px-4 py-2.5 text-xs font-semibold" style={{ color: "#64748B" }}>Runs short</th>}
                 <th className="text-right px-4 py-2.5 text-xs font-semibold" style={{ color: "#64748B" }}>Status</th>
                 {fromNetwork && <th className="text-right px-4 py-2.5 text-xs font-semibold" style={{ color: "#64748B" }}>Buffer</th>}
               </tr>
@@ -318,6 +372,23 @@ export default function SafetyStockView() {
                     <td className="px-4 py-2.5 text-right" style={{ color: changeColor }}>
                       {row.pctChange == null ? "-" : `${row.pctChange > 0 ? "+" : ""}${row.pctChange.toFixed(0)}%`}
                     </td>
+                    {fromNetwork && (
+                      <td className="px-4 py-2.5 text-right" style={{ color: row.today ? "#FCA5A5" : "#64748B" }}>
+                        {row.today ? (
+                          <>
+                            {row.today.runs_short ? new Date(`${row.today.runs_short}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "On Today"}
+                            {onOpenToday && (
+                              <div>
+                                <button type="button" className="text-[11px] underline" style={{ color: "#9FD63A" }}
+                                        onClick={() => { if (row.today.decision_id) setReturn(row.today.decision_id, row.today.decision || row.sku); onOpenToday(); }}>
+                                  Open in Today
+                                </button>
+                              </div>
+                            )}
+                          </>
+                        ) : "-"}
+                      </td>
+                    )}
                     <td className="px-4 py-2.5 text-right">
                       <span
                         className="text-[10px] font-bold px-2 py-0.5 rounded-full"
@@ -327,6 +398,7 @@ export default function SafetyStockView() {
                         {style.label}
                       </span>
                       {row.severity === "build" && row.buildUnits ? <div className="text-[10px] mt-0.5" style={{ color: "#94A3B8" }}>+{row.buildUnits.toLocaleString()} units</div> : null}
+                      {fromNetwork && (row.reasons || []).length > 0 && row.severity !== "build" ? <div className="text-[10px] mt-0.5" style={{ color: "#94A3B8" }}>{row.reasons.join(", ")}</div> : null}
                     </td>
                     {fromNetwork && (
                       <td className="px-4 py-2.5 text-right">
@@ -344,7 +416,7 @@ export default function SafetyStockView() {
                   </tr>
                   {rec?.key === rowKey && (
                     <tr style={{ background: "rgba(9,25,19,0.55)" }}>
-                      <td colSpan={8} className="px-4 py-3 text-xs" style={{ color: "#E2E8F0" }}>
+                      <td colSpan={9} className="px-4 py-3 text-xs" style={{ color: "#E2E8F0" }}>
                         {rec.state === "loading" && "Working out a buffer from your network..."}
                         {rec.state === "error" && <span style={{ color: "#FCA5A5" }}>{rec.message}</span>}
                         {rec.state === "done" && rec.build && (() => {
@@ -381,8 +453,10 @@ export default function SafetyStockView() {
       )}
 
       <p className="text-[11px] mt-4" style={{ color: "#475569" }}>
-        Thresholds: WATCH at &gt;{WATCH_DROP_PCT}% DOH drop, ACT at &gt;{ACT_DROP_PCT}% drop or below floor, ESCALATE at both.
-        Single-snapshot comparison in v1, no multi-snapshot confirmation yet, so a single unusual delta (e.g. a large receipt or consumption day) can trigger an alert on its own.
+        {fromNetwork
+          ? <>ACT: Today has a decision on the part, or it trips both alert percentages. WATCH: it trips one, or sits at or under its target. DOH is days on hand: stock divided by average daily usage.
+              {!previous && " Change needs two inventory dates in your file; this one has one."}</>
+          : <>WATCH at more than a {WATCH_DROP_PCT}% drop in days on hand, ACT at more than {ACT_DROP_PCT}% or under the floor, ESCALATE at both. One reading compared with the one before, so a single large receipt or usage day can trigger an alert.</>}
       </p>
       {ssTouring && <PageTour steps={TOUR_SAFETY_STOCK} onFinish={endSsTour} onSkip={endSsTour} />}
     </div>

@@ -19,6 +19,7 @@ import SupplierView from "./SupplierView";
 import SupplyBase from "./SupplyBase";
 import { printCase } from "./casePrint";
 import { printWeekly } from "./weeklyPrint";
+import BriefCostSettings from "../briefs/BriefCostSettings";
 
 const LIME = "#9FD63A";
 const TEXT = "#E2E8F0";
@@ -884,6 +885,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
   const [err, setErr] = useState("");
   const [tick, setTick] = useState(0);
   const [openId, setOpenId] = useState(null);     // the expanded row; its sites are focused on the map
+  const [costsOpen, setCostsOpen] = useState(false);   // Cost settings, opened from the headline (Dec 26, 2026)
   const [actId, setActId] = useState(null);       // side panel only: the opened row whose Act panel is showing
   const [byView, setByView] = useState("decision");   // Decide now grouped by decision or by supplier (Dec 24, 2026)
   // After I sent it, say where the action went (Dec 24, 2026): the row leaves the list and In progress may be in a tab.
@@ -1110,6 +1112,9 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
             {h.decide_parts ? `${h.decide_parts} purchased part${h.decide_parts === 1 ? "" : "s"} behind them` : "Your parts are covered at today's lead times"}
             {h.watching ? ` · ${h.watching} watching` : ""}{h.fine ? ` · ${h.fine} fine` : ""}
             {res.data_as_of ? ` · stock as of ${day(res.data_as_of)}` : ""}
+            {" · "}
+            <button type="button" onClick={() => setCostsOpen(true)} title="Allocation share, broker premium and the other figures Today, briefs and Cost of waiting use"
+                    style={{ all: "unset", cursor: "pointer", color: LIME, textDecoration: "underline" }}>Cost settings</button>
             {res.cached ? <span title="Showing your last result while today's is worked out" style={{ marginLeft: 10, fontSize: 12, fontWeight: 600, color: "#0B1418", background: AMBER, borderRadius: 6, padding: "2px 8px" }}>Updating…</span> : null}
           </div>
         </div>
@@ -1154,6 +1159,21 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         <TeamView tick={tick} onChanged={reload} onOpenDecision={(id) => { setLens("decisions"); setOpenId(id); }}
                   onShowInProgress={() => { setLens("decisions"); setTimeout(() => document.getElementById("forc-in-progress")?.scrollIntoView({ behavior: "smooth" }), 60); }} />
       )}
+
+      {/* Safety stock under target or falling fast, not already a decision above (Dec 26, 2026). */}
+      {!showTeam && (res.stock_alerts || []).length > 0 && (
+        <div data-testid="today-stock-alerts" style={{ ...CARD, padding: "10px 14px", marginTop: 12, fontSize: 13, color: MUTED, display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", justifyContent: "space-between" }}>
+          <span>
+            <b style={{ color: AMBER }}>Safety stock: {res.stock_alerts.length} alert{res.stock_alerts.length === 1 ? "" : "s"}.</b>{" "}
+            {res.stock_alerts.slice(0, 2).map((a) => `${a.sku} at ${a.facility} (${(a.reasons || []).join(", ")})`).join("; ")}
+            {res.stock_alerts.length > 2 ? ` and ${res.stock_alerts.length - 2} more` : ""}.
+          </span>
+          {onOpenBuffer && (
+            <button type="button" onClick={onOpenBuffer} style={{ all: "unset", cursor: "pointer", color: LIME, fontWeight: 700, textDecoration: "underline" }}>Open Safety Stock ›</button>
+          )}
+        </div>
+      )}
+      {costsOpen && <BriefCostSettings onClose={() => { setCostsOpen(false); reload(); }} />}
 
       {decideEl}
       {/* Combined layout (Dec 24, 2026): briefs that suggest an action but have no part row sit with the decisions. */}

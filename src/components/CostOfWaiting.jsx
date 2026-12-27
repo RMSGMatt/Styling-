@@ -288,7 +288,7 @@ export default function CostOfWaiting({ apiBase, outputUrls, simulationHistory, 
       </div>
       {(() => {
         const using = costs?.defaults?.length ? costs.defaults : null;
-        const btn = <button type="button" onClick={() => setEditCosts(true)} className="ml-2 rounded-md border border-amber-400/60 px-2.5 py-1 text-[12px] font-semibold text-amber-200 hover:bg-amber-400/10">Open Cost settings</button>;
+        const btn = <button type="button" onClick={() => setEditCosts(true)} className="ml-2 rounded-md border border-amber-400/60 px-2.5 py-1 text-[12px] font-semibold text-amber-200 hover:bg-amber-400/10">Cost settings</button>;
         if (!costs) return (
           <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-950/30 px-3 py-2 text-[12.5px] text-amber-100">
             <span><b>Prices come from your Cost settings.</b> They fill in here once the comparison finds the part that runs short. Check your premiums and qualification cost first, or the comparison shows timing only.</span>{btn}
