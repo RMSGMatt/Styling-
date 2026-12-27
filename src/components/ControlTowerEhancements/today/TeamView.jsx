@@ -31,7 +31,7 @@ export const LANDING_KEY = "forc_landing";
 export function readLanding() {
   try { return localStorage.getItem(LANDING_KEY) || ""; } catch { return ""; }
 }
-const LANDINGS = [["today", "Today: decisions"], ["team", "Today: team"], ["risk", "Risk Intelligence"], ["dashboard", "Dashboard"]];
+const LANDINGS = [["today", "Today: decisions"], ["team", "Today: team"], ["risk", "Risk Intelligence"], ["dashboard", "Network health"]];
 
 function Tile({ label, value, sub, color = "#FFFFFF", border = "#1f3a2e" }) {
   return (
