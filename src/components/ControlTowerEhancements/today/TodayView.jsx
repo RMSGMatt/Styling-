@@ -950,6 +950,12 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
     load(0);
     return () => { live = false; };
   }, [tick]);
+  // On a narrow window the panel covered the menu: opening the menu closes it (Dec 26, 2026).
+  useEffect(() => {
+    const on = () => { setOpenId(null); setActId(null); };
+    window.addEventListener("forc:nav-open", on);
+    return () => window.removeEventListener("forc:nav-open", on);
+  }, []);
   // What Today shows, kept for the Simulate Verdict so it can say why its dates and dollars differ (Dec 26, 2026).
   useEffect(() => {
     if (!res || res.status !== "ok") return;
@@ -1317,7 +1323,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
 
       <div style={{ fontSize: 12, color: DIM }}>
         Every number here comes from one run of your stock, open POs and the latest signals ({res.generated_at ? new Date(res.generated_at).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}), the same figures Early Warning and Parts at risk show.{" "}
-        <button type="button" onClick={onOpenDashboard} style={{ color: LIME, background: "none", border: "none", cursor: "pointer", padding: 0, textDecoration: "underline", fontSize: 12 }}>Open the full Dashboard</button>
+        <button type="button" onClick={onOpenDashboard} style={{ color: LIME, background: "none", border: "none", cursor: "pointer", padding: 0, textDecoration: "underline", fontSize: 12 }}>Open Network health</button>
       </div>
     </div>
   );

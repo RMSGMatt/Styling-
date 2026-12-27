@@ -137,7 +137,10 @@ export default function PartsAtRiskCard({ apiBase, refreshKey, onSelectSite, onO
                     </span>
                   </span>
                   {c ? <span className="shrink-0 text-xs rounded-md px-2 py-0.5 border" style={{ color: c.color, borderColor: `${c.color}66` }} title={LABEL[p.commodity]}>{LABEL[p.commodity] || p.commodity} {c.score}</span>
-                     : <span className="shrink-0 text-[11px]" style={{ color: "#64748B" }}>{p.commodity ? "not scored" : "no commodity"}</span>}
+                     : <span className="shrink-0 text-[11px]" style={{ color: "#64748B" }} title={p.commodity ? "No commodity risk score right now; it fills in when scoring next succeeds" : "Set the commodity under Edit mapping"}>
+                         {/* The commodity name, not "not scored" on every row (Dec 26, 2026). */}
+                         {p.commodity ? (LABEL[p.commodity] || p.commodity) : "no commodity"}
+                       </span>}
                 </div>
                 {isOpen && (
                   <div className="px-3 pb-3 text-xs grid grid-cols-2 md:grid-cols-4 gap-2" style={{ color: "#CBD5E1" }} data-testid="part-detail">

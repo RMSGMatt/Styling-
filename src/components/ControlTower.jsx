@@ -1880,7 +1880,7 @@ export default function ControlTower({
                   onClick={() => setActiveView("dashboard")}
                   className={`block cursor-pointer ${shownView === "dashboard" ? "text-lime-300" : "hover:underline"}`}
                 >
-                  📊 Dashboard
+                  📊 Network health
                 </a>
               </li>
 
@@ -2019,8 +2019,8 @@ export default function ControlTower({
         <div className="sticky top-0 z-10 border-b backdrop-blur" style={{ background: "rgba(2,6,23,0.85)", borderColor: "#123528" }}>
           <div className="flex items-center justify-between px-6 py-3">
             <button type="button" className="forc-menu-btn items-center rounded-lg border px-2.5 py-1 text-sm mr-3" aria-label="Open the menu"
-                    onClick={() => setNavOpen(true)} style={{ borderColor: "#123528", color: "#E2E8F0" }}>☰ Menu</button>
-            <h1 className="text-2xl font-bold" style={{ color: "#9FD63A" }}>{embedded ? "Simulate" : (({ today: "Today", early: "Early Warning", risk: "Risk Intelligence", safetystock: "Safety Stock", simulations: "Simulation History", scenario: "Scenario Library", reports: "Reports", billing: "Billing", admin: "Admin" })[activeView] || "Control Tower")}</h1>
+                    onClick={() => { setNavOpen(true); try { window.dispatchEvent(new Event("forc:nav-open")); } catch { /* old browsers */ } }} style={{ borderColor: "#123528", color: "#E2E8F0" }}>☰ Menu</button>
+            <h1 className="text-2xl font-bold" style={{ color: "#9FD63A" }}>{embedded ? "Simulate" : (({ today: "Today", early: "Early Warning", risk: "Risk Intelligence", safetystock: "Safety Stock", dashboard: "Network health", simulations: "Simulation History", scenario: "Scenario Library", reports: "Reports", billing: "Billing", admin: "Admin" })[activeView] || "Control Tower")}</h1>
             <button
               onClick={onLogout || (() => {})}
               className="inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-sm font-medium transition"
@@ -2261,14 +2261,23 @@ export default function ControlTower({
               {/* One count across both pages (Dec 23, 2026): the band lists every signal; Today groups them into decisions. */}
               {snapshot && todayHead && todayHead.decisions != null && (
                 <div className="mb-3 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-sm" style={{ background: "#111B21", border: "1px solid #1f3a2e", color: "#E2E8F0" }}>
-                  <span>
-                    <b style={{ color: "#FFFFFF" }}>{todayHead.decisions} decision{todayHead.decisions === 1 ? "" : "s"} to make</b>
-                    <span style={{ color: "#94A3B8" }}> · the signals below, grouped with dates and the cheapest fix{todayHead.passed ? ` · ${todayHead.passed} late` : ""}</span>
-                  </span>
+                  {/* Network health is the review page; decisions are made on Today, so this line carries Today's own
+                      numbers and nothing here lists decisions of its own (Dec 26, 2026). */}
+                  {(() => {
+                    const m = (v) => (v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}K` : `$${Math.round(v)}`);
+                    const rv = todayHead.revenue_likely_max != null ? `${m(todayHead.revenue_likely_max)} likely at risk` : todayHead.revenue_at_risk_max != null ? `up to ${m(todayHead.revenue_at_risk_max)} at risk` : "";
+                    const ob = todayHead.earliest_order_by ? new Date(`${todayHead.earliest_order_by}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
+                    return (
+                      <span>
+                        <b style={{ color: "#FFFFFF" }}>{todayHead.decisions} decision{todayHead.decisions === 1 ? "" : "s"} to make on Today</b>
+                        <span style={{ color: "#94A3B8" }}>{rv ? ` · ${rv}` : ""}{todayHead.passed ? ` · ${todayHead.passed} order-by date${todayHead.passed === 1 ? "" : "s"} passed` : ob ? ` · earliest order-by ${ob}` : ""}</span>
+                      </span>
+                    );
+                  })()}
                   <button type="button" onClick={() => setActiveView("today")} className="text-sm font-semibold px-3 py-1.5 rounded-lg" style={{ background: "#9FD63A", color: "#0B1418" }}>Open Today</button>
                 </div>
               )}
-              {snapshot && <AlertBand items={decisionItems} recommended={recommended} onOpenChain={openEarlyWarning}
+              {snapshot && !todayOn && <AlertBand items={decisionItems} recommended={recommended} onOpenChain={openEarlyWarning}
                          onOpenCommodity={(commodity) => { setRiskIntelFocus({ commodity }); setActiveView("risk"); }}
                          onReview={() => document.getElementById("decision-inbox")?.scrollIntoView({ behavior: "smooth", block: "center" })}
                          onOpenKpi={worst ? () => {
@@ -2406,8 +2415,18 @@ export default function ControlTower({
                 );
               })()}
 
-              {/* 2. What needs me */}
-              {snapshot && (() => {
+              {/* 2. What needs me. With Today on, decisions live there: the inbox here listed the same decisions with
+                  other numbers (Dec 26, 2026), so only Ask and the watch log stay. */}
+              {snapshot && todayOn && (
+                <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                  <div className="min-w-0" id="tour-ask">
+                    <AskNetworkCard compact apiBase={API_BASE_CT} examples={askExamples} simulationHistory={simulationHistory}
+                                    onReloadRun={onReloadRun} onRefreshHistory={onRefreshHistory} />
+                  </div>
+                  <div className="min-w-0"><WatchLogCard compact slim /></div>
+                </section>
+              )}
+              {snapshot && !todayOn && (() => {
                 return (
                   <section className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
                     {/* min-w-0: a grid item will not shrink below its content without it, so long inbox rows pushed the
