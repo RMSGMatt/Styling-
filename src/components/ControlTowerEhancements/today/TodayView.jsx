@@ -428,7 +428,7 @@ function Parked({ rows, onChanged }) {
 
 // The opened row's detail: action bar, Act panel and drill. Shown inline under the row, or in the side panel when the
 // account's panel switch is on (Dec 24, 2026). Same pieces either way.
-function RowDetail({ g, actId, setActId, setOpenId, onChanged, renderActions, onOpen, between = null, top = null, onActed = null }) {
+function RowDetail({ g, actId, setActId, setOpenId, onChanged, renderActions, onOpen, between = null, top = null, onActed = null, onAsk = null }) {
   return (
     <>
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginTop: 6, marginBottom: 16, paddingBottom: 14, borderBottom: "1px solid #22323A" }}>
@@ -446,6 +446,13 @@ function RowDetail({ g, actId, setActId, setOpenId, onChanged, renderActions, on
               style={{ padding: "6px 12px", borderRadius: 8, background: "transparent", color: "#E2E8F0", border: "1px solid #2B3D45", cursor: "pointer", fontSize: 12.5, whiteSpace: "nowrap" }}>
         Case for approval
       </button>
+      {/* Ask about this decision: fills the one Ask box at the top of Today (Dec 28, 2026). */}
+      {onAsk ? (
+        <button type="button" onClick={() => onAsk(g)} title="Ask your network about this decision; the question is filled in and editable."
+                style={{ padding: "6px 12px", borderRadius: 8, background: "transparent", color: "#E2E8F0", border: "1px solid #2B3D45", cursor: "pointer", fontSize: 12.5, whiteSpace: "nowrap" }}>
+          Ask about this
+        </button>
+      ) : null}
       <span style={{ flex: 1 }} />
       {renderActions && !between ? renderActions(g) : null}
       <button type="button" onClick={() => onOpen(g)} title={g.kind === "chain" ? "Open this chain in Early Warning" : "Open the Dashboard"}
@@ -1011,6 +1018,19 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
   const showTeam = teamOn && lens === "team";
   const command = !!res.command;                 // the combined layout switch (Dec 24, 2026)
   const closePanel = () => { setOpenId(null); setActId(null); };
+  // Ask your network sits once, near the top of Today (Dec 28, 2026). Every other way in fills that box and scrolls to it.
+  const partOf = (g) => (g && (g.lead_part || (g.parts || [])[0] || g.name)) || "this part";
+  const askText = (text) => {
+    try { sessionStorage.setItem("forc_ask_prefill", text); } catch { /* storage unavailable */ }
+    try { window.dispatchEvent(new CustomEvent("forc:ask", { detail: text })); } catch { /* old browser */ }
+    setTimeout(() => document.getElementById("today-ask")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
+  const askAbout = (g) => { closePanel(); askText(`What if ${partOf(g)} lead times slip four more weeks?`); };
+  const askTop = command && sections.ask && !showTeam;
+  const askChips = groups.filter((g) => g.kind === "chain" || g.lead_part).slice(0, 1).flatMap((g) => [
+    `What if ${partOf(g)} lead times slip four more weeks?`,
+    `Which customer gets hit first if ${partOf(g)} runs short?`,
+  ]);
   // From the panel, other pages remember the row so they can offer the way back to it (Dec 24, 2026).
   const openFromPanel = (g) => { setReturn(g.id, g.name || g.title); open(g); };
   const planFromPanel = onOpenPlan ? (g) => { setReturn(g.id, g.name || g.title); onOpenPlan(g); } : null;
@@ -1031,6 +1051,23 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         </section>
       ) : null}
 
+
+      {askTop ? (
+        <section id="today-ask" className="forc-today-slot" style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
+          {askChips.length ? (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", fontSize: 12.5, color: MUTED }}>
+              <span>From today's decisions:</span>
+              {askChips.map((t) => (
+                <button key={t} type="button" onClick={() => askText(t)}
+                        style={{ padding: "4px 10px", borderRadius: 999, background: "transparent", color: "#E2E8F0", border: "1px solid #2B3D45", cursor: "pointer", fontSize: 12.5 }}>
+                  {t}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {sections.ask}
+        </section>
+      ) : null}
 
       {!showTeam && (groups.length > 0 || signals.length > 0) && (
         <section id="today-table" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -1197,6 +1234,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         <SidePanel open={!!openRow} onClose={closePanel} title={openRow ? openRow.name || openRow.title : ""}
                    subtitle={openRow && (openRow.parts || []).length ? `Parts: ${openRow.parts.join(", ")}` : ""}>
           {openRow ? <RowDetail g={openRow} actId={actId} setActId={setActId} setOpenId={setOpenId} onChanged={reload} renderActions={renderActions} onOpen={openFromPanel} onActed={acted}
+                                onAsk={askTop ? askAbout : null}
                                 top={<><HowSure g={openRow} onChanged={reload} /><AcceptedBriefNote g={openRow} onOpenBrief={onOpenBrief} /></>}
                                 between={<>
                                   <ActOrWait g={openRow} onCheck={planFromPanel ? () => planFromPanel(openRow) : null} />
@@ -1216,10 +1254,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
                                           {" or "}
                                           <button type="button" onClick={() => {
                                             // Ask about this decision, the question filled in and editable (Dec 25, 2026).
-                                            const text = `What if ${(openRow.lead_part || (openRow.parts || [])[0] || openRow.name || "this part")} lead times slip four more weeks?`;
-                                            try { sessionStorage.setItem("forc_ask_prefill", text); } catch { /* storage unavailable */ }
-                                            closePanel(); openCmdTab("ask");
-                                            setTimeout(() => { try { window.dispatchEvent(new CustomEvent("forc:ask", { detail: text })); } catch { /* old browser */ } }, 100);
+                                            askAbout(openRow);
                                           }} style={{ all: "unset", cursor: "pointer", color: LIME, fontWeight: 700, textDecoration: "underline" }}>
                                             Ask about this ›
                                           </button>
@@ -1321,7 +1356,14 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         ) },
         // Quarters out: concentration, supplier scorecard and structural moves (Dec 24, 2026).
         { key: "supply", label: "Supply base", body: <SupplyBase onOpenBuffer={onOpenBuffer} /> },
-        { key: "ask", label: "Ask your network", body: sections.ask ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.ask}</div> : null },
+        // Ask your network now sits once, above Decide now (Dec 28, 2026); this tab points there rather than holding a copy.
+        { key: "ask", label: "Ask your network", body: sections.ask ? (
+          <div style={{ fontSize: 13.5, color: MUTED }}>
+            Ask your network is at the top of Today, above Decide now.{" "}
+            <button type="button" onClick={() => document.getElementById("today-ask")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                    style={{ all: "unset", cursor: "pointer", color: LIME, fontWeight: 700, textDecoration: "underline" }}>Go to it ›</button>
+          </div>
+        ) : null },
       ]} />}
 
       <div style={{ fontSize: 12, color: DIM }}>
