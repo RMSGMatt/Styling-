@@ -365,8 +365,9 @@ function SinceStrip({ since, overdue = [] }) {
   if (since.incidents.length) bits.push(`${since.incidents.length} new incident${since.incidents.length === 1 ? "" : "s"} near you (${since.incidents.slice(0, 2).join("; ")}${since.incidents.length > 2 ? "…" : ""})`);
   for (const x of since.closed || []) bits.push(`${x.title}: ${x.by === "data" ? "covered, confirmed by your data" : "marked done"}`);
   if (since.resolved.length) bits.push(`${since.resolved.length} off the list (${since.resolved.map((x) => x.title).join(", ")})`);
+  if (!bits.length) return null;   // "no change" now sits in the subtitle line (Dec 28, 2026)
   return (
-    <div style={{ ...CARD, padding: "10px 16px", fontSize: 13.5, color: TEXT, borderColor: bits.length ? "#3A4A2A" : "#1f3a2e" }}>
+    <div style={{ ...CARD, padding: "10px 16px", fontSize: 13.5, color: TEXT, borderColor: "#3A4A2A" }}>
       <b style={{ color: LIME }}>{since.from ? `Since ${day(since.from)}:` : "Today:"}</b>{" "}
       {bits.length ? bits.join(" · ") : <span style={{ color: MUTED }}>no change.</span>}
     </div>
@@ -915,6 +916,14 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
   // so the message and the old row never show together (Dec 26, 2026, sitting 1 carry-over).
   const [actedIds, setActedIds] = useState(() => new Set());
   const [checkedIds, setCheckedIds] = useState(() => new Set());   // To check cards checked this visit (Dec 28, 2026)
+  const [wide, setWide] = useState(() => { try { return window.matchMedia("(min-width: 900px)").matches; } catch { return true; } });
+  useEffect(() => {
+    let mq;
+    try { mq = window.matchMedia("(min-width: 900px)"); } catch { return undefined; }
+    const on = () => setWide(mq.matches);
+    mq.addEventListener?.("change", on);
+    return () => mq.removeEventListener?.("change", on);
+  }, []);
   const acted = (g) => { setFlash(g.name || g.title || "The decision"); setActedIds((s) => new Set(s).add(g.id)); };
   useEffect(() => { if (res && !res.cached && res.status === "ok") setActedIds(new Set()); }, [res]);
   // Arrived from Early Warning's "Open in Today": open that chain's decision (Dec 25, 2026).
@@ -1059,17 +1068,9 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
       {onOpenChain ? <> <button type="button" onClick={() => onOpenChain(null)} style={{ all: "unset", cursor: "pointer", color: LIME, fontWeight: 700, fontSize: 12.5 }}>Early Warning ›</button></> : null}
     </span>
   )) : null;
-  const decideEl = (
-    <>
-      {!showTeam && read ? (
-        <section id="today-plan" style={{ ...CARD, padding: "14px 18px", borderColor: "rgba(159,214,58,.35)" }}>
-          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".1em", color: LIME, marginBottom: 6 }}>TODAY'S PLAN</div>
-          <div style={{ fontSize: 14.5, lineHeight: 1.55, color: TEXT }}>{read}</div>
-        </section>
-      ) : null}
-
-
-      {toCheck.length ? (
+  // To check and Ask as their own pieces (Dec 28, 2026): To check sits above the plan; Ask sits above Decide now on a
+  // phone and below it on a wide screen, so the first screen holds what to act on.
+  const checkEl = toCheck.length ? (
         <section id="today-check" aria-labelledby="today-check-h" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <h3 id="today-check-h" style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>
             To check today <span style={{ fontWeight: 500, color: MUTED, fontSize: 13 }}>· changed, no decision yet</span>
@@ -1094,9 +1095,8 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
             ))}
           </div>
         </section>
-      ) : null}
-
-      {askTop ? (
+  ) : null;
+  const askEl = askTop ? (
         <section id="today-ask" className="forc-today-slot" style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
           {askChips.length ? (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", fontSize: 12.5, color: MUTED }}>
@@ -1111,7 +1111,20 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
           ) : null}
           {sections.ask}
         </section>
+  ) : null;
+  const n2 = toCheck.length;
+  const fullTitle = n2 && h.decisions ? title.replace(/ to make( today)?/, (m0) => ` and ${n2} thing${n2 === 1 ? "" : "s"} to check${m0.includes("today") ? " today" : ""}`).replace(/^(\d+ decisions?)/, "$1") : title;
+  const decideEl = (
+    <>
+      {!showTeam && read ? (
+        <section id="today-plan" style={{ ...CARD, padding: "14px 18px", borderColor: "rgba(159,214,58,.35)" }}>
+          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".1em", color: LIME, marginBottom: 6 }}>TODAY'S PLAN</div>
+          <div style={{ fontSize: 14.5, lineHeight: 1.55, color: TEXT }}>{read}</div>
+        </section>
       ) : null}
+
+
+      {askTop && !wide ? askEl : null}
 
       {!showTeam && (groups.length > 0 || signals.length > 0) && (
         <section id="today-table" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -1197,11 +1210,12 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
       ) : null}
       <div id="today-headline" style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
         <div style={{ flex: "1 1 480px" }}>
-          <h2 style={{ margin: 0, fontSize: 30, lineHeight: 1.2, color: "#FFFFFF" }}>{title}</h2>
+          <h2 style={{ margin: 0, fontSize: 30, lineHeight: 1.2, color: "#FFFFFF" }}>{fullTitle}</h2>
           <div style={{ fontSize: 14, color: MUTED, marginTop: 4 }}>
             {h.decide_parts ? `${h.decide_parts} purchased part${h.decide_parts === 1 ? "" : "s"} behind them` : "Your parts are covered at today's lead times"}
             {h.watching ? ` · ${h.watching} watching` : ""}{h.fine ? ` · ${h.fine} fine` : ""}
             {res.data_as_of ? ` · stock as of ${day(res.data_as_of)}` : ""}
+            {res.since && !res.since.count && !(res.in_progress || []).some((a) => a.state === "overdue") && res.since.from ? ` · no change since ${day(res.since.from)}` : ""}
             {" · "}
             <button type="button" onClick={() => setCostsOpen(true)} title="Allocation share, broker premium and the other figures Today, briefs and Cost of waiting use"
                     style={{ all: "unset", cursor: "pointer", color: LIME, textDecoration: "underline" }}>Cost settings</button>
@@ -1265,7 +1279,9 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
       )}
       {costsOpen && <BriefCostSettings onClose={() => { setCostsOpen(false); reload(); }} />}
 
+      {!showTeam ? checkEl : null}
       {decideEl}
+      {askTop && wide ? askEl : null}
       {/* Combined layout (Dec 24, 2026): briefs that suggest an action but have no part row sit with the decisions. */}
       {command && !showTeam ? <BriefRows decisions={groups} inProgress={res.in_progress || []} onOpenBrief={onOpenBrief} /> : null}
 
