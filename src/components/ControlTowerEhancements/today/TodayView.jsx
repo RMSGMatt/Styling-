@@ -916,6 +916,8 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
   // so the message and the old row never show together (Dec 26, 2026, sitting 1 carry-over).
   const [actedIds, setActedIds] = useState(() => new Set());
   const [checkedIds, setCheckedIds] = useState(() => new Set());   // To check cards checked this visit (Dec 28, 2026)
+  const [openWhy, setOpenWhy] = useState(() => new Set());   // To check cards with their full explanation open
+  const [planOpen, setPlanOpen] = useState(false);              // Today's plan in full (combined layout)
   const [wide, setWide] = useState(() => { try { return window.matchMedia("(min-width: 900px)").matches; } catch { return true; } });
   useEffect(() => {
     let mq;
@@ -1080,7 +1082,12 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
               <div key={c.id} style={{ ...CARD, padding: 14, display: "flex", flexDirection: "column", gap: 6 }}>
                 <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".06em", color: "#F5C451" }}>{c.label}</div>
                 <div style={{ fontSize: 14.5, fontWeight: 600, color: "#FFFFFF", overflowWrap: "anywhere" }}>{c.title}</div>
-                <div style={{ fontSize: 12.5, color: MUTED }}>{c.why}</div>
+                {/* Two lines first, the rest on tap (Dec 28, 2026). */}
+                <div style={{ fontSize: 12.5, color: MUTED, ...(openWhy.has(c.id) ? {} : { display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }) }}>{c.why}</div>
+                {String(c.why || "").length > 90 ? (
+                  <button type="button" onClick={() => setOpenWhy((s0) => { const n = new Set(s0); if (n.has(c.id)) n.delete(c.id); else n.add(c.id); return n; })}
+                          style={{ all: "unset", cursor: "pointer", fontSize: 12, color: LIME, alignSelf: "flex-start" }}>{openWhy.has(c.id) ? "Less" : "More"}</button>
+                ) : null}
                 <div style={{ display: "flex", gap: 8, marginTop: "auto", paddingTop: 4, flexWrap: "wrap" }}>
                   <button type="button" onClick={() => openCheck(c)}
                           style={{ padding: "8px 12px", borderRadius: 9, background: LIME, color: "#0B1418", fontWeight: 700, border: "none", cursor: "pointer", fontSize: 12.5 }}>
@@ -1116,7 +1123,16 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
   const fullTitle = n2 && h.decisions ? title.replace(/ to make( today)?/, (m0) => ` and ${n2} thing${n2 === 1 ? "" : "s"} to check${m0.includes("today") ? " today" : ""}`).replace(/^(\d+ decisions?)/, "$1") : title;
   const decideEl = (
     <>
-      {!showTeam && read ? (
+      {!showTeam && read && command ? (
+        // Combined layout (Dec 28, 2026): the plan is a summary of Decide now, so it is one line until opened.
+        <section id="today-plan" style={{ ...CARD, padding: "10px 16px", borderColor: "rgba(159,214,58,.35)", display: "flex", gap: 10, alignItems: "baseline" }}>
+          <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".1em", color: LIME, flex: "none" }}>TODAY'S PLAN</span>
+          <span style={{ fontSize: 14, color: TEXT, minWidth: 0, flex: 1, ...(planOpen ? { lineHeight: 1.55 } : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }) }}>{read}</span>
+          <button type="button" onClick={() => setPlanOpen((v) => !v)} aria-expanded={planOpen}
+                  style={{ all: "unset", cursor: "pointer", fontSize: 12.5, color: LIME, flex: "none" }}>{planOpen ? "Less" : "Full plan"}</button>
+        </section>
+      ) : null}
+      {!showTeam && read && !command ? (
         <section id="today-plan" style={{ ...CARD, padding: "14px 18px", borderColor: "rgba(159,214,58,.35)" }}>
           <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".1em", color: LIME, marginBottom: 6 }}>TODAY'S PLAN</div>
           <div style={{ fontSize: 14.5, lineHeight: 1.55, color: TEXT }}>{read}</div>
