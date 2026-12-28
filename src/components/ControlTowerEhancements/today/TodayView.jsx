@@ -353,6 +353,21 @@ function RowMarker({ g, onChanged }) {
   );
 }
 
+// Decisions / Team lens (Dec 24, 2026). In the combined layout it sits in the Decide now header (Dec 28, 2026).
+function LensToggle({ lens, setLens, small = false }) {
+  return (
+    <div role="group" aria-label="View" style={{ display: "inline-flex", alignSelf: "flex-start", border: "1px solid #2B3D45", borderRadius: 10, overflow: "hidden" }}>
+      {[["decisions", "Decisions"], ["team", "Team"]].map(([v, label]) => (
+        <button key={v} type="button" aria-pressed={lens === v} onClick={() => setLens(v)}
+                style={{ padding: small ? "6px 12px" : "8px 16px", border: "none", cursor: "pointer", fontSize: small ? 12.5 : 13.5, fontWeight: lens === v ? 700 : 500,
+                         background: lens === v ? LIME : "transparent", color: lens === v ? "#0B1418" : MUTED }}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function SinceStrip({ since, overdue = [] }) {
   if (!since && !overdue.length) return null;
   since = since || { new: [], passed: [], earlier: [], incidents: [], resolved: [], closed: [], from: null };
@@ -1153,6 +1168,8 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
                         style={{ all: "unset", cursor: "pointer", color: LIME, fontWeight: 700, textDecoration: "underline" }}>Show it</button>
               </span>
             ) : null}
+            {/* Combined layout (Dec 28, 2026): the Decisions / Team lens sits here, beside how the decisions are grouped. */}
+            {command && teamOn ? <LensToggle lens={lens} setLens={setLens} small /> : null}
             {/* The same decisions supplier by supplier, the day's chase list (Dec 24, 2026). */}
             {Array.isArray(res.suppliers) && res.suppliers.length > 0 && (
               <div role="group" aria-label="Group by" style={{ display: "inline-flex", border: "1px solid #2B3D45", borderRadius: 10, overflow: "hidden" }}>
@@ -1264,17 +1281,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
       <SinceStrip since={res.since} overdue={(res.in_progress || []).filter((a) => a.state === "overdue")} />
 
       {/* Team lens (Dec 24, 2026): only when the account's team switch is on. Decisions is the page as before. */}
-      {teamOn && (
-        <div role="group" aria-label="View" style={{ display: "inline-flex", alignSelf: "flex-start", border: "1px solid #2B3D45", borderRadius: 10, overflow: "hidden" }}>
-          {[["decisions", "Decisions"], ["team", "Team"]].map(([v, label]) => (
-            <button key={v} type="button" aria-pressed={lens === v} onClick={() => setLens(v)}
-                    style={{ padding: "8px 16px", border: "none", cursor: "pointer", fontSize: 13.5, fontWeight: lens === v ? 700 : 500,
-                             background: lens === v ? LIME : "transparent", color: lens === v ? "#0B1418" : MUTED }}>
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
+      {teamOn && (!command || showTeam || !(groups.length > 0 || signals.length > 0)) && <LensToggle lens={lens} setLens={setLens} />}
       {showTeam && (
         <TeamView tick={tick} onChanged={reload} onOpenDecision={(id) => { setLens("decisions"); setOpenId(id); }}
                   onShowInProgress={() => { setLens("decisions"); setTimeout(() => document.getElementById("forc-in-progress")?.scrollIntoView({ behavior: "smooth" }), 60); }} />
