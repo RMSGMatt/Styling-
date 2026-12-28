@@ -2159,6 +2159,7 @@ export default function ControlTower({
                   else switchView("simulation");
                 } : undefined}
                 onOpenBuffer={() => setActiveView("safetystock")}
+                onOpenScreening={() => setActiveView("risk")}
                 onOpenBrief={setTodayBrief}
               />
               {todayBrief && <BriefView briefId={todayBrief} onClose={() => setTodayBrief(null)}
