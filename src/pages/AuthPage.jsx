@@ -83,7 +83,16 @@ export default function AuthPage({ onLogin }) {
   // Password reset (item 52): "forgot" asks for a link; a link opens this page with ?reset=<token>.
   const [resetToken] = useState(() => { try { return new URLSearchParams(window.location.search).get("reset") || ""; } catch { return ""; } });
   const [resetView, setResetView] = useState(() => (resetToken ? "reset" : ""));
-  const [notice, setNotice] = useState("");
+  // Sent here by an expired sign-in: say so (Dec 27, 2026).
+  const [notice, setNotice] = useState(() => {
+    try {
+      if (sessionStorage.getItem("forc_session_expired") === "1") {
+        sessionStorage.removeItem("forc_session_expired");
+        return "Your session expired. Sign in again.";
+      }
+    } catch { /* storage unavailable */ }
+    return "";
+  });
   const leaveReset = (msg) => {
     setResetView(""); setError(""); setNotice(msg || "");
     try { if (window.location.search.includes("reset=")) window.history.replaceState(null, "", window.location.pathname); } catch { /* old browser */ }

@@ -1,6 +1,7 @@
 import axios from "axios";
 
 import { API_BASE } from "./config/apiBase";
+import { isDeadSession, reportDeadSession } from "./sessionWatch";
 
 let upgradeHandler = null;
 
@@ -51,6 +52,9 @@ api.interceptors.response.use(
   (err) => {
     const status = err?.response?.status;
     const data = err?.response?.data || {};
+
+    // An expired sign-in signs the app out with a reason (Dec 27, 2026).
+    if (isDeadSession(status, data) && /^Bearer\s+\S+/.test(String(err?.config?.headers?.Authorization || ""))) reportDeadSession();
 
     // ✅ Broaden detection so it works with various backend shapes
     const isUpgrade =

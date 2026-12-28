@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef, useMemo } from "react";
 import ToastsHost from "./components/Toasts";
 import AboutUs from "./pages/AboutUs";
 import AuthPage from "./pages/AuthPage";
+import { SESSION_EXPIRED_EVENT, resetSessionWatch } from "./sessionWatch";
 import SimulationDashboard from "./components/SimulationDashboard";
 import ControlTower from "./components/ControlTower";
 import axios from "axios";
@@ -480,6 +481,13 @@ export default function App() {
   // because several setKpis call sites backfill from simulationHistory[0]
   // with no way to tell that the user has since opened something else.
   const [currentlyViewedRunId, setCurrentlyViewedRunId] = useState(null);
+
+  // An expired sign-in noticed on any server answer signs out to the sign-in page, which says why (Dec 27, 2026).
+  useEffect(() => {
+    const on = () => { try { handleLogout(); } catch { /* still on the way out */ } };
+    window.addEventListener(SESSION_EXPIRED_EVENT, on);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, on);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Save the browser's time zone so dates the server writes (briefs, run start) are the user's today, not UTC's.
   useEffect(() => {
@@ -2658,6 +2666,7 @@ setSimulationHistory((prev) => {
   };
 
   const handleLogin = () => {
+    resetSessionWatch();
     {
       const t = localStorage.getItem("token") || localStorage.getItem("access_token") || sessionStorage.getItem("token") || sessionStorage.getItem("access_token");
       const who = tokenAccount(t);

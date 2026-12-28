@@ -9,6 +9,9 @@ import "./index.css";
 import "mapbox-gl/dist/mapbox-gl.css";
 
 import App from "./App.jsx";
+import { installSessionWatch } from "./sessionWatch";
+
+installSessionWatch();
 import AboutUs from "./pages/AboutUs.jsx";
 import AuthPage from "./pages/AuthPage.jsx";
 
