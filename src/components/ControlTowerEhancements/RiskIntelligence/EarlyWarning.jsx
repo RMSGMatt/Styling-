@@ -44,8 +44,15 @@ export function EarlyWarningView({ switchView, focus, preferredEdition, hideEdit
   // Opened from a chip or inbox row for one chain: bring that chain's card into view (Dec 19, 2026 UI pass, item 9).
   useEffect(() => {
     if (!focus?.chain) return undefined;
-    const t = setTimeout(() => document.getElementById("tour-ew-chains")?.scrollIntoView({ behavior: "smooth", block: "start" }), 250);
-    return () => clearTimeout(t);
+    // The incident log above loads after this and pushed the chains back down (Dec 28, 2026): scroll again as it
+    // settles, unless the user has scrolled away in the meantime.
+    let moved = false;
+    const away = () => { moved = true; };
+    window.addEventListener("wheel", away, { passive: true });
+    window.addEventListener("touchmove", away, { passive: true });
+    const go = () => { if (!moved) document.getElementById("tour-ew-chains")?.scrollIntoView({ behavior: "smooth", block: "start" }); };
+    const ts = [250, 1200, 2500].map((ms) => setTimeout(go, ms));
+    return () => { ts.forEach(clearTimeout); window.removeEventListener("wheel", away); window.removeEventListener("touchmove", away); };
   }, [focus?.chain, focus?.at]);
   return (
     <div>
