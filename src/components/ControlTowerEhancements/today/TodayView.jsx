@@ -890,7 +890,7 @@ function StartCard({ message, onUpload, onLoaded }) {
 // `sections` are the Dashboard's own components, passed in by ControlTower so both pages show the same thing
 // (Dec 22, 2026): brief (the network read and the items with Brief buttons), ask, watchLog, briefs, latestRun.
 export default function TodayView({ renderMap, networkStrip, headlines = [], onOpenChain, onOpenDashboard, sections = {},
-                                    renderActions, signals = [], renderSignalActions, onOpenPlan, onOpenBrief, onOpenBuffer }) {
+                                    renderActions, signals = [], renderSignalActions, onOpenPlan, onOpenBrief, onOpenBuffer, onOpenScreening }) {
   const [res, setRes] = useState(null);
   const [err, setErr] = useState("");
   const [tick, setTick] = useState(0);
@@ -914,6 +914,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
   // The row leaves the list as soon as the action is saved, not when the rebuilt page arrives (about 9 seconds later),
   // so the message and the old row never show together (Dec 26, 2026, sitting 1 carry-over).
   const [actedIds, setActedIds] = useState(() => new Set());
+  const [checkedIds, setCheckedIds] = useState(() => new Set());   // To check cards checked this visit (Dec 28, 2026)
   const acted = (g) => { setFlash(g.name || g.title || "The decision"); setActedIds((s) => new Set(s).add(g.id)); };
   useEffect(() => { if (res && !res.cached && res.status === "ok") setActedIds(new Set()); }, [res]);
   // Arrived from Early Warning's "Open in Today": open that chain's decision (Dec 25, 2026).
@@ -1027,6 +1028,22 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
   };
   const askAbout = (g) => { closePanel(); askText(`What if ${partOf(g)} lead times slip four more weeks?`); };
   const askTop = command && sections.ask && !showTeam;
+  // To check (Dec 28, 2026): things that changed, no decision yet, from engines that already raise them.
+  const toCheck = command && !showTeam ? (res?.to_check || []).filter((c) => !checkedIds.has(c.id)) : [];
+  const openCheck = (c) => {
+    const to = c?.action?.to;
+    if (to === "safetystock") onOpenBuffer?.();
+    else if (to === "early") onOpenChain?.(String(c.id || "").replace(/^sig\|/, "") || null);
+    else if (to === "screening") onOpenScreening?.();
+    else if (to === "incidents") { openCmdTab("now"); setTimeout(() => document.getElementById("today-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }
+  };
+  const markChecked = async (c) => {
+    setCheckedIds((s0) => new Set([...s0, c.id]));
+    try {
+      await fetch(`${getApiBase()}/api/today/check`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token()}` },
+                                                      body: JSON.stringify({ id: c.id, sig: c.sig }) });
+    } catch { /* stays hidden for this visit; comes back on the next load if the save failed */ }
+  };
   const askChips = groups.filter((g) => g.kind === "chain" || g.lead_part).slice(0, 1).flatMap((g) => [
     `What if ${partOf(g)} lead times slip four more weeks?`,
     `Which customer gets hit first if ${partOf(g)} runs short?`,
@@ -1051,6 +1068,33 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         </section>
       ) : null}
 
+
+      {toCheck.length ? (
+        <section id="today-check" aria-labelledby="today-check-h" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <h3 id="today-check-h" style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>
+            To check today <span style={{ fontWeight: 500, color: MUTED, fontSize: 13 }}>· changed, no decision yet</span>
+          </h3>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: 10 }}>
+            {toCheck.map((c) => (
+              <div key={c.id} style={{ ...CARD, padding: 14, display: "flex", flexDirection: "column", gap: 6 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".06em", color: "#F5C451" }}>{c.label}</div>
+                <div style={{ fontSize: 14.5, fontWeight: 600, color: "#FFFFFF", overflowWrap: "anywhere" }}>{c.title}</div>
+                <div style={{ fontSize: 12.5, color: MUTED }}>{c.why}</div>
+                <div style={{ display: "flex", gap: 8, marginTop: "auto", paddingTop: 4, flexWrap: "wrap" }}>
+                  <button type="button" onClick={() => openCheck(c)}
+                          style={{ padding: "8px 12px", borderRadius: 9, background: LIME, color: "#0B1418", fontWeight: 700, border: "none", cursor: "pointer", fontSize: 12.5 }}>
+                    {c.action?.label || "Open"}
+                  </button>
+                  <button type="button" onClick={() => markChecked(c)} title="Hide this until it changes"
+                          style={{ padding: "8px 12px", borderRadius: 9, background: "transparent", color: TEXT, border: "1px solid #2B3D45", cursor: "pointer", fontSize: 12.5 }}>
+                    Checked
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {askTop ? (
         <section id="today-ask" className="forc-today-slot" style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
