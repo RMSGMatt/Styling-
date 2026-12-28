@@ -440,9 +440,10 @@ function Options({ card, apiBase, authHeader, cutIds, onCut, personalized, share
         <div style={{ fontSize: 12, color: DIM }}>Using your {a.stretch_weeks}-week stretch for every part. Clear the box and recalculate to use live quotes.</div>
       ) : a.stretch_by_sku?.length > 0 ? (
         <div style={{ fontSize: 12, color: MUTED }}>
-          Stretch from live distributor quotes, against your {a.stretch_by_sku.every((x) => x.usual_source === "plan") ? "planned lead times" : a.stretch_by_sku.every((x) => x.usual_source === "pos") ? "recent POs" : "planned lead times or recent POs"}: {a.stretch_by_sku.map((x, i) => (
-            <span key={x.sku}>{i > 0 && "; "}<b style={{ color: INK }}>{x.sku}</b> {x.weeks} wks ({x.quoted_weeks} quoted vs {x.usual_weeks} {x.usual_source === "plan" ? "planned" : "usual"})</span>
-          ))}.{a.unquoted?.length > 0 && <> No quote for {a.unquoted.join(", ")}: {a.stretch_weeks} weeks assumed.</>}
+          {/* Two different lead times, named (Dec 27, 2026): the distributors' listing for a new order against your own. */}
+          How much longer a new order takes: today's distributor listing against your {a.stretch_by_sku.every((x) => x.usual_source === "plan") ? "planned lead times" : a.stretch_by_sku.every((x) => x.usual_source === "pos") ? "POs" : "planned lead times or POs"}: {a.stretch_by_sku.map((x, i) => (
+            <span key={x.sku}>{i > 0 && "; "}<b style={{ color: INK }}>{x.sku}</b> {x.weeks} wks longer (listing {x.quoted_weeks} vs your {x.usual_source === "plan" ? "plan" : "POs"} {x.usual_weeks})</span>
+          ))}.{a.open_pos_counted ? " Open POs land as promised." : ""}{a.unquoted?.length > 0 && <> No quote for {a.unquoted.join(", ")}: {a.stretch_weeks} weeks assumed.</>}
         </div>
       ) : null}
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12.5 }}>

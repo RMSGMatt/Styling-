@@ -138,7 +138,7 @@ function Tip({ text, label = "ⓘ" }) {
 }
 
 const likelyText = (share) =>
-  `Likely: assumes suppliers on allocation keep shipping ${Math.round(share * 100)}% of your usual volume, so you are short ${Math.round((1 - share) * 100)}% of the time the upper bound counts. The upper bound assumes nothing arrives for the whole quoted stretch. Change the share under Stress tests, Cost settings (Allocation share %).`;
+  `Likely: assumes suppliers on allocation keep shipping ${Math.round(share * 100)}% of your usual volume, so you are short ${Math.round((1 - share) * 100)}% of the time the upper bound counts. The upper bound assumes nothing arrives at all for the whole stretch, not even your open POs. Change the share under Stress tests, Cost settings (Allocation share %).`;
 const basisText = (b) => BASIS_TEXT[b] || "Upper bound from Early Warning's model: daily revenue of the affected products times the days they would be down.";
 
 // Plain words for the row (Dec 23, 2026): what runs short and when, not the product's stage names.
@@ -218,8 +218,10 @@ function assumptionText(a, st = null) {
   const n = (v) => (Number.isInteger(Number(v)) ? Number(v) : Number(v).toFixed(1));
   const bits = [];
   // The part that drives the row, with its quote, the same words as How sure (Dec 24, 2026).
-  if (st?.sku && st.quoted_weeks != null) bits.push(`lead times stretch ${n(st.weeks)} weeks (${st.sku} quoted ${n(st.quoted_weeks)} weeks against ${n(st.usual_weeks)} usual)`);
-  else if (a.stretch_weeks != null) bits.push(`lead times stretch ${n(a.stretch_weeks)} weeks${a.stretch_source === "quotes" ? " (from live quotes)" : ""}`);
+  // Two different lead times, named as such (Dec 27, 2026): the distributors' listing for a new order, your POs' own.
+  if (st?.sku && st.quoted_weeks != null) bits.push(`new orders take ${n(st.weeks)} weeks longer (${st.sku}: distributor listing ${n(st.quoted_weeks)} weeks against your POs ${n(st.usual_weeks)} weeks)`);
+  else if (a.stretch_weeks != null) bits.push(`new orders take ${n(a.stretch_weeks)} weeks longer${a.stretch_source === "quotes" ? " (from distributor listings)" : ""}`);
+  if (a.open_pos_counted) bits.push("open POs land as promised");
   if (a.starts_in_days) bits.push(`starting in ${n(a.starts_in_days)} days`);
   if (a.spot_multiple != null) bits.push(`broker price ${n(a.spot_multiple)}x normal`);
   if (a.premium_pct != null) bits.push(`${n(a.premium_pct)}% premium to reserve capacity`);
@@ -264,7 +266,7 @@ function Drill({ g, part = null }) {
           <h4 style={h3}>Where it runs short</h4>
           {/* 3. These days assume nothing arrives; the row shows the likely case (Dec 24, 2026). */}
           <div style={{ fontSize: 12, color: DIM, marginBottom: 6 }}>
-            Days down if nothing arrives.{g.likely?.worst_days_down != null ? ` The row's figure, about ${Math.round(g.likely.worst_days_down)} days, is the likely case.` : ""}
+            Days down with your open POs landing as promised and nothing new arriving for the stretch.{g.likely?.worst_days_down != null ? ` The row's figure, about ${Math.round(g.likely.worst_days_down)} days, is the likely case.` : ""}
           </div>
           <MiniTable cols={[["facility", "Plant"], ["sku", "Part"], ["cover", "Cover", "right"], ["short", "Runs short"], ["down", "Days down", "right"]]}
             rows={(d.plants || []).map((p) => ({ facility: p.facility, sku: p.sku, cover: fmtDays(p.days_cover),
@@ -281,7 +283,8 @@ function Drill({ g, part = null }) {
             _style: o.best ? { background: "rgba(159,214,58,.07)" } : null,
             opt: <div><b style={{ color: o.best ? LIME : "#FFFFFF" }}>{o.title}</b>{o.best ? <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: "#0B1418", background: LIME, borderRadius: 6, padding: "1px 6px" }}>Best fix</span> : null}
                    {o.how ? <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>{o.how}</div> : null}
-                   {o.feasible === false ? <div style={{ fontSize: 12, color: RED, marginTop: 2 }}>{o.note || "Not possible in time"}</div> : null}</div>,
+                   {o.feasible === false ? <div style={{ fontSize: 12, color: RED, marginTop: 2 }}>{o.note || "Not possible in time"}</div>
+                     : o.note ? <div style={{ fontSize: 12, color: AMBER, marginTop: 2 }}>{o.note}</div> : null}</div>,
             cost: <div>{o.cost != null ? money(o.cost) : "n/a"}{o.cost_note ? <div style={{ fontSize: 12, color: MUTED }}>{o.cost_note}</div> : null}</div>,
             left: o.line_down_days == null ? <span style={{ color: MUTED }}>does not change supply</span>
                 : o.line_down_days ? `${Math.round(o.line_down_days)}` : <span style={{ color: LIME }}>none</span>,
@@ -621,7 +624,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                           ) : null}
                           {!compact && (
                           <div style={{ ...sub, color: DIM }} title={basisText(g.revenue_basis)}>
-                            Up to {money(g.revenue_at_risk)} and {Math.round(g.worst_days_down || 0)} days if nothing arrives
+                            Up to {money(g.revenue_upper ?? g.revenue_at_risk)} and {Math.round((g.worst_days_upper ?? g.worst_days_down) || 0)} days if nothing arrives, open POs included
                           </div>
                           )}
                         </>
