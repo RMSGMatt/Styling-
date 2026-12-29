@@ -85,6 +85,8 @@ export default function RiskScoreHistoryChart() {
   // All commodities visible by default, "combined" per the original
   // request. Individual toggle buttons below provide the "filtered by
   // each commodity" requirement.
+  // Share of each score backed by live sources (Dec 28, 2026); the rest are fixed sample values.
+  const [liveShare, setLiveShare] = useState({});
   const [visibleCommodities, setVisibleCommodities] = useState(
     () => new Set(COMMODITY_REGISTRY.map((c) => c.key))
   );
@@ -96,6 +98,7 @@ export default function RiskScoreHistoryChart() {
         const res = await fetch(`${API_BASE}/api/risk/history`);
         const data = await res.json();
         setHistory(data.history || []);
+        setLiveShare(data.live_share || {});
         setError(null);
       } catch {
         setError("Failed to load risk score history.");
@@ -105,6 +108,8 @@ export default function RiskScoreHistoryChart() {
     }
     load();
   }, []);
+
+  const liveLabel = (c) => (liveShare[c.key] != null ? `${c.label} (${Math.round(liveShare[c.key] * 100)}% live)` : c.label);
 
   const toggleCommodity = (key) => {
     setVisibleCommodities((prev) => {
@@ -140,7 +145,7 @@ export default function RiskScoreHistoryChart() {
       : getReviewDatesForCommodity(c.key);
     const color = COMMODITY_COLORS[c.key] || "#94A3B8";
     return {
-      label: c.label,
+      label: liveLabel(c),
       data: allDates.map((d) => (d in scoreByDate ? scoreByDate[d] : null)),
       borderColor: color,
       backgroundColor: color,
@@ -236,6 +241,10 @@ export default function RiskScoreHistoryChart() {
           <div style={{ fontSize: 12, color: "#94A3B8", marginTop: 6 }}>
             Larger, ringed points mark a date a commodity's signals were accuracy-reviewed,
             distinguishing "confirmed stable" from a day that just wasn't measured.
+          </div>
+          <div style={{ fontSize: 12, color: "#94A3B8", marginTop: 4 }}>
+            "% live" is the share of a score that comes from live sources; the rest are fixed reference values where no free
+            source exists. Many live inputs are monthly or quarterly, so a line can stay flat between releases.
           </div>
         </>
       )}
