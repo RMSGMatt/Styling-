@@ -1302,14 +1302,38 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
       )}
       {costsOpen && <BriefCostSettings onClose={() => { setCostsOpen(false); reload(); }} />}
 
+      {/* Done for today (Dec 28, 2026): every decision acted on and nothing left to check. */}
+      {command && !showTeam && groups.length === 0 && (res.in_progress || []).length > 0 && toCheck.length === 0 ? (() => {
+        const ip = res.in_progress || [];
+        const dates = ip.map((a) => a.expected).filter(Boolean).sort();
+        const first = dates[0];
+        const due = first ? ip.filter((a) => a.expected === first).map((a) => String(a.title || "").replace(/ shortage$/, "")) : [];
+        return (
+          <section id="today-done" style={{ ...CARD, padding: "18px 20px", borderColor: "rgba(159,214,58,.45)", display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", justifyContent: "space-between" }}>
+            <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
+              <svg width="40" height="40" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" fill="none" stroke={LIME} strokeWidth="4"></circle><path d="M20 33 L28 41 L44 24" fill="none" stroke={LIME} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"></path></svg>
+              <div>
+                <div style={{ fontSize: 20, fontWeight: 700, color: "#FFFFFF" }}>You're done for today</div>
+                <div style={{ fontSize: 13.5, color: MUTED, marginTop: 2 }}>
+                  {ip.length} in progress, nothing left to decide.{first ? ` Next look: ${day(first)}${due.length ? ` (${due.join(", ")})` : ""}.` : ""}
+                </div>
+              </div>
+            </div>
+            <button type="button" onClick={() => { openCmdTab("activity"); setTimeout(() => document.getElementById("today-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }}
+                    style={{ padding: "9px 14px", borderRadius: 10, background: "transparent", color: LIME, border: `1px solid ${LIME}`, cursor: "pointer", fontSize: 13, fontWeight: 700 }}>
+              See what's in progress
+            </button>
+          </section>
+        );
+      })() : null}
       {!showTeam ? checkEl : null}
       {decideEl}
       {askTop && wide ? askEl : null}
       {/* Combined layout (Dec 24, 2026): briefs that suggest an action but have no part row sit with the decisions. */}
       {command && !showTeam ? <BriefRows decisions={groups} inProgress={res.in_progress || []} onOpenBrief={onOpenBrief} /> : null}
 
-      {command ? null : teamOn ? <div id="forc-in-progress" className="forc-ip"><style>{".forc-ip:empty{display:none}"}</style><InProgress rows={res.in_progress} onChanged={reload} /></div>
-              : <InProgress rows={res.in_progress} onChanged={reload} />}
+      {command ? null : teamOn ? <div id="forc-in-progress" className="forc-ip"><style>{".forc-ip:empty{display:none}"}</style><InProgress rows={res.in_progress} onChanged={reload} showOwner={teamOn} /></div>
+              : <InProgress rows={res.in_progress} onChanged={reload} showOwner={teamOn} />}
       {command ? null : <Closed rows={res.closed} />}
 
       {/* Side panel (Dec 24, 2026): the opened row's detail beside the table, only when the account's switch is on. */}
@@ -1431,7 +1455,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
                 Weekly status
               </button>
             </div>
-            <div id="forc-in-progress" className="forc-ip"><style>{".forc-ip:empty{display:none}"}</style><InProgress rows={res.in_progress} onChanged={reload} /></div>
+            <div id="forc-in-progress" className="forc-ip"><style>{".forc-ip:empty{display:none}"}</style><InProgress rows={res.in_progress} onChanged={reload} showOwner={teamOn} /></div>
             <Closed rows={res.closed} />
             {(sections.briefs || sections.briefsAll) ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.briefs || sections.briefsAll}</div> : null}
             {sections.latestRun ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.latestRun}</div> : null}

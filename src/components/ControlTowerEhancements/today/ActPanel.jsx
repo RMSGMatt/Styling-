@@ -160,7 +160,8 @@ const STATE = {
   in_approval: ["In approval in your system", MUTED],
 };
 
-export function InProgress({ rows, onChanged }) {
+export function InProgress({ rows, onChanged, showOwner = false }) {
+  const [moreFor, setMoreFor] = useState(null);   // the row whose other actions are open (Dec 28, 2026)
   const [poFor, setPoFor] = useState(null);
   const [poVal, setPoVal] = useState("");
   const [refFor, setRefFor] = useState(null);   // submitted for approval in the client's own system (Dec 24, 2026)
@@ -180,11 +181,11 @@ export function InProgress({ rows, onChanged }) {
       <div style={{ ...CARD, overflowX: "auto" }}>
         <table style={{ width: "100%", minWidth: 700, borderCollapse: "separate", borderSpacing: 0 }}>
           <thead><tr>
-            <th scope="col" style={{ ...th, width: "24%" }}>Decision</th>
-            <th scope="col" style={{ ...th, width: "26%" }}>Action taken</th>
-            <th scope="col" style={{ ...th, width: "13%" }}>Owner</th>
-            <th scope="col" style={{ ...th, width: "12%" }}>Expected</th>
-            <th scope="col" style={{ ...th, width: "25%" }}>Status</th>
+            <th scope="col" style={{ ...th, width: showOwner ? "24%" : "27%" }}>Decision</th>
+            <th scope="col" style={{ ...th, width: showOwner ? "26%" : "29%" }}>Action taken</th>
+            {showOwner ? <th scope="col" style={{ ...th, width: "13%" }}>Owner</th> : null}
+            <th scope="col" style={{ ...th, width: "12%" }} title="When the parts run short: the fix has to land by then">Needed by</th>
+            <th scope="col" style={{ ...th, width: showOwner ? "25%" : "32%" }}>Status and next step</th>
           </tr></thead>
           <tbody>
             {rows.map((a) => {
@@ -198,7 +199,7 @@ export function InProgress({ rows, onChanged }) {
                   <td style={td}>
                     {a.option_title}<div style={sub}>Sent {day(a.sent_at)}{a.po ? ` · PO ${a.po}` : ""}{a.note ? ` · "${a.note}"` : ""}</div>
                   </td>
-                  <td style={td}>{a.owner || <span style={{ color: DIM }}>not set</span>}</td>
+                  {showOwner ? <td style={td}>{a.owner || <span style={{ color: DIM }}>not set</span>}</td> : null}
                   <td style={{ ...td, color: a.state === "overdue" ? RED : TEXT, fontWeight: a.state === "overdue" ? 600 : 400 }}>{a.expected ? day(a.expected) : <span style={{ color: DIM }}>not set</span>}</td>
                   <td style={td}>
                     <span style={{ display: "inline-block", fontSize: 12, fontWeight: 700, color: "#0B1418", background: color, borderRadius: 6, padding: "2px 8px" }}>{label}</span>
@@ -220,17 +221,30 @@ export function InProgress({ rows, onChanged }) {
                         <button type="button" onClick={() => setPoFor(null)} style={btn(false)}>Cancel</button>
                       </div>
                     ) : (
-                      <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
-                        <button type="button" onClick={() => { setPoFor(a.id); setPoVal(a.po || ""); }} style={btn(false)}>{a.po ? "Edit PO" : "Log PO"}</button>
+                      <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap", alignItems: "center" }}>
+                        {/* One next step per row (Dec 28, 2026): log the PO when the quote comes back; once a PO is logged, mark it done.
+                            The other actions sit under More. */}
+                        {a.po ? (
+                          <button type="button" onClick={() => act({ id: a.id, status: "closed" })} style={btn(true)} title="The order is placed; close it">Done</button>
+                        ) : (
+                          <button type="button" onClick={() => { setPoFor(a.id); setPoVal(""); }} style={btn(true)} title="When the supplier confirms, enter the PO number">Log PO</button>
+                        )}
+                        <button type="button" onClick={() => setMoreFor(moreFor === a.id ? null : a.id)} aria-expanded={moreFor === a.id}
+                                style={{ all: "unset", cursor: "pointer", fontSize: 12.5, color: LIME, padding: "6px 4px" }}>{moreFor === a.id ? "Less" : "More"}</button>
+                      </div>
+                    )}
+                    {refFor !== a.id && poFor !== a.id && moreFor === a.id ? (
+                      <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
+                        {a.po ? <button type="button" onClick={() => { setPoFor(a.id); setPoVal(a.po || ""); }} style={btn(false)}>Edit PO</button> : null}
                         {a.approval ? (
                           <button type="button" onClick={() => act({ id: a.id, status: "unsubmitted" })} style={btn(false)} title="It is no longer waiting for approval">Not in approval</button>
                         ) : (
                           <button type="button" onClick={() => { setRefFor(a.id); setRefVal(""); }} style={btn(false)} title="Sent for approval in your own purchasing system. It will not show as overdue while it waits there.">Submitted for approval</button>
                         )}
-                        <button type="button" onClick={() => act({ id: a.id, status: "closed" })} style={btn(false)} title="Close it yourself">Done</button>
+                        {!a.po ? <button type="button" onClick={() => act({ id: a.id, status: "closed" })} style={btn(false)} title="Close it yourself">Done</button> : null}
                         <button type="button" onClick={() => act({ id: a.id, status: "cancelled" })} style={btn(false)} title="Back to Decide now to pick another option">Try another option</button>
                       </div>
-                    )}
+                    ) : null}
                   </td>
                 </tr>
               );
