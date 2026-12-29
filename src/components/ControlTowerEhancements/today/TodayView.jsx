@@ -567,7 +567,8 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
       {/* Five columns so it fits a laptop screen; Decided, Snooze and the link to Early Warning sit in the opened row,
           next to the options (Dec 22, 2026). */}
       <table style={{ width: "100%", minWidth: 700, borderCollapse: "separate", borderSpacing: 0 }}>
-        <thead>
+        {rows.length ? (
+          <thead>
           <tr>
             <th scope="col" style={{ ...th, width: "30%" }}>Decision</th>
             <th scope="col" style={{ ...th, width: "13%" }}>Runs short</th>
@@ -576,6 +577,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
             <th scope="col" style={{ ...th, width: "15%" }}>Order by</th>
           </tr>
         </thead>
+          ) : null}
         <tbody>
           {rows.map((g, gi) => {
             const fix = g.best_fix || {};
@@ -715,7 +717,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                 <button type="button" aria-expanded={showSignals} onClick={() => setShowSignals(!showSignals)}
                         style={{ all: "unset", cursor: "pointer", color: MUTED }}>
                   <span aria-hidden="true" style={{ display: "inline-block", width: 14, color: LIME, transform: showSignals ? "rotate(90deg)" : "none" }}>›</span>
-                  Other signals: {signals.length}{elevated ? `, ${elevated} elevated` : ""} (KPI flags and commodity risks) · {showSignals ? "hide" : "show"}
+                  {rows.length ? "Other signals" : "Signals"}: {signals.length}{elevated ? `, ${elevated} elevated` : ""} (KPI flags and commodity risks) · {showSignals ? "hide" : "show"}
                 </button>
               </th>
             </tr>
@@ -1161,7 +1163,8 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
       {!showTeam && (groups.length > 0 || signals.length > 0) && (
         <section id="today-table" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-            <h3 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>Decide now</h3>
+            {/* No decisions left: the table holds only the other signals, so it says so and drops its columns (Dec 28, 2026). */}
+            <h3 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>{groups.length ? "Decide now" : "Watching, nothing to decide"}</h3>
             {flash ? (
               <span role="status" style={{ fontSize: 13, color: TEXT, background: "rgba(159,214,58,.12)", border: `1px solid ${LIME}`, borderRadius: 8, padding: "4px 10px" }}>
                 {flash} moved to In progress{command ? ", under Activity" : " below"}.{" "}
