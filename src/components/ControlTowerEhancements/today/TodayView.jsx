@@ -1134,11 +1134,12 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
           {sections.ask}
         </section>
   ) : null;
+  const doneToday = command && !showTeam && groups.length === 0 && (res.in_progress || []).length > 0 && toCheck.length === 0;
   const n2 = toCheck.length;
   const fullTitle = n2 && h.decisions ? title.replace(/ to make( today)?/, (m0) => ` and ${n2} thing${n2 === 1 ? "" : "s"} to check${m0.includes("today") ? " today" : ""}`).replace(/^(\d+ decisions?)/, "$1") : title;
   const decideEl = (
     <>
-      {!showTeam && read && command ? (
+      {!showTeam && read && command && !doneToday ? (
         // Combined layout (Dec 28, 2026): the plan is a summary of Decide now, so it is one line until opened.
         <section id="today-plan" style={{ ...CARD, padding: "10px 16px", borderColor: "rgba(159,214,58,.35)", display: "flex", gap: 10, alignItems: "baseline" }}>
           <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".1em", color: LIME, flex: "none" }}>TODAY'S PLAN</span>
@@ -1303,7 +1304,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
       {costsOpen && <BriefCostSettings onClose={() => { setCostsOpen(false); reload(); }} />}
 
       {/* Done for today (Dec 28, 2026): every decision acted on and nothing left to check. */}
-      {command && !showTeam && groups.length === 0 && (res.in_progress || []).length > 0 && toCheck.length === 0 ? (() => {
+      {doneToday ? (() => {
         const ip = res.in_progress || [];
         const dates = ip.map((a) => a.expected).filter(Boolean).sort();
         const first = dates[0];
@@ -1466,7 +1467,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         // Ask your network now sits once, above Decide now (Dec 28, 2026); this tab points there rather than holding a copy.
         { key: "ask", label: "Ask your network", body: sections.ask ? (
           <div style={{ fontSize: 13.5, color: MUTED }}>
-            Ask your network is at the top of Today, above Decide now.{" "}
+            Ask your network has its own box on Today.{" "}
             <button type="button" onClick={() => document.getElementById("today-ask")?.scrollIntoView({ behavior: "smooth", block: "start" })}
                     style={{ all: "unset", cursor: "pointer", color: LIME, fontWeight: 700, textDecoration: "underline" }}>Go to it ›</button>
           </div>
