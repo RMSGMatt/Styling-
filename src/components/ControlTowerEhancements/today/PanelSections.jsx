@@ -90,28 +90,50 @@ export function WhoItHits({ g }) {
 
 const VERDICT = { gap: ["Runs out before a re-order lands", RED], covered: ["Cover outlasts a re-order", LIME], unmapped: ["No part number", MUTED] };
 
+// Two questions, both shown with dates (Dec 30, 2026). The decision row asks what breaks during the lead-time stretch;
+// the quotes ask whether a fresh order placed today, at the full quoted lead time, lands before cover runs out. A part
+// can pass the first and fail the second: it is then named as "also order now", never left as a bare red word.
 export function LiveQuotes({ g }) {
   const parts = (g.parts || []).join(",");
   const [res] = useGet(parts ? `${getApiBase()}/api/network-parts/quotes?skus=${encodeURIComponent(parts)}` : null);
   // Shown only when distributor lookups are on and answered: no empty box when they are not.
   if (!res || res.status !== "ok" || !(res.parts || []).length) return null;
+  const shortInRow = new Set((((g.drill || {}).plants) || []).filter((p) => p.runs_short || p.short_days > 0 || p.days_down > 0).map((p) => String(p.sku).toUpperCase()));
+  const alsoOrder = res.parts.filter((p) => p.status === "gap" && !shortInRow.has(String(p.sku).toUpperCase()));
   return (
     <section style={BOX} aria-label="Live distributor quotes">
       <div style={LAB}>Today's distributor quotes</div>
+      {alsoOrder.length ? (
+        <div style={{ margin: "4px 0 10px", padding: "10px 12px", borderRadius: 10, border: "1px solid #3B5247", background: "rgba(159,214,58,0.06)", fontSize: 13, color: TEXT, lineHeight: 1.5 }}>
+          <b style={{ color: LIME }}>Also order now:</b>{" "}
+          {alsoOrder.map((p, i) => (
+            <span key={p.sku}>
+              {i ? " " : ""}<b style={{ color: "#fff" }}>{p.sku}</b> is not short in this decision's stretch, but a re-order placed today at {p.lead_weeks} weeks lands {day(p.reorder_arrives)}, after cover runs out
+              {p.gap_units ? `, about ${Math.round(p.gap_units).toLocaleString()} units short even with open POs` : ""}.
+              {p.spot_covers_gap ? ` Distributors hold ${Math.round(p.stock).toLocaleString()}: buy ${Math.round(p.gap_units || p.spot_qty || 0).toLocaleString()} now${p.spot_cost ? `, about ${money(p.spot_cost)} at list` : " at list price"}.` : " Place the order today."}
+            </span>
+          ))}
+        </div>
+      ) : null}
       <div style={{ overflowX: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead><tr><th scope="col" style={th}>Part</th><th scope="col" style={th}>Quoted lead time</th><th scope="col" style={th}>Distributor stock</th><th scope="col" style={th}>Verdict</th></tr></thead>
+          <thead><tr><th scope="col" style={th}>Part</th><th scope="col" style={th}>Quoted lead time</th><th scope="col" style={th}>Distributor stock</th><th scope="col" style={th}>Order placed today</th></tr></thead>
           <tbody>
             {res.parts.map((p) => {
               const [word, col] = VERDICT[p.status] || ["Not checked", MUTED];
+              const inRow = shortInRow.has(String(p.sku).toUpperCase());
               return (
                 <tr key={p.sku}>
                   <th scope="row" style={{ ...td, textAlign: "left", fontWeight: 700, color: "#fff" }}>{p.sku}<div style={{ fontSize: 12, color: DIM, fontWeight: 400 }}>{p.mpn || ""}</div></th>
                   <td style={td}>{p.lead_weeks != null ? `${p.lead_weeks} wks` : "n/a"}</td>
                   <td style={td}>{p.stock != null ? Math.round(p.stock).toLocaleString() : "n/a"}</td>
                   <td style={{ ...td, color: col }}>
-                    {word}
-                    {/* The cheap fix the options table can miss (Dec 30, 2026): distributor stock that covers the gap. */}
+                    {p.status === "gap" ? (inRow ? "Lands too late: short in this decision too" : "Lands too late: order now") : word}
+                    {(p.status === "gap" || p.status === "covered") && p.reorder_arrives ? (
+                      <div style={{ color: DIM, fontSize: 12.5, marginTop: 3 }}>
+                        Stock lasts to {day(p.cover_runs_out)} · a re-order today lands {day(p.reorder_arrives)}{p.open_qty ? ` · ${Math.round(p.open_qty).toLocaleString()} on open POs` : ""}
+                      </div>
+                    ) : null}
                     {p.status === "gap" && p.spot_covers_gap ? (
                       <div style={{ color: LIME, fontSize: 12.5, marginTop: 3 }}>
                         Distributor stock covers it: buy {Math.round(p.gap_units || p.spot_qty || 0).toLocaleString()} now{p.spot_cost ? `, about ${money(p.spot_cost)} at list` : " at list price"}.

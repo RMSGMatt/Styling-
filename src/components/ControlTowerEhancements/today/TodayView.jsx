@@ -275,7 +275,7 @@ function Drill({ g, part = null }) {
           <h4 style={h3}>Where it runs short</h4>
           {/* 3. These days assume nothing arrives; the row shows the likely case (Dec 24, 2026). */}
           <div style={{ fontSize: 12, color: DIM, marginBottom: 6 }}>
-            Days down with your open POs landing as promised and nothing new arriving for the stretch.{g.likely?.worst_days_down != null ? ` Likely case: about ${Math.round(g.likely.worst_days_down)} days down at the worst plant, because suppliers on allocation usually keep shipping part of your volume.` : ""}
+            Measured against the lead-time stretch: days down with your open POs landing as promised and nothing new arriving for the stretch. Today's distributor quotes check a fresh order at the full quoted lead time.{g.likely?.worst_days_down != null ? ` Likely case: about ${Math.round(g.likely.worst_days_down)} days down at the worst plant, because suppliers on allocation usually keep shipping part of your volume.` : ""}
           </div>
           <MiniTable cols={[["facility", "Plant"], ["sku", "Part"], ["cover", "Cover", "right"], ["short", "Runs short"], ["down", "Days down", "right"]]}
             rows={(d.plants || []).map((p) => ({ facility: p.facility, sku: p.sku, cover: fmtDays(p.days_cover),
