@@ -40,6 +40,8 @@ const sinceDay = (iso) => {
 };
 const day = (iso) => {
   if (!iso) return null;
+  // A timestamp is the viewer's own date, as In progress shows it (Dec 30, 2026): an evening send read as the next day in UTC.
+  if (String(iso).length > 10) { const t = new Date(iso); if (!Number.isNaN(t.getTime())) return t.toLocaleDateString("en-US", { month: "short", day: "numeric" }); }
   const [y, m, d] = String(iso).slice(0, 10).split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 };
