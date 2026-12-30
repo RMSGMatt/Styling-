@@ -268,8 +268,15 @@ function Drill({ g, part = null }) {
                 {t.label}: {t.state || "no reading"}{t.since ? ` since ${sinceDay(t.since)}` : ""}
               </span>
             ))}
+            {d.commodity ? (
+              <span style={{ fontSize: 12, padding: "3px 9px", borderRadius: 999, border: "1px solid #2B3D45", color: d.commodity.score >= 60 ? "#F4A742" : MUTED }}
+                    title="Risk Intelligence's commodity score, from prices, policy and demand">
+                Risk Intelligence: {d.commodity.label} {d.commodity.score} ({d.commodity.level})
+              </span>
+            ) : null}
           </div>
           {d.window ? <div style={{ fontSize: 12.5, color: MUTED }}>{d.window}</div> : null}
+          {d.commodity && d.commodity.note ? <div style={{ fontSize: 12.5, color: d.commodity.agrees === false ? "#F4A742" : DIM, marginTop: 4 }}>{d.commodity.note}</div> : null}
         </div>
         <div style={{ flex: "1.4 1 380px", minWidth: 0 }}>
           <h4 style={h3}>Where it runs short</h4>

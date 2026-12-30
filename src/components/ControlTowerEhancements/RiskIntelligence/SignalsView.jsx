@@ -204,6 +204,14 @@ export default function SignalsView({ apiBase, authHeader, selected, onSelect, o
           </div>
           {card.window_text && <div style={{ fontSize: 14, color: card.window?.status === "overdue" ? "#F4A742" : INK, marginTop: 6, fontWeight: 600 }}>{card.window_text}{card.window?.lag_weeks && <span style={{ fontWeight: 400, color: DIM }}> ({card.window.lag_weeks[0]} to {card.window.lag_weeks[1]} weeks after the {card.window.anchor} tier moved)</span>}</div>}
           <TierStrip tiers={card.tiers} />
+          {/* Risk Intelligence's commodity score beside the tiers (Dec 30, 2026): one view, not two that never meet. */}
+          {card.commodity ? (
+            <div style={{ fontSize: 13, color: MUTED, marginTop: 8 }}>
+              <b style={{ color: INK }}>Risk Intelligence: {card.commodity.label} {card.commodity.score} ({card.commodity.level})</b>
+              {card.commodity.as_of ? ` as of ${fmt(card.commodity.as_of)}` : ""}
+              {card.commodity.note ? <div style={{ color: card.commodity.agrees === false ? "#F4A742" : DIM, marginTop: 2 }}>{card.commodity.note}</div> : null}
+            </div>
+          ) : null}
           <History history={card.history} stage={card.stage} />
 
           <Section title="What we see"><Evidence tiers={card.tiers} /></Section>
