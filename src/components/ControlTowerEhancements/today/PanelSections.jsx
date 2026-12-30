@@ -93,7 +93,8 @@ const VERDICT = { gap: ["Runs out before a re-order lands", RED], covered: ["Cov
 // Two questions, both shown with dates (Dec 30, 2026). The decision row asks what breaks during the lead-time stretch;
 // the quotes ask whether a fresh order placed today, at the full quoted lead time, lands before cover runs out. A part
 // can pass the first and fail the second: it is then named as "also order now", never left as a bare red word.
-export function LiveQuotes({ g }) {
+export function LiveQuotes({ g, brokerDays = 4 }) {
+  // Two routes (Dec 30, 2026): a factory order waits the full quoted lead time; stock that exists ships in days.
   const parts = (g.parts || []).join(",");
   const [res] = useGet(parts ? `${getApiBase()}/api/network-parts/quotes?skus=${encodeURIComponent(parts)}` : null);
   // Shown only when distributor lookups are on and answered: no empty box when they are not.
@@ -108,7 +109,7 @@ export function LiveQuotes({ g }) {
           <b style={{ color: LIME }}>Also order now:</b>{" "}
           {alsoOrder.map((p, i) => (
             <span key={p.sku}>
-              {i ? " " : ""}<b style={{ color: "#fff" }}>{p.sku}</b> is not short in this decision's stretch, but a re-order placed today at {p.lead_weeks} weeks lands {day(p.reorder_arrives)}, after cover runs out
+              {i ? " " : ""}<b style={{ color: "#fff" }}>{p.sku}</b> is not short in this decision's stretch, but a factory order placed today at {p.lead_weeks} weeks lands {day(p.reorder_arrives)}, after cover runs out
               {p.cover_runs_out && p.reorder_arrives ? `, a ${Math.max(0, Math.round((new Date(p.reorder_arrives) - new Date(p.cover_runs_out)) / 864e5))}-day gap` : ""}.
               {p.spot_covers_gap ? ` Distributors hold ${Math.round(p.stock).toLocaleString()}: buy ${Math.round(p.gap_units || p.spot_qty || 0).toLocaleString()} now${p.spot_cost ? `, about ${money(p.spot_cost)} at list` : " at list price"}.` : " Place the order today."}
             </span>
@@ -117,7 +118,7 @@ export function LiveQuotes({ g }) {
       ) : null}
       <div style={{ overflowX: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead><tr><th scope="col" style={th}>Part</th><th scope="col" style={th}>Quoted lead time</th><th scope="col" style={th} title="Units in stock at the connected distributors today">In stock</th><th scope="col" style={th}>Order placed today</th></tr></thead>
+          <thead><tr><th scope="col" style={th}>Part</th><th scope="col" style={th}>Quoted lead time</th><th scope="col" style={{ ...th, whiteSpace: "nowrap" }} title="Units in stock at the connected distributors today">In stock</th><th scope="col" style={th}>If you order today</th></tr></thead>
           <tbody>
             {res.parts.map((p) => {
               const [word, col] = VERDICT[p.status] || ["Not checked", MUTED];
@@ -125,24 +126,23 @@ export function LiveQuotes({ g }) {
               return (
                 <tr key={p.sku}>
                   <th scope="row" style={{ ...td, textAlign: "left", fontWeight: 700, color: "#fff", whiteSpace: "nowrap" }}>{p.sku}<div style={{ fontSize: 12, color: DIM, fontWeight: 400, overflowWrap: "anywhere", whiteSpace: "normal", maxWidth: 120 }}>{p.mpn || ""}</div></th>
-                  <td style={td}>{p.lead_weeks != null ? `${p.lead_weeks} wks` : "n/a"}</td>
-                  <td style={td}>{p.stock != null ? Math.round(p.stock).toLocaleString() : "n/a"}</td>
+                  <td style={{ ...td, whiteSpace: "nowrap" }}>{p.lead_weeks != null ? `${p.lead_weeks} wks` : "n/a"}</td>
+                  <td style={{ ...td, whiteSpace: "nowrap" }}>{p.stock != null ? Math.round(p.stock).toLocaleString() : "n/a"}</td>
                   <td style={{ ...td, color: col }}>
-                    {p.status === "gap" ? (inRow ? "Lands too late: short in this decision too" : "Lands too late: order now") : word}
+                    {p.status === "gap" ? (inRow ? "Factory order lands too late: short in this decision too" : "Factory order lands too late: order now") : p.status === "covered" ? "Factory order lands in time" : word}
                     {(p.status === "gap" || p.status === "covered") && p.reorder_arrives ? (
                       <div style={{ color: DIM, fontSize: 12.5, marginTop: 3 }}>
-                        {p.timed ? "Stock and open POs last to" : "Stock lasts to"} {day(p.cover_runs_out)} · a re-order today lands {day(p.reorder_arrives)}{p.open_qty ? ` · ${Math.round(p.open_qty).toLocaleString()} on open POs${p.timed ? ", counted on their promised dates" : ""}` : ""}
+                        {p.timed ? "Stock and open POs last to" : "Stock lasts to"} {day(p.cover_runs_out)} · factory lead time {p.lead_weeks} weeks: lands {day(p.reorder_arrives)}{p.status === "gap" ? `, a ${Math.max(0, Math.round((new Date(p.reorder_arrives) - new Date(p.cover_runs_out)) / 864e5))}-day gap` : ""}{p.open_qty ? ` · ${Math.round(p.open_qty).toLocaleString()} on open POs${p.timed ? ", counted on their promised dates" : ""}` : ""}
+                      </div>
+                    ) : null}
+                    {p.status === "gap" ? (
+                      <div style={{ color: "#E2E8F0", fontSize: 12.5, marginTop: 3 }}>
+                        Stock buy: about {brokerDays} days, {p.stock > 0 ? (p.spot_covers_gap ? `distributors hold ${Math.round(p.stock).toLocaleString()}` : `distributors hold ${Math.round(p.stock).toLocaleString()}, the rest from independent brokers`) : "from independent brokers (distributors show 0)"}.
                       </div>
                     ) : null}
                     {p.status === "gap" && p.spot_covers_gap ? (
                       <div style={{ color: LIME, fontSize: 12.5, marginTop: 3 }}>
                         Distributor stock covers it: buy {Math.round(p.gap_units || p.spot_qty || 0).toLocaleString()} now{p.spot_cost ? `, about ${money(p.spot_cost)} at list` : " at list price"}.
-                      </div>
-                    ) : p.status === "gap" && p.cover_runs_out && p.reorder_arrives ? (
-                      // The gap in days, not units (Dec 30, 2026): a full lead time of usage read as an absurd number
-                      // beside a fix sized for the stretch. Units stay in the tooltip.
-                      <div style={{ color: DIM, fontSize: 12.5, marginTop: 3 }} title={p.gap_units ? `${Math.round(p.gap_units).toLocaleString()} units of usage across your plants in that gap` : undefined}>
-                        Gap: {Math.max(0, Math.round((new Date(p.reorder_arrives) - new Date(p.cover_runs_out)) / 864e5))} days with nothing new arriving, unless you buy or expedite.
                       </div>
                     ) : null}
                   </td>
