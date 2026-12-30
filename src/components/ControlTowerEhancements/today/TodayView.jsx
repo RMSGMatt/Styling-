@@ -293,7 +293,10 @@ function Drill({ g, part = null }) {
   );
   const options = (
       <div>
-        <h4 style={h3}>Options (best fix: the cheapest that closes the gap)</h4>
+        {/* When nothing closes the gap, say so: the best fix is then the one with the fewest days down (Dec 30, 2026). */}
+        <h4 style={h3}>{(d.options || []).some((o) => o.best && (o.left || o.line_down_days) > 0)
+          ? "Options (nothing closes the gap in time: best fix leaves the fewest plant-days down)"
+          : "Options (best fix: the cheapest that closes the gap)"}</h4>
         <MiniTable cols={[["opt", "Option"], ["cost", "Cost"], ["left", <span>Plant-days down <Tip text={PLANT_DAYS_TIP} /></span>, "right"], ["last", "Order by"], ["risk", "Watch out for"]]}
           rows={(d.options || []).filter((o) => o.key !== "hold" || o.feasible).map((o) => ({
             _style: o.best ? { background: "rgba(159,214,58,.07)" } : null,
