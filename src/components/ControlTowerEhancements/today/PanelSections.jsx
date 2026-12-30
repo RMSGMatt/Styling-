@@ -109,7 +109,7 @@ export function LiveQuotes({ g }) {
           {alsoOrder.map((p, i) => (
             <span key={p.sku}>
               {i ? " " : ""}<b style={{ color: "#fff" }}>{p.sku}</b> is not short in this decision's stretch, but a re-order placed today at {p.lead_weeks} weeks lands {day(p.reorder_arrives)}, after cover runs out
-              {p.gap_units ? `, about ${Math.round(p.gap_units).toLocaleString()} units short even with open POs` : ""}.
+              {p.gap_units ? `, about ${Math.round(p.gap_units).toLocaleString()} units short with open POs landing as promised` : ""}.
               {p.spot_covers_gap ? ` Distributors hold ${Math.round(p.stock).toLocaleString()}: buy ${Math.round(p.gap_units || p.spot_qty || 0).toLocaleString()} now${p.spot_cost ? `, about ${money(p.spot_cost)} at list` : " at list price"}.` : " Place the order today."}
             </span>
           ))}
@@ -131,7 +131,7 @@ export function LiveQuotes({ g }) {
                     {p.status === "gap" ? (inRow ? "Lands too late: short in this decision too" : "Lands too late: order now") : word}
                     {(p.status === "gap" || p.status === "covered") && p.reorder_arrives ? (
                       <div style={{ color: DIM, fontSize: 12.5, marginTop: 3 }}>
-                        Stock lasts to {day(p.cover_runs_out)} · a re-order today lands {day(p.reorder_arrives)}{p.open_qty ? ` · ${Math.round(p.open_qty).toLocaleString()} on open POs` : ""}
+                        {p.timed ? "Stock and open POs last to" : "Stock lasts to"} {day(p.cover_runs_out)} · a re-order today lands {day(p.reorder_arrives)}{p.open_qty ? ` · ${Math.round(p.open_qty).toLocaleString()} on open POs${p.timed ? ", counted on their promised dates" : ""}` : ""}
                       </div>
                     ) : null}
                     {p.status === "gap" && p.spot_covers_gap ? (
@@ -139,7 +139,7 @@ export function LiveQuotes({ g }) {
                         Distributor stock covers it: buy {Math.round(p.gap_units || p.spot_qty || 0).toLocaleString()} now{p.spot_cost ? `, about ${money(p.spot_cost)} at list` : " at list price"}.
                       </div>
                     ) : p.status === "gap" && p.gap_units ? (
-                      <div style={{ color: DIM, fontSize: 12.5, marginTop: 3 }}>Short {Math.round(p.gap_units).toLocaleString()} units after open POs.</div>
+                      <div style={{ color: DIM, fontSize: 12.5, marginTop: 3 }}>Short {Math.round(p.gap_units).toLocaleString()} units{p.timed ? " with open POs landing as promised" : " after open POs"}.</div>
                     ) : null}
                   </td>
                 </tr>
