@@ -1393,7 +1393,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
                                   <KeepsComingBack g={openRow} />
                                   <WhoItHits g={openRow} />
                                   <NearSuppliers g={openRow} incidents={res.incidents} />
-                                  <LiveQuotes g={openRow} brokerDays={(res.rules || {}).broker_days || 4} />
+                                  <LiveQuotes g={openRow} brokerDays={(res.rules || {}).broker_days || 14} />
                                   {planFromPanel && (
                                     <div style={{ fontSize: 13, color: MUTED }}>
                                       Need a full what-if?{" "}

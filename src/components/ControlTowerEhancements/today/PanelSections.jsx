@@ -93,7 +93,7 @@ const VERDICT = { gap: ["Runs out before a re-order lands", RED], covered: ["Cov
 // Two questions, both shown with dates (Dec 30, 2026). The decision row asks what breaks during the lead-time stretch;
 // the quotes ask whether a fresh order placed today, at the full quoted lead time, lands before cover runs out. A part
 // can pass the first and fail the second: it is then named as "also order now", never left as a bare red word.
-export function LiveQuotes({ g, brokerDays = 4 }) {
+export function LiveQuotes({ g, brokerDays = 14 }) {
   // Two routes (Dec 30, 2026): a factory order waits the full quoted lead time; stock that exists ships in days.
   const parts = (g.parts || []).join(",");
   const [res] = useGet(parts ? `${getApiBase()}/api/network-parts/quotes?skus=${encodeURIComponent(parts)}` : null);
