@@ -1041,7 +1041,8 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
   const read = [decisionRead(groups), inProg.length
     ? `${inProg.length} action${inProg.length === 1 ? " is" : "s are"} in progress${late.length ? `; ${late.map((a) => a.title).join(" and ")} ${late.length === 1 ? "is" : "are"} past the expected date, so chase or try another option` : ""}.`
     : ""].filter(Boolean).join(" ");
-  const openRow = groups.find((g) => g.id === openId);
+  // A decision already acted on still opens from In progress (Dec 30, 2026).
+  const openRow = groups.find((g) => g.id === openId) || (res.in_progress || []).map((a) => a.decision).find((g) => g && g.id === openId);
   const panel = !!res.panel;                     // the account's side panel switch (Dec 24, 2026)
   const teamOn = !!res.team;                     // the account's team lens switch (Dec 24, 2026)
   const showTeam = teamOn && lens === "team";
@@ -1336,8 +1337,8 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
       {/* Combined layout (Dec 24, 2026): briefs that suggest an action but have no part row sit with the decisions. */}
       {command && !showTeam ? <BriefRows decisions={groups} inProgress={res.in_progress || []} onOpenBrief={onOpenBrief} /> : null}
 
-      {command ? null : teamOn ? <div id="forc-in-progress" className="forc-ip"><style>{".forc-ip:empty{display:none}"}</style><InProgress rows={res.in_progress} onChanged={reload} showOwner={teamOn} /></div>
-              : <InProgress rows={res.in_progress} onChanged={reload} showOwner={teamOn} />}
+      {command ? null : teamOn ? <div id="forc-in-progress" className="forc-ip"><style>{".forc-ip:empty{display:none}"}</style><InProgress rows={res.in_progress} onChanged={reload} showOwner={teamOn} onOpen={setOpenId} /></div>
+              : <InProgress rows={res.in_progress} onChanged={reload} showOwner={teamOn} onOpen={setOpenId} />}
       {command ? null : <Closed rows={res.closed} />}
 
       {/* Side panel (Dec 24, 2026): the opened row's detail beside the table, only when the account's switch is on. */}
@@ -1459,7 +1460,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
                 Weekly status
               </button>
             </div>
-            <div id="forc-in-progress" className="forc-ip"><style>{".forc-ip:empty{display:none}"}</style><InProgress rows={res.in_progress} onChanged={reload} showOwner={teamOn} /></div>
+            <div id="forc-in-progress" className="forc-ip"><style>{".forc-ip:empty{display:none}"}</style><InProgress rows={res.in_progress} onChanged={reload} showOwner={teamOn} onOpen={setOpenId} /></div>
             <Closed rows={res.closed} />
             {(sections.briefs || sections.briefsAll) ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.briefs || sections.briefsAll}</div> : null}
             {sections.latestRun ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.latestRun}</div> : null}

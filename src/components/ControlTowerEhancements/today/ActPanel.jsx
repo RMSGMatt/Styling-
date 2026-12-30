@@ -160,7 +160,7 @@ const STATE = {
   in_approval: ["In approval in your system", MUTED],
 };
 
-export function InProgress({ rows, onChanged, showOwner = false }) {
+export function InProgress({ rows, onChanged, showOwner = false, onOpen = null }) {
   const [moreFor, setMoreFor] = useState(null);   // the row whose other actions are open (Dec 28, 2026)
   const [poFor, setPoFor] = useState(null);
   const [poVal, setPoVal] = useState("");
@@ -193,7 +193,13 @@ export function InProgress({ rows, onChanged, showOwner = false }) {
               return (
                 <tr key={a.id}>
                   <th scope="row" style={{ ...td, textAlign: "left", fontWeight: 400 }}>
-                    <div style={{ fontWeight: 700, color: "#FFFFFF" }}>{a.title}</div>
+                    {/* Reopen the evidence after acting (Dec 30, 2026): the row carries the decision as it stands today. */}
+                    {onOpen && a.decision ? (
+                      <button type="button" onClick={() => onOpen(a.decision.id)} title="See how sure, options and who this protects"
+                              style={{ background: "none", border: 0, padding: 0, font: "inherit", fontWeight: 700, color: "#FFFFFF", textAlign: "left", cursor: "pointer", textDecoration: "underline", textDecorationColor: "#3B5247", textUnderlineOffset: 3 }}>
+                        {a.title}
+                      </button>
+                    ) : <div style={{ fontWeight: 700, color: "#FFFFFF" }}>{a.title}</div>}
                     <div style={sub}>Still short: {(a.still_short || []).join(", ")}</div>
                   </th>
                   <td style={td}>
