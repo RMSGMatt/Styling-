@@ -109,7 +109,17 @@ export function LiveQuotes({ g }) {
                   <th scope="row" style={{ ...td, textAlign: "left", fontWeight: 700, color: "#fff" }}>{p.sku}<div style={{ fontSize: 12, color: DIM, fontWeight: 400 }}>{p.mpn || ""}</div></th>
                   <td style={td}>{p.lead_weeks != null ? `${p.lead_weeks} wks` : "n/a"}</td>
                   <td style={td}>{p.stock != null ? Math.round(p.stock).toLocaleString() : "n/a"}</td>
-                  <td style={{ ...td, color: col }}>{word}</td>
+                  <td style={{ ...td, color: col }}>
+                    {word}
+                    {/* The cheap fix the options table can miss (Dec 30, 2026): distributor stock that covers the gap. */}
+                    {p.status === "gap" && p.spot_covers_gap ? (
+                      <div style={{ color: LIME, fontSize: 12.5, marginTop: 3 }}>
+                        Distributor stock covers it: buy {Math.round(p.gap_units || p.spot_qty || 0).toLocaleString()} now{p.spot_cost ? `, about ${money(p.spot_cost)} at list` : " at list price"}.
+                      </div>
+                    ) : p.status === "gap" && p.gap_units ? (
+                      <div style={{ color: DIM, fontSize: 12.5, marginTop: 3 }}>Short {Math.round(p.gap_units).toLocaleString()} units after open POs.</div>
+                    ) : null}
+                  </td>
                 </tr>
               );
             })}
