@@ -27,6 +27,7 @@ export default function BriefCostSettings({ onClose }) {
   const [form, setForm] = useState({});
   const [carry, setCarry] = useState("");
   const [margin, setMargin] = useState("");
+  const [approval, setApproval] = useState("");   // fixes this costly lead with the case for approval (Dec 30, 2026)
   const [parts, setParts] = useState([]);
   const [msg, setMsg] = useState("");
   const [saving, setSaving] = useState(false);
@@ -39,6 +40,7 @@ export default function BriefCostSettings({ onClose }) {
     setForm(f);
     setCarry(s.carrying_rate_annual != null ? str(Math.round(s.carrying_rate_annual * 1000) / 10) : "");
     setMargin(str(s.gross_margin_pct));
+    setApproval(str(s.approval_threshold));
     setParts(Object.entries(s.part_classes || {}).map(([sku, cls]) => ({ sku, cls })));
   };
 
@@ -56,7 +58,7 @@ export default function BriefCostSettings({ onClose }) {
 
   const save = async () => {
     setSaving(true); setMsg("");
-    const body = { ...form, carrying_rate_annual: carry === "" ? "" : Number(carry) / 100, gross_margin_pct: margin,
+    const body = { ...form, carrying_rate_annual: carry === "" ? "" : Number(carry) / 100, gross_margin_pct: margin, approval_threshold: approval,
                    part_classes: Object.fromEntries(parts.filter((p) => p.sku.trim() && p.cls).map((p) => [p.sku.trim(), p.cls])) };
     try {
       const r = await fetch(`${getApiBase()}/api/agent/brief-costs`, {
@@ -100,6 +102,11 @@ export default function BriefCostSettings({ onClose }) {
                 Carrying cost % a year
                 <input style={{ ...input, marginTop: 4 }} inputMode="decimal" value={carry} onChange={(e) => setCarry(e.target.value)} placeholder={str(Math.round((view.default_carrying_rate_annual || 0) * 100))} />
                 <span style={{ display: "block", fontSize: 11, color: DIM, marginTop: 3 }}>Cost of holding extra stock, as a share of its value.</span>
+              </label>
+              <label style={{ fontSize: 12, color: MUTED }}>
+                Approval threshold $
+                <input style={{ ...input, marginTop: 4 }} inputMode="numeric" value={approval} onChange={(e) => setApproval(e.target.value)} placeholder="250000" />
+                <span style={{ display: "block", fontSize: 11, color: DIM, marginTop: 3 }}>On Today, a fix costing this much or more, and any broker buy, leads with Case for approval.</span>
               </label>
             </div>
 

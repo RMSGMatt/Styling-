@@ -31,6 +31,13 @@ const CARD = { background: "#111B21", border: "1px solid #1f3a2e", borderRadius:
 const token = () => localStorage.getItem("token") || localStorage.getItem("access_token") || "";
 
 const money = (v) => (v == null ? null : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}K` : `$${Math.round(v)}`);
+// A date more than six months back carries its year, so "since Jan 14" never reads as a future date (Dec 30, 2026).
+const sinceDay = (iso) => {
+  if (!iso) return "";
+  const d = new Date(String(iso).slice(0, 10) + "T00:00:00");
+  if (isNaN(d)) return String(iso);
+  return (Date.now() - d.getTime()) / 864e5 > 180 ? d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : day(iso);
+};
 const day = (iso) => {
   if (!iso) return null;
   const [y, m, d] = String(iso).slice(0, 10).split("-").map(Number);
@@ -256,7 +263,7 @@ function Drill({ g, part = null }) {
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
             {(d.tiers || []).map((t) => (
               <span key={t.label} style={{ fontSize: 12, padding: "3px 9px", borderRadius: 999, border: "1px solid #2B3D45", color: STATE_COLOR[t.state] || MUTED }}>
-                {t.label}: {t.state || "no reading"}{t.since ? ` since ${day(t.since)}` : ""}
+                {t.label}: {t.state || "no reading"}{t.since ? ` since ${sinceDay(t.since)}` : ""}
               </span>
             ))}
           </div>
@@ -266,7 +273,7 @@ function Drill({ g, part = null }) {
           <h4 style={h3}>Where it runs short</h4>
           {/* 3. These days assume nothing arrives; the row shows the likely case (Dec 24, 2026). */}
           <div style={{ fontSize: 12, color: DIM, marginBottom: 6 }}>
-            Days down with your open POs landing as promised and nothing new arriving for the stretch.{g.likely?.worst_days_down != null ? ` The row's figure, about ${Math.round(g.likely.worst_days_down)} days, is the likely case.` : ""}
+            Days down with your open POs landing as promised and nothing new arriving for the stretch.{g.likely?.worst_days_down != null ? ` Likely case: about ${Math.round(g.likely.worst_days_down)} days down at the worst plant, because suppliers on allocation usually keep shipping part of your volume.` : ""}
           </div>
           <MiniTable cols={[["facility", "Plant"], ["sku", "Part"], ["cover", "Cover", "right"], ["short", "Runs short"], ["down", "Days down", "right"]]}
             rows={(d.plants || []).map((p) => ({ facility: p.facility, sku: p.sku, cover: fmtDays(p.days_cover),
@@ -278,7 +285,7 @@ function Drill({ g, part = null }) {
   const options = (
       <div>
         <h4 style={h3}>Options (best fix: the cheapest that closes the gap)</h4>
-        <MiniTable cols={[["opt", "Option"], ["cost", "Cost"], ["left", <span>Plant-days down <Tip text={PLANT_DAYS_TIP} /></span>, "right"], ["last", "Last date it works"], ["risk", "Watch out for"]]}
+        <MiniTable cols={[["opt", "Option"], ["cost", "Cost"], ["left", <span>Plant-days down <Tip text={PLANT_DAYS_TIP} /></span>, "right"], ["last", "Order by"], ["risk", "Watch out for"]]}
           rows={(d.options || []).filter((o) => o.key !== "hold" || o.feasible).map((o) => ({
             _style: o.best ? { background: "rgba(159,214,58,.07)" } : null,
             opt: <div><b style={{ color: o.best ? LIME : "#FFFFFF" }}>{o.title}</b>{o.best ? <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: "#0B1418", background: LIME, borderRadius: 6, padding: "1px 6px" }}>Best fix</span> : null}
@@ -444,24 +451,54 @@ function Parked({ rows, onChanged }) {
 
 // The opened row's detail: action bar, Act panel and drill. Shown inline under the row, or in the side panel when the
 // account's panel switch is on (Dec 24, 2026). Same pieces either way.
-function RowDetail({ g, actId, setActId, setOpenId, onChanged, renderActions, onOpen, between = null, top = null, onActed = null, onAsk = null }) {
+function RowDetail({ g, actId, setActId, setOpenId, onChanged, renderActions, onOpen, between = null, top = null, onActed = null, onAsk = null, inProgress = null }) {
+  // Already acted on (Dec 30, 2026): say so, so nobody sends a second request; acting again is "Try another option".
+  // A broker buy or a fix over the account's threshold leads with the case for approval (Dec 30, 2026).
+  const escalate = !inProgress && g.needs_approval;
+  const printIt = () => printCase(g, () => fetch(`${getApiBase()}/api/today/hits?parts=${encodeURIComponent((g.parts || []).join(","))}`,
+                                                 { headers: { Authorization: `Bearer ${token()}` } }).then((r) => r.json()));
+  const primary = { padding: "9px 15px", borderRadius: 10, background: LIME, color: "#0B1418", fontWeight: 700, border: "none", cursor: "pointer", fontSize: 13.5 };
+  const secondary = { padding: "6px 12px", borderRadius: 8, background: "transparent", color: "#E2E8F0", border: "1px solid #2B3D45", cursor: "pointer", fontSize: 12.5, whiteSpace: "nowrap" };
   return (
     <>
+    {inProgress ? (
+      <div role="status" style={{ marginTop: 6, padding: "10px 12px", borderRadius: 10, border: "1px solid #5A4A1A", background: "rgba(245,196,81,0.08)", fontSize: 13, color: "#E2E8F0" }}>
+        <b style={{ color: "#F5C451" }}>In progress:</b> {inProgress.option_title || "action"}, sent {day(inProgress.sent_at)}{inProgress.po ? `, PO ${inProgress.po}` : ""}.
+        {" "}{inProgress.state === "po_seen" ? "A PO shows in your data." : inProgress.state === "in_approval" ? "Waiting on approval in your system." : inProgress.state === "overdue" ? "Overdue: no PO yet." : "Waiting on the supplier."}
+        {" "}Log the PO in In progress when you place it.
+      </div>
+    ) : null}
+    {escalate ? (
+      <div style={{ marginTop: 6, padding: "10px 12px", borderRadius: 10, border: "1px solid #2B3D45", background: "#0F1C22", fontSize: 13, color: "#E2E8F0" }}>
+        <b style={{ color: "#fff" }}>Escalate first.</b> {g.needs_approval}
+        {(g.best_fix || {}).key === "spot" ? (
+          <ol style={{ margin: "6px 0 0", paddingLeft: 20, color: "#CBD5E1", lineHeight: 1.6 }}>
+            <li>Request quotes from your approved brokers{((g.best_fix || {}).from_distributor || []).length ? ` (distributor stock first for ${(g.best_fix.from_distributor).join(", ")})` : ""}.</li>
+            <li>Confirm traceability and certificates of conformance before you commit.</li>
+            <li>Send the case for approval through your own process.</li>
+            <li>Log the PO here once it is placed; FOR-C tracks it until the parts are covered.</li>
+          </ol>
+        ) : null}
+      </div>
+    ) : null}
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginTop: 6, marginBottom: 16, paddingBottom: 14, borderBottom: "1px solid #22323A" }}>
+      {escalate ? (
+        <button type="button" onClick={printIt} title="A one-page summary to attach in your approval or purchasing system. Opens print; choose Save as PDF." style={primary}>
+          Case for approval
+        </button>
+      ) : null}
       {g.drafts && Object.keys(g.drafts).length && actId !== g.id ? (
-        <button type="button" onClick={() => setActId(g.id)}
-                style={{ padding: "9px 15px", borderRadius: 10, background: LIME, color: "#0B1418", fontWeight: 700, border: "none", cursor: "pointer", fontSize: 13.5 }}>
-          Act on this
+        <button type="button" onClick={() => setActId(g.id)} style={inProgress || escalate ? secondary : primary}>
+          {inProgress ? "Try another option" : escalate ? "Act after approval" : "Act on this"}
         </button>
       ) : null}
       <RowMarker g={g} onChanged={onChanged} />
       {/* One page to attach in the client's own approval process (Dec 24, 2026). FOR-C does not place the order. */}
-      <button type="button" title="A one-page summary to attach in your approval or purchasing system. Opens print; choose Save as PDF."
-              onClick={() => printCase(g, () => fetch(`${getApiBase()}/api/today/hits?parts=${encodeURIComponent((g.parts || []).join(","))}`,
-                                                       { headers: { Authorization: `Bearer ${token()}` } }).then((r) => r.json()))}
-              style={{ padding: "6px 12px", borderRadius: 8, background: "transparent", color: "#E2E8F0", border: "1px solid #2B3D45", cursor: "pointer", fontSize: 12.5, whiteSpace: "nowrap" }}>
-        Case for approval
-      </button>
+      {escalate ? null : (
+        <button type="button" title="A one-page summary to attach in your approval or purchasing system. Opens print; choose Save as PDF." onClick={printIt} style={secondary}>
+          Case for approval
+        </button>
+      )}
       {/* Ask about this decision: fills the one Ask box at the top of Today (Dec 28, 2026). */}
       {onAsk ? (
         <button type="button" onClick={() => onAsk(g)} title="Ask your network about this decision; the question is filled in and editable."
@@ -1337,8 +1374,8 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
       {/* Combined layout (Dec 24, 2026): briefs that suggest an action but have no part row sit with the decisions. */}
       {command && !showTeam ? <BriefRows decisions={groups} inProgress={res.in_progress || []} onOpenBrief={onOpenBrief} /> : null}
 
-      {command ? null : teamOn ? <div id="forc-in-progress" className="forc-ip"><style>{".forc-ip:empty{display:none}"}</style><InProgress rows={res.in_progress} onChanged={reload} showOwner={teamOn} onOpen={setOpenId} /></div>
-              : <InProgress rows={res.in_progress} onChanged={reload} showOwner={teamOn} onOpen={setOpenId} />}
+      {command ? null : teamOn ? <div id="forc-in-progress" className="forc-ip"><style>{".forc-ip:empty{display:none}"}</style><InProgress rows={res.in_progress} onChanged={reload} showOwner={teamOn} onOpen={setOpenId} compact={!!(panel && openRow)} /></div>
+              : <InProgress rows={res.in_progress} onChanged={reload} showOwner={teamOn} onOpen={setOpenId} compact={!!(panel && openRow)} />}
       {command ? null : <Closed rows={res.closed} />}
 
       {/* Side panel (Dec 24, 2026): the opened row's detail beside the table, only when the account's switch is on. */}
@@ -1346,6 +1383,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         <SidePanel open={!!openRow} onClose={closePanel} title={openRow ? openRow.name || openRow.title : ""}
                    subtitle={openRow && (openRow.parts || []).length ? `Parts: ${openRow.parts.join(", ")}` : ""}>
           {openRow ? <RowDetail g={openRow} actId={actId} setActId={setActId} setOpenId={setOpenId} onChanged={reload} renderActions={renderActions} onOpen={openFromPanel} onActed={acted}
+                                inProgress={(res.in_progress || []).find((a) => a.decision && a.decision.id === openRow.id) || null}
                                 onAsk={askTop ? askAbout : null}
                                 top={<><HowSure g={openRow} onChanged={reload} /><AcceptedBriefNote g={openRow} onOpenBrief={onOpenBrief} /></>}
                                 between={<>
@@ -1372,7 +1410,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
                                           </button>
                                         </>
                                       ) : null}
-                                      {" "}A way back to this row stays at the top of the page.
+                                      
                                     </div>
                                   )}
                                 </>} /> : null}
@@ -1460,7 +1498,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
                 Weekly status
               </button>
             </div>
-            <div id="forc-in-progress" className="forc-ip"><style>{".forc-ip:empty{display:none}"}</style><InProgress rows={res.in_progress} onChanged={reload} showOwner={teamOn} onOpen={setOpenId} /></div>
+            <div id="forc-in-progress" className="forc-ip"><style>{".forc-ip:empty{display:none}"}</style><InProgress rows={res.in_progress} onChanged={reload} showOwner={teamOn} onOpen={setOpenId} compact={!!(panel && openRow)} /></div>
             <Closed rows={res.closed} />
             {(sections.briefs || sections.briefsAll) ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.briefs || sections.briefsAll}</div> : null}
             {sections.latestRun ? <div className="forc-today-slot" style={{ minWidth: 0 }}>{sections.latestRun}</div> : null}

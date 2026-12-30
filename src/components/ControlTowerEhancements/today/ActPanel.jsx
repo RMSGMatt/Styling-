@@ -160,7 +160,9 @@ const STATE = {
   in_approval: ["In approval in your system", MUTED],
 };
 
-export function InProgress({ rows, onChanged, showOwner = false, onOpen = null }) {
+export function InProgress({ rows, onChanged, showOwner = false, onOpen = null, compact = false }) {
+  // compact (Dec 30, 2026): with the side panel open the table drops Action taken and Owner so nothing is cut off.
+  const owner = showOwner && !compact;
   const [moreFor, setMoreFor] = useState(null);   // the row whose other actions are open (Dec 28, 2026)
   const [poFor, setPoFor] = useState(null);
   const [poVal, setPoVal] = useState("");
@@ -179,12 +181,12 @@ export function InProgress({ rows, onChanged, showOwner = false, onOpen = null }
     <section id="today-inprogress" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <h3 style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>In progress</h3>
       <div style={{ ...CARD, overflowX: "auto" }}>
-        <table style={{ width: "100%", minWidth: 700, borderCollapse: "separate", borderSpacing: 0 }}>
+        <table style={{ width: "100%", minWidth: compact ? 0 : 700, borderCollapse: "separate", borderSpacing: 0 }}>
           <thead><tr>
             <th scope="col" style={{ ...th, width: showOwner ? "24%" : "27%" }}>Decision</th>
-            <th scope="col" style={{ ...th, width: showOwner ? "26%" : "29%" }}>Action taken</th>
-            {showOwner ? <th scope="col" style={{ ...th, width: "13%" }}>Owner</th> : null}
-            <th scope="col" style={{ ...th, width: "12%" }} title="When the parts run short: the fix has to land by then">Needed by</th>
+            {compact ? null : <th scope="col" style={{ ...th, width: owner ? "26%" : "29%" }}>Action taken</th>}
+            {owner ? <th scope="col" style={{ ...th, width: "13%" }}>Owner</th> : null}
+            <th scope="col" style={{ ...th, width: "12%" }} title="When the parts run short at today's stock and open POs: the fix has to land by then">Runs short</th>
             <th scope="col" style={{ ...th, width: showOwner ? "25%" : "32%" }}>Status and next step</th>
           </tr></thead>
           <tbody>
@@ -202,11 +204,11 @@ export function InProgress({ rows, onChanged, showOwner = false, onOpen = null }
                     ) : <div style={{ fontWeight: 700, color: "#FFFFFF" }}>{a.title}</div>}
                     <div style={sub}>Still short: {(a.still_short || []).join(", ")}</div>
                   </th>
-                  <td style={td}>
+                  {compact ? null : <td style={td}>
                     {a.option_title}<div style={sub}>Sent {day(a.sent_at)}{a.po ? ` · PO ${a.po}` : ""}{a.note ? ` · "${a.note}"` : ""}</div>
-                  </td>
-                  {showOwner ? <td style={td}>{a.owner || <span style={{ color: DIM }}>not set</span>}</td> : null}
-                  <td style={{ ...td, color: a.state === "overdue" ? RED : TEXT, fontWeight: a.state === "overdue" ? 600 : 400 }}>{a.expected ? day(a.expected) : <span style={{ color: DIM }}>not set</span>}</td>
+                  </td>}
+                  {owner ? <td style={td}>{a.owner || <span style={{ color: DIM }}>not set</span>}</td> : null}
+                  <td style={{ ...td, color: a.state === "overdue" ? RED : TEXT, fontWeight: a.state === "overdue" ? 600 : 400 }}>{(a.runs_short || a.expected) ? day(a.runs_short || a.expected) : <span style={{ color: DIM }}>not set</span>}</td>
                   <td style={td}>
                     <span style={{ display: "inline-block", fontSize: 12, fontWeight: 700, color: "#0B1418", background: color, borderRadius: 6, padding: "2px 8px" }}>{label}</span>
                     {saving === a.id ? <div style={{ ...sub, color: LIME }} role="status">Saving...</div> : null}

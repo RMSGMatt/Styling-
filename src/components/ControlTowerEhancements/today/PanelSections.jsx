@@ -56,13 +56,14 @@ export function WhoItHits({ g }) {
         ) : (
           <>
             <div style={{ fontSize: 13.5, color: TEXT, marginBottom: 8 }}>
-              <b style={{ color: "#fff" }}>{money(res.value)}</b> of open orders for {res.customers.length} customer{res.customers.length === 1 ? "" : "s"} fall due after the parts run out
-              {res.products.length ? <> ({res.products.join(", ")})</> : null}.
+              <b style={{ color: "#fff" }}>{money(res.value)}</b> of open orders for {res.customers.length} customer{res.customers.length === 1 ? "" : "s"}
+              {" "}({res.customers.slice(0, 4).map((c) => c.customer).join(", ")}{res.customers.length > 4 ? ` and ${res.customers.length - 4} more` : ""}) fall due after the parts run out
+              {res.products.length ? <>, on {res.products.join(", ")}</> : null}.
             </div>
             {/* 4. Why this differs from the row's figure (Dec 24, 2026). */}
             {(g.likely?.revenue_at_risk ?? g.revenue_at_risk) != null ? (
               <div style={{ fontSize: 12.5, color: DIM, marginBottom: 8 }}>
-                These are orders already placed. The row's {money(g.likely?.revenue_at_risk ?? g.revenue_at_risk)} also counts demand customers have not ordered yet, from usage over the shortage.
+                These are orders already placed. Counting demand customers have not ordered yet, from usage over the shortage, the likely revenue at risk is {money(g.likely?.revenue_at_risk ?? g.revenue_at_risk)}.
               </div>
             ) : null}
             <div style={{ overflowX: "auto" }}>
@@ -149,7 +150,8 @@ export function HowSure({ g, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   if (!c || !SURE[c.level]) return null;
-  const [word, col, what] = SURE[c.level];
+  const [word, col, generic] = SURE[c.level];
+  const what = c.why || generic;   // the server's own reason when it differs from the generic text (Dec 30, 2026)
   // Parts with no manufacturer part number get no live quote (Dec 24, 2026): set one here, same as in Signals.
   const save = async () => {
     const mapping = Object.fromEntries(Object.entries(mpn).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));

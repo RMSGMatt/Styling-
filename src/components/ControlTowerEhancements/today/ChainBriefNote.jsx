@@ -10,6 +10,10 @@ import { latestBriefFor, useBriefs } from "../briefs/briefStore";
 
 const MUTED = "#94A3B8";
 const DIM = "#7F8FA4";   // was #64748B (3.4:1); 4.9:1 or better on every Today background (Dec 23, 2026)
+// Internal option codes in a brief's headline read as plain words (Dec 30, 2026): "emergency_buy" was shown as is.
+const CODE_WORDS = { emergency_buy: "broker buy", spot_buy: "broker buy", air_freight: "air freight", alt_source: "alternate source", safety_stock: "safety stock" };
+const plain = (t) => String(t || "").replace(/\b[a-z]+(?:_[a-z]+)+\b/g, (m) => CODE_WORDS[m] || m.replace(/_/g, " "));
+const LIME_SOFT = "#9FD63A";
 const AMBER = "#F5C451";
 const OLD_DAYS = 3;
 
@@ -47,15 +51,15 @@ export default function ChainBriefNote({ g, onOpen }) {
         // One line by default; the scenario and full headline on click, so a row stays short (Dec 23, 2026).
         // width 100%: the one-line headline measures against the note's width, never its own length (Dec 24, 2026).
         <div style={{ fontSize: 12, color: MUTED, lineHeight: 1.45, width: "100%", minWidth: 0 }}>
-          <button type="button" onClick={() => setMore(!more)} aria-expanded={more} title={more ? "" : b.headline}
+          <button type="button" onClick={() => setMore(!more)} aria-expanded={more} title={more ? "" : plain(b.headline)}
                   style={{ all: "unset", cursor: "pointer", display: "block", ...(more ? {} : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }) }}>
-            <span style={{ color: old ? AMBER : DIM, fontWeight: 600 }}>Stress test, {day(b.created_at)}{old ? ` (${age}d old)` : ""}:</span> {b.headline}
+            <span style={{ color: old ? AMBER : DIM, fontWeight: 600 }}>Stress test, {day(b.created_at)}{old ? ` (${age}d old)` : ""}:</span> {plain(b.headline)}{more ? null : <span style={{ color: LIME_SOFT }}> More</span>}
           </button>
           {/* Always shown (Dec 24, 2026): the brief's dates and dollars answer a different question than the row's, and
               side by side they read as a contradiction unless that is said. */}
           {aligned
-            ? <div style={{ color: DIM }}>Supporting brief: same lead-time assumption as the row ({p.duration_weeks} weeks). Its revenue comes from a full simulation, so the row's figure leads.</div>
-            : scenarioText(p) ? <div style={{ color: DIM }}>Why its figures differ from the row: it tests {scenarioText(p)}; the row uses today's stock, orders and quotes. A new brief on the row's assumption runs automatically.</div> : null}
+            ? <div style={{ color: DIM }}>Supporting brief: same lead-time assumption as the row ({p.duration_weeks} weeks). Its revenue comes from a full simulation, so today's figure leads.</div>
+            : scenarioText(p) ? <div style={{ color: DIM }}>Why its figures differ from today's: it tests {scenarioText(p)}; today's figures use current stock, orders and quotes. A new brief on the row's assumption runs automatically.</div> : null}
         </div>
       ) : null}
       <BriefButton compact scenario="chain_act" chain={g.id} onOpen={onOpen} config={config} />
