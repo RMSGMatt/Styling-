@@ -50,7 +50,7 @@ export default function SafetyStockOverview({ rows, filter, onFilter }) {
           <button type="button" onClick={() => onFilter(null)} className="text-xs underline" style={{ color: "#9FD63A", background: "none", border: 0, cursor: "pointer" }}>
             Showing rank {filter} only · show all
           </button>
-        ) : <span className="text-xs" style={{ color: "#64748B" }}>Click a rank to filter the table</span>}
+        ) : <span className="text-xs" style={{ color: "#64748B" }}>Click a rank to filter the table, or a part for its 12-month history</span>}
       </div>
 
       <div className="grid gap-2 mb-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))" }}>

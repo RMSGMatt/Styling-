@@ -14,6 +14,7 @@ import { getApiBase } from "../../../config/apiBase";
 import { buildSafetyStockPayload } from "../../SimulationDashboard";
 import ProposedTargets from "./ProposedTargets";
 import SafetyStockOverview from "./SafetyStockOverview";
+import PartHistory from "./PartHistory";
 import { setReturn } from "../today/returnToRow";
 import PageTour, { usePageTour, TourLink, TOUR_SAFETY_STOCK } from "../tour/PageTour";
 import {
@@ -89,6 +90,7 @@ export default function SafetyStockView({ onOpenToday } = {}) {
   const [defaultDays, setDefaultDays] = useState("");
   const [targetMsg, setTargetMsg] = useState("");
   const [rankFilter, setRankFilter] = useState(null);
+  const [historyOf, setHistoryOf] = useState(null); // { facility, sku } for the part history panel
   const saveTargets = async (body) => {
     setTargetMsg("");
     const token = localStorage.getItem("token") || localStorage.getItem("access_token") || "";
@@ -303,6 +305,7 @@ export default function SafetyStockView({ onOpenToday } = {}) {
       </div>
 
       {fromNetwork && <SafetyStockOverview rows={snapshot?.rows} filter={rankFilter} onFilter={setRankFilter} />}
+      {fromNetwork && historyOf && <PartHistory facility={historyOf.facility} sku={historyOf.sku} onClose={() => setHistoryOf(null)} />}
       {fromNetwork && alertForm && (
         <div className="rounded-xl px-4 py-3 mb-4 text-sm flex flex-wrap items-center gap-2" style={{ background: "rgba(9,25,19,0.5)", border: "1px solid rgba(159,214,58,0.2)", color: "#CBD5E1" }} data-testid="ss-alert-settings">
           <span>Rank against target days on hand:</span>
@@ -412,7 +415,15 @@ export default function SafetyStockView({ onOpenToday } = {}) {
                   <React.Fragment key={rowKey}>
                   <tr style={{ background: i % 2 ? "rgba(9,25,19,0.3)" : "transparent" }}>
                     <td className="px-4 py-2.5" style={{ color: "#E2E8F0" }}>{row.facility}</td>
-                    <td className="px-4 py-2.5" style={{ color: "#E2E8F0" }}>{row.sku}</td>
+                    <td className="px-4 py-2.5" style={{ color: "#E2E8F0" }}>
+                      {fromNetwork ? (
+                        <button type="button" title={`12-month history for ${row.sku} at ${row.facility}`}
+                                onClick={() => setHistoryOf({ facility: row.facility, sku: row.sku })}
+                                style={{ color: historyOf && historyOf.sku === row.sku && historyOf.facility === row.facility ? "#9FD63A" : "#E2E8F0", background: "none", border: 0, padding: 0, cursor: "pointer", font: "inherit", textDecoration: "underline dotted", textUnderlineOffset: 3 }}>
+                          {row.sku}
+                        </button>
+                      ) : row.sku}
+                    </td>
                     <td className="px-4 py-2.5 text-right" style={{ color: "#64748B" }}>
                       {row.previousDoh != null ? row.previousDoh.toFixed(1) : "-"}
                     </td>
