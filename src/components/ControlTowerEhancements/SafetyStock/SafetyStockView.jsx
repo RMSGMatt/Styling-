@@ -13,6 +13,7 @@ import Papa from "papaparse";
 import { getApiBase } from "../../../config/apiBase";
 import { buildSafetyStockPayload } from "../../SimulationDashboard";
 import ProposedTargets from "./ProposedTargets";
+import SafetyStockOverview from "./SafetyStockOverview";
 import { setReturn } from "../today/returnToRow";
 import PageTour, { usePageTour, TourLink, TOUR_SAFETY_STOCK } from "../tour/PageTour";
 import {
@@ -37,7 +38,7 @@ const RANK_STYLE = {
   X: { color: "#93C5FD", bg: "rgba(59,130,246,0.12)", border: "rgba(59,130,246,0.4)", label: "X", text: "excess, over 200% of target" },
 };
 const RANK_ORDER = { S: 0, C: 1, B: 2, X: 3, A: 4 };
-const SOURCE_TEXT = { yours: "your target", file: "inventory file safety stock", default: "account default", run: "accepted simulation target" };
+const SOURCE_TEXT = { yours: "your target", file: "file safety stock", default: "account default", run: "simulation target" };
 const fmtDays = (v) => (v == null || !Number.isFinite(Number(v)) ? "-" : Math.abs(Number(v) - Math.round(Number(v))) < 0.05 ? String(Math.round(Number(v))) : Number(v).toFixed(1));
 
 const SEVERITY_STYLE = {
@@ -87,6 +88,7 @@ export default function SafetyStockView({ onOpenToday } = {}) {
   const [editVal, setEditVal] = useState("");
   const [defaultDays, setDefaultDays] = useState("");
   const [targetMsg, setTargetMsg] = useState("");
+  const [rankFilter, setRankFilter] = useState(null);
   const saveTargets = async (body) => {
     setTargetMsg("");
     const token = localStorage.getItem("token") || localStorage.getItem("access_token") || "";
@@ -260,6 +262,7 @@ export default function SafetyStockView({ onOpenToday } = {}) {
       pctChange,
     };
   });
+  const shownRows = rankFilter ? tableRows.filter((r) => r.rank === rankFilter) : tableRows;
   // Problems first, then stock being built to an accepted target, then healthy rows; each group keeps its order.
   const RANK = { escalate: 0, act: 1, watch: 2, build: 3, ok: 4 };
   tableRows.sort((a, b) => (RANK[a.severity] ?? 5) - (RANK[b.severity] ?? 5)
@@ -299,6 +302,7 @@ export default function SafetyStockView({ onOpenToday } = {}) {
         )}
       </div>
 
+      {fromNetwork && <SafetyStockOverview rows={snapshot?.rows} filter={rankFilter} onFilter={setRankFilter} />}
       {fromNetwork && alertForm && (
         <div className="rounded-xl px-4 py-3 mb-4 text-sm flex flex-wrap items-center gap-2" style={{ background: "rgba(9,25,19,0.5)", border: "1px solid rgba(159,214,58,0.2)", color: "#CBD5E1" }} data-testid="ss-alert-settings">
           <span>Rank against target days on hand:</span>
@@ -400,7 +404,7 @@ export default function SafetyStockView({ onOpenToday } = {}) {
               </tr>
             </thead>
             <tbody>
-              {tableRows.map((row, i) => {
+              {shownRows.map((row, i) => {
                 const style = SEVERITY_STYLE[row.severity];
                 const changeColor = row.pctChange == null ? "#64748B" : row.pctChange < 0 ? "#FCA5A5" : "#86efac";
                 const rowKey = `${row.facility}::${row.sku}`;
@@ -430,11 +434,12 @@ export default function SafetyStockView({ onOpenToday } = {}) {
                           </span>
                         ) : (
                           <button type="button" onClick={() => { setEditKey(rowKey); setEditVal(String(row.target_doh ?? "")); }}
-                                  className="underline decoration-dotted" style={{ color: row.target_source === "yours" ? "#9FD63A" : "#E2E8F0", background: "none", border: 0, cursor: "pointer" }}>
+                                  style={{ color: row.target_source === "yours" ? "#9FD63A" : "#E2E8F0", background: "none", border: 0, cursor: "pointer", whiteSpace: "nowrap",
+                                           textDecoration: "underline dotted", textUnderlineOffset: 3, font: "inherit", padding: 0 }}>
                             {fmtDays(row.target_doh)}
                           </button>
                         )}
-                        <div className="text-[10px]" style={{ color: "#64748B" }}>{SOURCE_TEXT[row.target_source] || row.target_source || ""}</div>
+                        <div className="text-[10px]" style={{ color: "#64748B", whiteSpace: "nowrap" }}>{SOURCE_TEXT[row.target_source] || row.target_source || ""}</div>
                       </td>
                     ) : (
                       <td className="px-4 py-2.5 text-right" style={{ color: row.target_add_days ? "#9FD63A" : "#64748B" }} title={row.target_add_days ? `Raised by ${row.target_add_days} days from ${row.target_source}${row.target_until ? `, until ${row.target_until}; then it steps back down` : ""}` : undefined}>
@@ -444,10 +449,13 @@ export default function SafetyStockView({ onOpenToday } = {}) {
                     {fromNetwork && (
                       <td className="px-4 py-2.5 text-right">
                         {row.rank ? (
-                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full" title={RANK_STYLE[row.rank]?.text}
-                                style={{ background: RANK_STYLE[row.rank]?.bg, color: RANK_STYLE[row.rank]?.color, border: `1px solid ${RANK_STYLE[row.rank]?.border}` }}>
-                            {row.rank} · {Math.round(row.score_pct)}%
-                          </span>
+                          <>
+                            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full" title={row.rank_note || RANK_STYLE[row.rank]?.text}
+                                  style={{ whiteSpace: "nowrap", background: RANK_STYLE[row.rank]?.bg, color: RANK_STYLE[row.rank]?.color, border: `1px solid ${row.rank_note ? "#FCD34D" : RANK_STYLE[row.rank]?.border}` }}>
+                              {row.rank} · {Math.round(row.score_pct)}%
+                            </span>
+                            {row.rank_note ? <div className="text-[10px] mt-0.5" style={{ color: "#FCD34D" }}>{row.rank_note}</div> : null}
+                          </>
                         ) : "-"}
                       </td>
                     )}
@@ -480,7 +488,7 @@ export default function SafetyStockView({ onOpenToday } = {}) {
                         {style.label}
                       </span>
                       {row.severity === "build" && row.buildUnits ? <div className="text-[10px] mt-0.5" style={{ color: "#94A3B8" }}>+{row.buildUnits.toLocaleString()} units</div> : null}
-                      {fromNetwork && (row.reasons || []).length > 0 && row.severity !== "build" ? <div className="text-[10px] mt-0.5" style={{ color: "#94A3B8" }}>{row.reasons.join(", ")}</div> : null}
+                      {fromNetwork && (row.reasons || []).filter((x) => !String(x).startsWith("Today")).length > 0 && row.severity !== "build" ? <div className="text-[10px] mt-0.5" style={{ color: "#94A3B8" }}>{row.reasons.filter((x) => !String(x).startsWith("Today")).join(", ")}</div> : null}
                     </td>
                     {fromNetwork && (
                       <td className="px-4 py-2.5 text-right">
