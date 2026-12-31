@@ -186,7 +186,13 @@ function decisionRead(groups) {
     const dates = [...new Set(late.map((g) => day(g.runs_short)))];
     const fixes = late.map((g) => (g.best_fix?.cost != null ? money(g.best_fix.cost) : null)).filter(Boolean);
     const fixTitle = [...new Set(late.map((g) => (g.best_fix?.title || "").toLowerCase()))];
-    out.push(`${join(late.map((g) => g.name || g.title))} run${late.length === 1 ? "s" : ""} short ${dates.length === 1 ? `on ${dates[0]}` : `from ${dates[0]}`} and the order-by date has passed: ${fixTitle.length === 1 && fixTitle[0] ? `a ${fixTitle[0]}` : "the best fix"} still closes the gap${fixes.length ? ` (${join(fixes)})` : ""} if placed today.`);
+    // Say what the best fix still does (Dec 30, 2026): when it leaves days down, the plan no longer claims it closes the gap.
+    const down = late.reduce((t, g) => t + (Number(g.best_fix?.line_down_days) || 0), 0);
+    const fixName = fixTitle.length === 1 && fixTitle[0] ? `a ${fixTitle[0]}` : "the best fix";
+    out.push(`${join(late.map((g) => g.name || g.title))} run${late.length === 1 ? "s" : ""} short ${dates.length === 1 ? `on ${dates[0]}` : `from ${dates[0]}`} and the order-by date has passed: `
+      + (down > 0
+        ? `nothing closes the gap now; ${fixName} placed today${fixes.length ? ` (${join(fixes)})` : ""} still leaves about ${Math.round(down)} plant-days down.`
+        : `${fixName} still closes the gap${fixes.length ? ` (${join(fixes)})` : ""} if placed today.`));
   }
   for (const g of chains.filter((x) => !x.order_by_passed)) {
     const by = inDays(g.order_by) != null && inDays(g.order_by) <= 1 ? whenText(g.order_by) : `by ${day(g.order_by)}`;   // "today" reads at a glance (Dec 24, 2026)
