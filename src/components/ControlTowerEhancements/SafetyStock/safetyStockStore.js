@@ -107,7 +107,7 @@ export async function fetchNetworkSafetyStock() {
     if (body?.status !== "ok" || !Array.isArray(body.rows) || body.rows.length === 0) return null;
     const stamp = (d) => (d ? new Date(`${d}T00:00:00`).toISOString() : new Date().toISOString());
     // An accepted target from a layered run raises the floor by its buffer days.
-    const current = { timestamp: stamp(body.as_of), source: "network", rows: body.rows.map((r) => (
+    const current = { timestamp: stamp(body.as_of), source: "network", default_days: body.default_days, rows: body.rows.map((r) => (
       r.target_add_days ? { ...r, base_floor: r.doh_floor, doh_floor: (r.doh_floor ?? DEFAULT_DOH_FLOOR) + Number(r.target_add_days) } : { ...r }
     )) };
     const prevRows = body.rows.filter((r) => typeof r.previous_doh === "number").map((r) => ({ facility: r.facility, sku: r.sku, current_doh: r.previous_doh }));

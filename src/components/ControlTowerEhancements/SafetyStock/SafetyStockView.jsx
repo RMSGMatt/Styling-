@@ -28,6 +28,18 @@ import {
   ACT_DROP_PCT,
 } from "./safetyStockStore";
 
+// Ranks against the part's target days on hand (Dec 30, 2026): X over 200%, A 85%+, B 60-84%, C 30-59%, S under 30%.
+const RANK_STYLE = {
+  S: { color: "#fff", bg: "#7f1d1d", border: "#ef4444", label: "S", text: "severe, under 30% of target" },
+  C: { color: "#FCA5A5", bg: "rgba(239,68,68,0.12)", border: "rgba(239,68,68,0.4)", label: "C", text: "30 to 59% of target" },
+  B: { color: "#FCD34D", bg: "rgba(245,158,11,0.12)", border: "rgba(245,158,11,0.4)", label: "B", text: "60 to 84% of target" },
+  A: { color: "#86efac", bg: "rgba(34,197,94,0.10)", border: "rgba(34,197,94,0.3)", label: "A", text: "85% of target or more" },
+  X: { color: "#93C5FD", bg: "rgba(59,130,246,0.12)", border: "rgba(59,130,246,0.4)", label: "X", text: "excess, over 200% of target" },
+};
+const RANK_ORDER = { S: 0, C: 1, B: 2, X: 3, A: 4 };
+const SOURCE_TEXT = { yours: "your target", file: "inventory file safety stock", default: "account default", run: "accepted simulation target" };
+const fmtDays = (v) => (v == null || !Number.isFinite(Number(v)) ? "-" : Math.abs(Number(v) - Math.round(Number(v))) < 0.05 ? String(Math.round(Number(v))) : Number(v).toFixed(1));
+
 const SEVERITY_STYLE = {
   escalate: { color: "#fff", bg: "#7f1d1d", border: "#ef4444", label: "ESCALATE" },
   act:      { color: "#FCA5A5", bg: "rgba(239,68,68,0.12)", border: "rgba(239,68,68,0.4)", label: "ACT" },
@@ -69,6 +81,25 @@ export default function SafetyStockView({ onOpenToday } = {}) {
       setAlertMsg("Saved. Alerts here and on Today use these percentages.");
       setNetKey((k) => k + 1);
     } catch (e) { setAlertMsg(e.message || "Could not save."); }
+  };
+  // Target days on hand the buyer sets, per part or as the account default (Dec 30, 2026).
+  const [editKey, setEditKey] = useState(null);
+  const [editVal, setEditVal] = useState("");
+  const [defaultDays, setDefaultDays] = useState("");
+  const [targetMsg, setTargetMsg] = useState("");
+  const saveTargets = async (body) => {
+    setTargetMsg("");
+    const token = localStorage.getItem("token") || localStorage.getItem("access_token") || "";
+    try {
+      const r = await fetch(`${getApiBase()}/api/safety-stock/targets`, {
+        method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(body),
+      });
+      const b = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(b.message || "Could not save.");
+      setTargetMsg("Saved. Ranks here and on Today use the new target.");
+      setEditKey(null);
+      setNetKey((k) => k + 1);
+    } catch (e) { setTargetMsg(e.message || "Could not save."); }
   };
   // A CSV the user uploaded wins; otherwise days on hand come from the loaded network.
   const snapshot = manualSnapshot || net?.current || null;
@@ -231,7 +262,8 @@ export default function SafetyStockView({ onOpenToday } = {}) {
   });
   // Problems first, then stock being built to an accepted target, then healthy rows; each group keeps its order.
   const RANK = { escalate: 0, act: 1, watch: 2, build: 3, ok: 4 };
-  tableRows.sort((a, b) => (RANK[a.severity] ?? 5) - (RANK[b.severity] ?? 5));
+  tableRows.sort((a, b) => (RANK[a.severity] ?? 5) - (RANK[b.severity] ?? 5)
+    || (fromNetwork ? (RANK_ORDER[a.rank] ?? 9) - (RANK_ORDER[b.rank] ?? 9) || (a.score_pct ?? 0) - (b.score_pct ?? 0) : 0));
 
   return (
     <div>
@@ -269,16 +301,29 @@ export default function SafetyStockView({ onOpenToday } = {}) {
 
       {fromNetwork && alertForm && (
         <div className="rounded-xl px-4 py-3 mb-4 text-sm flex flex-wrap items-center gap-2" style={{ background: "rgba(9,25,19,0.5)", border: "1px solid rgba(159,214,58,0.2)", color: "#CBD5E1" }} data-testid="ss-alert-settings">
-          <span>Alert me when stock falls</span>
-          <input value={alertForm.below} onChange={(e) => setAlertForm((f) => ({ ...f, below: e.target.value }))} inputMode="decimal" aria-label="Percent under target"
+          <span>Rank against target days on hand:</span>
+          {["A", "B", "C", "S", "X"].map((k) => (
+            <span key={k} className="text-[11px] font-bold px-2 py-0.5 rounded-full" title={RANK_STYLE[k].text}
+                  style={{ background: RANK_STYLE[k].bg, color: RANK_STYLE[k].color, border: `1px solid ${RANK_STYLE[k].border}` }}>
+              {k} <span className="font-normal">{RANK_STYLE[k].text}</span>
+            </span>
+          ))}
+          <span className="w-full text-xs" style={{ color: "#94A3B8" }}>S alerts as ACT and C as WATCH, here and on Today.</span>
+          <span>Default target</span>
+          <input value={defaultDays} onChange={(e) => setDefaultDays(e.target.value)} inputMode="decimal" aria-label="Default target days on hand"
+                 placeholder={fmtDays(snapshot?.default_days ?? DEFAULT_DOH_FLOOR)}
                  className="w-14 rounded px-2 py-1 text-right" style={{ background: "#0B1220", border: "1px solid #334155", color: "#E2E8F0" }} />
-          <span>% under its target, or</span>
+          <span>days for parts with no target of their own.</span>
+          <button type="button" onClick={() => saveTargets({ default_days: defaultDays === "" ? null : Number(defaultDays) })} className="text-xs font-semibold px-3 py-1.5 rounded-lg" style={{ background: "#9FD63A", color: "#0B0F13" }}>Save default</button>
+          {targetMsg && <span className="text-xs" style={{ color: targetMsg.startsWith("Saved") ? "#86efac" : "#FCA5A5" }}>{targetMsg}</span>}
+          <span className="w-full" />
+          <span>Also alert when stock falls</span>
           <input value={alertForm.drop} onChange={(e) => setAlertForm((f) => ({ ...f, drop: e.target.value }))} inputMode="decimal" aria-label="Percent down since the last reading"
                  className="w-14 rounded px-2 py-1 text-right" style={{ background: "#0B1220", border: "1px solid #334155", color: "#E2E8F0" }} />
           <span>% since the last reading.</span>
           <button type="button" onClick={saveAlerts} className="text-xs font-semibold px-3 py-1.5 rounded-lg" style={{ background: "#9FD63A", color: "#0B0F13" }}>Save</button>
           {alertMsg && <span className="text-xs" style={{ color: alertMsg.startsWith("Saved") ? "#86efac" : "#FCA5A5" }}>{alertMsg}</span>}
-          <span className="text-xs w-full" style={{ color: "#64748B" }}>Alerts show here and on Today. A part Today already has a decision on shows ACT here whatever the percentages.</span>
+          <span className="text-xs w-full" style={{ color: "#64748B" }}>Alerts show here and on Today. A part Today already has a decision on shows ACT here whatever its rank. Click a target to set your own.</span>
         </div>
       )}
       {fromNetwork && (() => {
@@ -345,7 +390,9 @@ export default function SafetyStockView({ onOpenToday } = {}) {
                 <th className="text-left px-4 py-2.5 text-xs font-semibold" style={{ color: "#64748B" }}>SKU</th>
                 <th className="text-right px-4 py-2.5 text-xs font-semibold" style={{ color: "#64748B" }}>Previous DOH</th>
                 <th className="text-right px-4 py-2.5 text-xs font-semibold" style={{ color: "#64748B" }}>Current DOH</th>
-                <th className="text-right px-4 py-2.5 text-xs font-semibold" style={{ color: "#64748B" }}>Floor</th>
+                {fromNetwork && <th className="text-right px-4 py-2.5 text-xs font-semibold" style={{ color: "#64748B" }} title="Days that stock plus open POs last, each PO on its promised date">With open POs</th>}
+                <th className="text-right px-4 py-2.5 text-xs font-semibold" style={{ color: "#64748B" }}>{fromNetwork ? "Target DOH" : "Floor"}</th>
+                {fromNetwork && <th className="text-right px-4 py-2.5 text-xs font-semibold" style={{ color: "#64748B" }} title="Current DOH as a share of target DOH">Rank</th>}
                 <th className="text-right px-4 py-2.5 text-xs font-semibold" style={{ color: "#64748B" }}>Change</th>
                 {fromNetwork && <th className="text-right px-4 py-2.5 text-xs font-semibold" style={{ color: "#64748B" }}>Runs short</th>}
                 <th className="text-right px-4 py-2.5 text-xs font-semibold" style={{ color: "#64748B" }}>Status</th>
@@ -366,9 +413,44 @@ export default function SafetyStockView({ onOpenToday } = {}) {
                       {row.previousDoh != null ? row.previousDoh.toFixed(1) : "-"}
                     </td>
                     <td className="px-4 py-2.5 text-right" style={{ color: "#E2E8F0" }}>{row.current_doh.toFixed(1)}</td>
-                    <td className="px-4 py-2.5 text-right" style={{ color: row.target_add_days ? "#9FD63A" : "#64748B" }} title={row.target_add_days ? `Raised by ${row.target_add_days} days from ${row.target_source}${row.target_until ? `, until ${row.target_until}; then it steps back down` : ""}` : undefined}>
-                      {Math.abs(Number(row.floor) - Math.round(Number(row.floor))) < 0.05 ? Math.round(Number(row.floor)) : Number(row.floor).toFixed(1)}{row.target_add_days ? ` (+${row.target_add_days})` : ""}
-                    </td>
+                    {fromNetwork && <td className="px-4 py-2.5 text-right" style={{ color: "#94A3B8" }}>{fmtDays(row.doh_with_pos)}</td>}
+                    {fromNetwork ? (
+                      <td className="px-4 py-2.5 text-right" title={`From ${SOURCE_TEXT[row.target_source] || row.target_source || "the account default"}. Click to set your own.`}>
+                        {editKey === rowKey ? (
+                          <span className="inline-flex items-center gap-1">
+                            <input autoFocus value={editVal} onChange={(e) => setEditVal(e.target.value)} inputMode="decimal" aria-label={`Target days on hand for ${row.sku} at ${row.facility}`}
+                                   onKeyDown={(e) => { if (e.key === "Enter") saveTargets({ targets: { [`${row.facility}|${row.sku}`]: editVal === "" ? null : Number(editVal) } }); if (e.key === "Escape") setEditKey(null); }}
+                                   className="w-14 rounded px-1 py-0.5 text-right" style={{ background: "#0B1220", border: "1px solid #334155", color: "#E2E8F0" }} />
+                            <button type="button" className="text-[11px] underline" style={{ color: "#9FD63A" }}
+                                    onClick={() => saveTargets({ targets: { [`${row.facility}|${row.sku}`]: editVal === "" ? null : Number(editVal) } })}>Save</button>
+                            {row.target_source === "yours" && (
+                              <button type="button" className="text-[11px] underline" style={{ color: "#94A3B8" }}
+                                      onClick={() => saveTargets({ targets: { [`${row.facility}|${row.sku}`]: null } })}>Clear</button>
+                            )}
+                          </span>
+                        ) : (
+                          <button type="button" onClick={() => { setEditKey(rowKey); setEditVal(String(row.target_doh ?? "")); }}
+                                  className="underline decoration-dotted" style={{ color: row.target_source === "yours" ? "#9FD63A" : "#E2E8F0", background: "none", border: 0, cursor: "pointer" }}>
+                            {fmtDays(row.target_doh)}
+                          </button>
+                        )}
+                        <div className="text-[10px]" style={{ color: "#64748B" }}>{SOURCE_TEXT[row.target_source] || row.target_source || ""}</div>
+                      </td>
+                    ) : (
+                      <td className="px-4 py-2.5 text-right" style={{ color: row.target_add_days ? "#9FD63A" : "#64748B" }} title={row.target_add_days ? `Raised by ${row.target_add_days} days from ${row.target_source}${row.target_until ? `, until ${row.target_until}; then it steps back down` : ""}` : undefined}>
+                        {Math.abs(Number(row.floor) - Math.round(Number(row.floor))) < 0.05 ? Math.round(Number(row.floor)) : Number(row.floor).toFixed(1)}{row.target_add_days ? ` (+${row.target_add_days})` : ""}
+                      </td>
+                    )}
+                    {fromNetwork && (
+                      <td className="px-4 py-2.5 text-right">
+                        {row.rank ? (
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full" title={RANK_STYLE[row.rank]?.text}
+                                style={{ background: RANK_STYLE[row.rank]?.bg, color: RANK_STYLE[row.rank]?.color, border: `1px solid ${RANK_STYLE[row.rank]?.border}` }}>
+                            {row.rank} · {Math.round(row.score_pct)}%
+                          </span>
+                        ) : "-"}
+                      </td>
+                    )}
                     <td className="px-4 py-2.5 text-right" style={{ color: changeColor }}>
                       {row.pctChange == null ? "-" : `${row.pctChange > 0 ? "+" : ""}${row.pctChange.toFixed(0)}%`}
                     </td>
@@ -416,7 +498,7 @@ export default function SafetyStockView({ onOpenToday } = {}) {
                   </tr>
                   {rec?.key === rowKey && (
                     <tr style={{ background: "rgba(9,25,19,0.55)" }}>
-                      <td colSpan={9} className="px-4 py-3 text-xs" style={{ color: "#E2E8F0" }}>
+                      <td colSpan={fromNetwork ? 11 : 7} className="px-4 py-3 text-xs" style={{ color: "#E2E8F0" }}>
                         {rec.state === "loading" && "Working out a buffer from your network..."}
                         {rec.state === "error" && <span style={{ color: "#FCA5A5" }}>{rec.message}</span>}
                         {rec.state === "done" && rec.build && (() => {
