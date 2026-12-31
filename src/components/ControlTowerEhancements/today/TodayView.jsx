@@ -157,7 +157,9 @@ const lateText = (iso) => { const n = lateDays(iso); return `${n} day${n === 1 ?
 // Options price days down added across plants; the row shows the worst single plant. Named so the two never read as one.
 const PLANT_DAYS_TIP = "Days down added up across every plant short of the part. The row above shows the worst single plant.";
 const STRETCH_SOURCE = { quotes: "live quotes", mixed: "partly live quotes", override: "your setting", default: "default assumption" };
-const STAGE_WORD = { act: ["Urgent", "Confirmed by several kinds of signal: act now (Early Warning stage Act)."], warning: ["Building", "Signals are building: prepare (Early Warning stage Warning)."] };
+// The chain's Early Warning stage, named as a stage (Dec 31, 2026): "Urgent" beside "Low confidence" read as a
+// contradiction; the stage is about the market, confidence about this row's own figures.
+const STAGE_WORD = { act: ["Market: Act", "The commodity chain is at Early Warning stage Act: confirmed by several kinds of signal. Confidence on the left is about this row's own figures."], warning: ["Market: Warning", "The commodity chain is at Early Warning stage Warning: signals are building. Confidence on the left is about this row's own figures."] };
 
 // Words that tie a headline to a part category (Dec 23, 2026). Countries and gateways come from the account's network.
 const CATEGORY_WORDS = {
