@@ -36,7 +36,7 @@ export default function SafetyStockOverview({ rows, filter, onFilter }) {
       <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
         <div className="text-sm" style={{ color: "#E2E8F0" }}>
           <b style={{ color: "#fff", fontSize: 18 }}>{Math.round((healthy / total) * 100)}%</b> of {total} part-sites at or above 85% of target
-          {flagged ? <span style={{ color: "#FCD34D" }}> · {flagged} with enough on the shelf but supply running short on Today</span> : null}
+          {flagged ? <span style={{ color: "#FCD34D" }}> · {flagged} with enough on the shelf but supply running short within 14 days</span> : null}
         </div>
         {filter ? (
           <button type="button" onClick={() => onFilter(null)} className="text-xs underline" style={{ color: "#9FD63A", background: "none", border: 0, cursor: "pointer" }}>
@@ -87,7 +87,7 @@ export default function SafetyStockOverview({ rows, filter, onFilter }) {
         ))}
       </svg>
       <div className="text-xs mt-1" style={{ color: "#64748B" }}>
-        Each dot is a part at a plant: days on hand as a share of its shelf target. Gold rings: enough on the shelf, but Today shows supply running short.
+        Each dot is a part at a plant: days on hand as a share of its shelf target. Gold rings: enough on the shelf, but Today shows supply running short within 14 days.
       </div>
     </div>
   );

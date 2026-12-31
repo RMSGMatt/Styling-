@@ -317,7 +317,7 @@ export default function SafetyStockView({ onOpenToday } = {}) {
           <input value={defaultDays} onChange={(e) => setDefaultDays(e.target.value)} inputMode="decimal" aria-label="Default target days on hand"
                  placeholder={fmtDays(snapshot?.default_days ?? DEFAULT_DOH_FLOOR)}
                  className="w-14 rounded px-2 py-1 text-right" style={{ background: "#0B1220", border: "1px solid #334155", color: "#E2E8F0" }} />
-          <span>days for parts with no target of their own.</span>
+          <span>days, for parts with no target of their own or a thinner file safety stock.</span>
           <button type="button" onClick={() => saveTargets({ default_days: defaultDays === "" ? null : Number(defaultDays) })} className="text-xs font-semibold px-3 py-1.5 rounded-lg" style={{ background: "#9FD63A", color: "#0B0F13" }}>Save default</button>
           {targetMsg && <span className="text-xs" style={{ color: targetMsg.startsWith("Saved") ? "#86efac" : "#FCA5A5" }}>{targetMsg}</span>}
           <span className="w-full" />
