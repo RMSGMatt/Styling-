@@ -10,6 +10,8 @@ const BANDS = [
   { k: "X", from: 200, to: 300, color: "#3b82f6", label: "X", text: "Excess", sub: "over 200%" },
 ];
 const MAX = 300;
+const DOT_LIMIT = 60; // above this many part-sites the chart becomes a histogram, so it reads the same at 30 or 5,000
+const STEP = 5; // histogram bucket width in percent; 5 keeps the 85% boundary on a bucket edge
 const W = 1000, H = 150, L = 28, R = 28, TOP = 18, BOT = 34;
 const xOf = (pct) => L + (Math.min(Math.max(pct, 0), MAX) / MAX) * (W - L - R);
 
@@ -20,9 +22,17 @@ export default function SafetyStockOverview({ rows, filter, onFilter }) {
   const total = ranked.length;
   const healthy = (count.A || 0) + (count.X || 0);
   const pick = (k) => onFilter(filter === k ? null : k);
+  const asBars = total > DOT_LIMIT;
+  const buckets = [];
+  if (asBars) {
+    for (let p = 0; p <= MAX; p += STEP) buckets.push({ from: p, to: p === MAX ? MAX : p + STEP, n: 0 });
+    ranked.forEach((r) => { buckets[Math.min(buckets.length - 1, Math.floor(Math.max(r.score_pct || 0, 0) / STEP))].n += 1; });
+  }
+  const peak = Math.max(1, ...buckets.map((b) => b.n));
+  const bandOf = (pct) => BANDS.find((b) => pct >= b.from && pct < b.to) || BANDS[4];
   // Dots stacked within their own column of the scale, so parts at the same share do not hide each other.
   const lanes = {};
-  const dots = ranked.map((r) => {
+  const dots = asBars ? [] : ranked.map((r) => {
     const x = xOf(r.score_pct || 0);
     const col = Math.round(x / 14);
     const n = (lanes[col] = (lanes[col] || 0) + 1) - 1;
@@ -34,7 +44,7 @@ export default function SafetyStockOverview({ rows, filter, onFilter }) {
     <div className="rounded-2xl mb-4 p-4" style={{ background: "rgba(9,25,19,0.5)", border: "1px solid rgba(159,214,58,0.2)" }} data-testid="ss-overview">
       <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
         <div className="text-sm" style={{ color: "#E2E8F0" }}>
-          <b style={{ color: "#fff", fontSize: 18 }}>{Math.round((healthy / total) * 100)}%</b> of {total} part-sites at or above 85% of target
+          <b style={{ color: "#fff", fontSize: 18 }}>{Math.round((healthy / total) * 100)}%</b> of {total.toLocaleString()} part-sites at or above 85% of target
         </div>
         {filter ? (
           <button type="button" onClick={() => onFilter(null)} className="text-xs underline" style={{ color: "#9FD63A", background: "none", border: 0, cursor: "pointer" }}>
@@ -76,6 +86,18 @@ export default function SafetyStockOverview({ rows, filter, onFilter }) {
           </g>
         ))}
         <text x={xOf(100) + 6} y={H - BOT - 4} fontSize="11" fill="#9FD63A">target</text>
+        {buckets.map((b, i) => {
+          if (!b.n) return null;
+          const band = bandOf(b.from);
+          const x0 = xOf(b.from), x1 = b.from === MAX ? xOf(MAX) + 12 : xOf(b.to);
+          const h = (b.n / peak) * (H - TOP - BOT - 22);
+          return (
+            <rect key={`h${i}`} x={x0 + 1} y={H - BOT - h} width={Math.max(3, x1 - x0 - 2)} height={h} rx={2} fill={band.color}
+                  fillOpacity={filter && filter !== band.k ? 0.15 : 0.9} onClick={() => pick(band.k)} style={{ cursor: "pointer" }}>
+              <title>{`${b.from === MAX ? "300%+" : `${b.from} to ${b.to - 1}%`} of target: ${b.n} part-site${b.n === 1 ? "" : "s"}`}</title>
+            </rect>
+          );
+        })}
         {dots.map(({ r, x, y, color }, i) => (
           <circle key={i} cx={x} cy={y} r={5} fill={color}
                   fillOpacity={filter && filter !== r.rank ? 0.15 : 0.9}
@@ -85,7 +107,9 @@ export default function SafetyStockOverview({ rows, filter, onFilter }) {
         ))}
       </svg>
       <div className="text-xs mt-1" style={{ color: "#64748B" }}>
-        Each dot is a part at a plant: days on hand as a share of its shelf target. Supply timing is on Today.
+        {asBars
+          ? "Each bar counts part-sites by days on hand as a share of their shelf target, in 5% steps. Hover a bar for the count, click to filter. Supply timing is on Today."
+          : "Each dot is a part at a plant: days on hand as a share of its shelf target. Supply timing is on Today."}
       </div>
     </div>
   );
