@@ -120,7 +120,8 @@ export default function IncidentQueue() {
   }
 
   const failing = Object.entries(sources).filter(([, v]) => v && v.ok === false);
-  const silent = Object.entries(sources).filter(([, v]) => v && v.ok && v.silent);
+  // Only feeds that have kept nothing for a week or more (Dec 31, 2026); quiet-today feeds are in source health
+  const silent = Object.entries(sources).filter(([, v]) => v && v.ok && v.silent && v.long_silent);
   const [showHealth, setShowHealth] = useState(false);
   const num = (v) => (v === undefined || v === null ? "" : v);
 
@@ -140,7 +141,7 @@ export default function IncidentQueue() {
         )}
         {silent.length > 0 && (
           <div className="text-sm text-amber-700 mt-1">
-            Feeds working but keeping nothing: {silent.map(([k, v]) => `${k} (${v.silent_reason || "nothing kept"})`).join("; ")}
+            Feeds working but keeping nothing for a week or more: {silent.map(([k, v]) => `${k} (${v.silent_reason || "nothing kept"})`).join("; ")}
           </div>
         )}
         <button type="button" onClick={() => setShowHealth((x) => !x)} className="mt-2 text-xs text-[#1D625B] underline">
