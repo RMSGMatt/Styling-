@@ -1059,6 +1059,12 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
     try {
       sessionStorage.setItem("forc_today_glance", JSON.stringify({
         first_short: shorts[0] || null, likely: h.revenue_likely_max ?? null, max: h.revenue_at_risk_max ?? null, decisions: ds.length,
+        // Simulate reads these (Dec 31, 2026): the account's broker days for its decision clock, and each row's likely
+        // figure and best fix so a run started from a row can say why its numbers differ.
+        broker_days: (res.rules || {}).broker_days || 14,
+        rows: ds.slice(0, 20).map((g) => ({ id: g.id, name: g.name || g.title, likely: (g.likely || {}).revenue_at_risk ?? null,
+                                            share: (g.likely || {}).share ?? null, runs_short: g.runs_short || null,
+                                            fix: ((g.best_fix || (g.answer || {}).best_fix) || {}).title || null })),
       }));
     } catch { /* storage unavailable */ }
   }, [res]);

@@ -9,6 +9,13 @@ export const DEFAULT_LEVERS = [
   { id: "second", label: "Qualify a second source", days: 60 },
 ];
 
+// The broker row uses the account's broker days, the figure Today uses (Dec 31, 2026).
+export function startingLevers() {
+  let bd = null;
+  try { bd = (JSON.parse(sessionStorage.getItem("forc_today_glance") || "null") || {}).broker_days; } catch { bd = null; }
+  return DEFAULT_LEVERS.map((l) => (l.id === "broker" && Number(bd) > 0 ? { ...l, days: Number(bd) } : l));
+}
+
 const MS = 86400000;
 const parse = (iso) => new Date(`${iso}T00:00:00`);
 export const fmtLong = (iso) =>
@@ -40,10 +47,15 @@ export function computeClock(levers, firstShortageDate, disruptionStart) {
   return levers.map((l) => {
     const days = Math.max(0, Number(l.days) || 0);
     const order = new Date(first.getTime() - days * MS);
+    // Ordered today, when does it land, and how many days after the run-out (Dec 31, 2026): a late response still
+    // shortens the downtime, as Today says, rather than being "too late".
+    const lands = new Date(today.getTime() + days * MS);
     return {
       ...l,
       days,
       orderBy: toIso(order),
+      lands: toIso(lands),
+      daysDown: Math.max(0, Math.round((lands - first) / MS)),
       isPast: !replay && order < ref,
       replay,
       daysAfterDisruption: d0 && order >= d0 ? Math.round((order - d0) / MS) : null,
@@ -114,8 +126,8 @@ export default function DecisionClock({ firstShortageDate, disruptionStart, sku,
                   {r.isPast ? (
                     <>
                       <span className="text-slate-400 line-through">{fmtLong(r.orderBy)}</span>
-                      <span className="block text-[11px] font-normal text-red-300">
-                        Already passed. Too late for this response unless it can arrive faster.
+                      <span className="block text-[11px] font-normal text-amber-300">
+                        Order today: lands {fmtLong(r.lands)}, {r.daysDown} day{r.daysDown === 1 ? "" : "s"} after {byPlant ? "the plant runs out" : "customers run short"}.
                       </span>
                     </>
                   ) : fmtLong(r.orderBy)}

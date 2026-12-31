@@ -12,6 +12,11 @@ function row(sc, key) {
   return null;
 }
 
+function earliest(a, b) {
+  const xs = [a, b].filter(Boolean).map((x) => String(x).slice(0, 10)).sort();
+  return xs[0] || null;
+}
+
 function metricsOf(sc) {
   const ttrRow = row(sc, "ttr");
   let ttr = null;
@@ -27,7 +32,10 @@ function metricsOf(sc) {
     ttr,
     hidden: num(row(sc, "hidden"), "during"),
     revenue: typeof sc?.revenue_at_risk === "number" ? sc.revenue_at_risk : null,
-    first: sc?.first_shortage_date || null,
+    // A scenario compared with its no-disruption copy reports only the shortage it adds; the network's own first
+    // shortage comes first when it is earlier, so runs compare like for like (Dec 31, 2026: a full cut "won" on
+    // first shortage against the baseline).
+    first: earliest(sc?.first_shortage_date, sc?.compared_to_copy ? sc?.baseline_shortage?.date : null),
   };
 }
 
@@ -39,7 +47,7 @@ const METRICS = [
   { label: "Time to recover", key: "ttr", fmt: days, dir: -1 },
   { label: "Customers impacted", key: "customers", fmt: (v) => (typeof v === "number" ? String(v) : "n/a"), dir: -1 },
   { label: "Days exposed before it shows", key: "hidden", fmt: days, dir: 0 },
-  { label: "First shortage (later is better)", key: "first", fmt: (v) => v || "None", dir: 1, rank: (v) => (v ? Date.parse(v) : Infinity) },
+  { label: "First customer shortage, any cause (later is better)", key: "first", fmt: (v) => v || "None", dir: 1, rank: (v) => (v ? Date.parse(v) : Infinity) },
 ];
 
 function bestIndex(vals, dir) {

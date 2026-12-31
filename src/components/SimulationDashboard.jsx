@@ -11,7 +11,7 @@ import CostOfWaiting from "./CostOfWaiting";
 import RunActions from "./RunActions";
 import OptimizeRun from "./OptimizeRun";
 import KpiScorecard from "./KpiScorecard";
-import DecisionClock, { DEFAULT_LEVERS, computeClock, clockDate } from "./DecisionClock";
+import DecisionClock, { DEFAULT_LEVERS, computeClock, clockDate, startingLevers } from "./DecisionClock";
 import { buildCsv, buildReportHtml, downloadText, openReport } from "./verdictExport";
 
 const HIGH_RISK_MIN_DAYS = 2;
@@ -1606,7 +1606,7 @@ export default function SimulationDashboard({
   const [healthIssues, setHealthIssues] = useState([]);
   const [runKpis, setRunKpis] = useState(null);
   const [scorecard, setScorecard] = useState(null);
-  const [clockLevers, setClockLevers] = useState(DEFAULT_LEVERS);
+  const [clockLevers, setClockLevers] = useState(startingLevers);
   const mainRef = useRef(null);
   const [historyPage, setHistoryPage] = useState(1);
   const [baselineRunIndex, setBaselineRunIndex] = useState(null);
@@ -2138,6 +2138,16 @@ export default function SimulationDashboard({
         if (files.unitPrices) setFormFile(formData, "unit_prices", files.unitPrices, "unit_prices.csv");
         if (files.extraReceipts) {
           setFormFile(formData, "extra_receipts", files.extraReceipts, "extra_receipts.csv");
+          formData.set("warmup_days", "0");
+        }
+        // "Run again with the recommended fix" (Dec 31, 2026): the row's broker buy or expedite as stock received on
+        // its landing date, held in reserve, added to the start-state receipts.
+        const fixRows = Array.isArray(scenarioData?.extraReceipts) ? scenarioData.extraReceipts : [];
+        if (fixRows.length) {
+          const baseTxt = files.extraReceipts ? String(await new Promise((res) => { const r = new FileReader(); r.onload = (ev) => res(ev.target.result || ""); r.onerror = () => res(""); r.readAsText(files.extraReceipts); })).trim() : "";
+          const head = baseTxt ? "" : "date,facility,sku,qty,reserve\n";
+          const add = fixRows.map((r) => [r.date, r.facility, r.sku, Math.round(Number(r.qty) || 0), r.reserve === false ? "False" : "True"].join(",")).join("\n");
+          setFormFile(formData, "extra_receipts", new Blob([head + (baseTxt ? baseTxt + "\n" : "") + add + "\n"], { type: "text/csv" }), "extra_receipts.csv");
           formData.set("warmup_days", "0");
         }
         const originalDemandText = await readFileAsText(files.demand);
@@ -3142,10 +3152,11 @@ export default function SimulationDashboard({
       if (d1 && g.first_short && String(d1).slice(0, 10) < String(g.first_short).slice(0, 10)) return "";   // the run is earlier: nothing to explain
       const usd = (v) => (v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
       const rv = g.likely > 0 ? ` and ${usd(g.likely)} likely at risk` : g.max > 0 ? ` and up to ${usd(g.max)} at risk` : "";
-      const nAssumed = (startInfo && startInfo.on && startInfo.used && (startInfo.assumed_parts || []).length) || 0;
-      return `Why this differs from Today: Today shows plants short${g.first_short ? ` from ${fmt(g.first_short)}` : ""}${rv}, at quoted lead times. ` +
-        `This run dates when customers feel it, which comes later, and counts revenue only on customer shipments it misses` +
-        `${nAssumed ? `; it also assumed a normal pipeline for ${nAssumed} part${nAssumed === 1 ? "" : "s"} with no open POs` : ""}.`;
+      // Dec 31, 2026: both start from the same supply picture (open POs, then releases after the lead time), so the
+      // difference is only what each measures.
+      return `Why this differs from Today: Today shows plants short${g.first_short ? ` from ${fmt(g.first_short)}` : ""}${rv}. ` +
+        `Both start from the same stock, open POs and releases; this run dates when customers feel it, which comes later, ` +
+        `and counts revenue only on customer shipments it misses.`;
     })();
     const clock = computeClock(clockLevers, clockDate(scorecard?.first_shortage_date, scorecard?.plant_need_by, scorecard?.disruption_start), scorecard?.disruption_start);
     // Exports are titled with the run on screen, not the Run name box, which holds the name for the NEXT run: a layered
@@ -3176,6 +3187,37 @@ export default function SimulationDashboard({
           <h3 className="text-2xl font-semibold tracking-tight text-slate-50">{headline}</h3>
           <p className="text-sm text-slate-300 mt-2 max-w-3xl leading-6">{subFull}</p>
           {todayNote ? <p className="text-xs text-slate-400 mt-2 max-w-3xl leading-5" data-testid="verdict-today-note">{todayNote}</p> : null}
+          {(() => {
+            // A run started from a Today row: say why its numbers are bigger than the row's, and offer the after-picture
+            // (Dec 31, 2026, Scene 3: $84M here against $23.8M on Today, with no explanation).
+            if (!d0) return null;
+            const sc = nextRunScenario;
+            const fromToday = sc && sc.meta && sc.meta.source === "today_decision";
+            const shownName = shownRunName || "";
+            const withFix = /\+ fix$/.test(shownName);
+            let g = null;
+            try { g = JSON.parse(sessionStorage.getItem("forc_today_glance") || "null"); } catch { g = null; }
+            const row = fromToday && g && (g.rows || []).find((x) => x.id === sc.meta.decision_id);
+            const usd = (v) => (v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
+            if (!fromToday) return null;
+            const note = withFix
+              ? `This is the same full cut with the recommended fix applied: ${sc.fix ? `${sc.fix.title}, landing ${fmt(sc.fix.lands)}` : "the row's best fix"}. Compare it with the run without the fix in Simulation History.`
+              : `Why this differs from Today: this run cuts ${sc.meta.sku} completely at ${(sc.meta.sources || []).join(", ")} for ${sc.meta.days} days with no response, and counts every product that uses it.` +
+                (row && row.likely ? ` Today's ${row.name} row shows ${usd(row.likely)} likely${row.share ? `, with ${Math.round(row.share * 100)}% of supply still arriving under allocation` : ""}.` : "") +
+                " It is the do-nothing test, not a forecast.";
+            return (
+              <div className="mt-2 max-w-3xl" data-testid="verdict-scenario-note">
+                <p className="text-xs text-slate-400 leading-5">{note}</p>
+                {!withFix && sc.fix && (sc.fix.extraReceipts || []).length > 0 && (
+                  <button type="button" disabled={simulationStatus === "running"}
+                          onClick={() => { const nm = `${sc.name || "Test"} + fix`; setRunName(nm); handleRunSimulationWithScenario({ ...sc, name: nm, extraReceipts: sc.fix.extraReceipts }, nm); }}
+                          className="mt-2 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-900" style={{ background: "#9FD63A" }} data-testid="run-with-fix">
+                    Run again with the recommended fix: {sc.fix.title}, lands {fmt(sc.fix.lands)} ›
+                  </button>
+                )}
+              </div>
+            );
+          })()}
         </div>
         {scorecard?.ok && (
           <DecisionClock firstShortageDate={scorecard?.first_shortage_date} disruptionStart={scorecard?.disruption_start} sku={scorecard?.first_shortage_sku} facility={scorecard?.first_shortage_facility} levers={clockLevers} setLevers={setClockLevers} plantNeedBy={scorecard?.plant_need_by}
@@ -3409,7 +3451,7 @@ export default function SimulationDashboard({
                 {nextRunScenario ? (
                   <>
                     <span className="text-amber-200 min-w-0" style={{ overflowWrap: "anywhere" }}>Scenario on: <b>{nextRunScenarioName}</b>. The next run applies it.</span>
-                    <button type="button" onClick={() => { clearActiveScenario(); setScenarioStoreTick((n) => n + 1); if (runName === autoRunNameRef.current || !runName) { const b = baselineLabel_(); setRunName(b); autoRunNameRef.current = b; } }}
+                    <button type="button" onClick={() => { clearActiveScenario(); setScenarioStoreTick((n) => n + 1); if (runName === autoRunNameRef.current || !runName || runName === nextRunScenarioName) { const b = baselineLabel_(); setRunName(b); autoRunNameRef.current = b; } }}
                       className="shrink-0 px-2 py-1 rounded-md border text-[11px] font-semibold text-slate-200 hover:text-white" style={{ borderColor: "#475569" }}>Clear</button>
                   </>
                 ) : (
@@ -3514,8 +3556,8 @@ function StartStateNote({ info, busy, onToggle }) {
   else if (info.stale) text = "Your PO file looks out of date (most open lines are a month or more past their promise), so an assumed pipeline is used. Upload a current PO file to start from today's state.";
   else if (!info.used) text = "No open POs in your file, so an assumed pipeline is used.";
   else text = `Started from today's stock and ${info.open_po_lines} open PO lines.` +
-    (info.past_due_lines ? ` ${info.past_due_lines} past-due lines are assumed to land in ${info.past_due_days} days.` : "") +
-    (assumed.length ? ` ${assumed.length} parts have no open POs, so a normal pipeline was assumed for them. Upload open POs for them to see their real position.` : "");
+    (info.past_due_lines ? ` ${info.past_due_lines} past-due line${info.past_due_lines === 1 ? "" : "s"} land on the start day, as on Today.` : "") +
+    (assumed.length ? ` ${assumed.length} part${assumed.length === 1 ? " has" : "s have"} no open POs: supply starts when a release placed today lands, one lead time out, as on Today.` : "");
   // Ticked but not used: the open POs could not be trusted, so say so beside the box rather than only in the note.
   const notApplied = info.on && (info.stale || !info.used);
   return (
