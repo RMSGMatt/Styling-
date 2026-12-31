@@ -245,6 +245,11 @@ export default function IncidentQueue() {
                       Also add to Early Warning
                       <span className="text-xs text-gray-500">(a fire, outage or flood at a supplier site; matched to each user's sites and parts)</span>
                     </label>
+                    {ew.suggested && !locked ? (
+                      <div className="text-xs mt-1" style={{ color: "#92400E" }}>
+                        Filled in from the headline: check the company, type and parts before approving, or untick if this is not a supplier site.
+                      </div>
+                    ) : null}
                     {ew.on && (
                       <div className="grid grid-cols-2 md:grid-cols-6 gap-2 mt-2">
                         <input disabled={locked} className={inp + " md:col-span-2"} value={ew.company || ""} onChange={(x) => setEW(c, "company", x.target.value)} placeholder="Company or site" />
