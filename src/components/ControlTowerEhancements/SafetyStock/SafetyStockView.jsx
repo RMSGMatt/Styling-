@@ -450,11 +450,10 @@ export default function SafetyStockView({ onOpenToday } = {}) {
                       <td className="px-4 py-2.5 text-right">
                         {row.rank ? (
                           <>
-                            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full" title={row.rank_note || RANK_STYLE[row.rank]?.text}
-                                  style={{ whiteSpace: "nowrap", background: RANK_STYLE[row.rank]?.bg, color: RANK_STYLE[row.rank]?.color, border: `1px solid ${row.rank_note ? "#FCD34D" : RANK_STYLE[row.rank]?.border}` }}>
+                            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full" title={RANK_STYLE[row.rank]?.text}
+                                  style={{ whiteSpace: "nowrap", background: RANK_STYLE[row.rank]?.bg, color: RANK_STYLE[row.rank]?.color, border: `1px solid ${RANK_STYLE[row.rank]?.border}` }}>
                               {row.rank} · {Math.round(row.score_pct)}%
                             </span>
-                            {row.rank_note ? <div className="text-[10px] mt-0.5" style={{ color: "#FCD34D" }}>{row.rank_note}</div> : null}
                           </>
                         ) : "-"}
                       </td>

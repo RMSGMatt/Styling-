@@ -17,7 +17,6 @@ export default function SafetyStockOverview({ rows, filter, onFilter }) {
   const ranked = (rows || []).filter((r) => r.rank);
   if (!ranked.length) return null;
   const count = Object.fromEntries(BANDS.map((b) => [b.k, ranked.filter((r) => r.rank === b.k).length]));
-  const flagged = ranked.filter((r) => r.rank_note).length;
   const total = ranked.length;
   const healthy = (count.A || 0) + (count.X || 0);
   const pick = (k) => onFilter(filter === k ? null : k);
@@ -36,7 +35,6 @@ export default function SafetyStockOverview({ rows, filter, onFilter }) {
       <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
         <div className="text-sm" style={{ color: "#E2E8F0" }}>
           <b style={{ color: "#fff", fontSize: 18 }}>{Math.round((healthy / total) * 100)}%</b> of {total} part-sites at or above 85% of target
-          {flagged ? <span style={{ color: "#FCD34D" }}> · {flagged} with enough on the shelf but supply running short within 14 days</span> : null}
         </div>
         {filter ? (
           <button type="button" onClick={() => onFilter(null)} className="text-xs underline" style={{ color: "#9FD63A", background: "none", border: 0, cursor: "pointer" }}>
@@ -79,15 +77,15 @@ export default function SafetyStockOverview({ rows, filter, onFilter }) {
         ))}
         <text x={xOf(100) + 6} y={H - BOT - 4} fontSize="11" fill="#9FD63A">target</text>
         {dots.map(({ r, x, y, color }, i) => (
-          <circle key={i} cx={x} cy={y} r={r.rank_note ? 6 : 5} fill={color}
+          <circle key={i} cx={x} cy={y} r={5} fill={color}
                   fillOpacity={filter && filter !== r.rank ? 0.15 : 0.9}
-                  stroke={r.rank_note ? "#FCD34D" : "#0B1220"} strokeWidth={r.rank_note ? 2 : 1}>
-            <title>{`${r.sku} at ${r.facility}: ${Math.round(r.score_pct)}% of a ${r.target_doh}-day target${r.rank_note ? `. ${r.rank_note}` : ""}`}</title>
+                  stroke="#0B1220" strokeWidth={1}>
+            <title>{`${r.sku} at ${r.facility}: ${Math.round(r.score_pct)}% of a ${r.target_doh}-day target`}</title>
           </circle>
         ))}
       </svg>
       <div className="text-xs mt-1" style={{ color: "#64748B" }}>
-        Each dot is a part at a plant: days on hand as a share of its shelf target. Gold rings: enough on the shelf, but Today shows supply running short within 14 days.
+        Each dot is a part at a plant: days on hand as a share of its shelf target. Supply timing is on Today.
       </div>
     </div>
   );
