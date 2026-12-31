@@ -35,6 +35,13 @@ async function review(id, action, entry, note) {
   return b.candidate;
 }
 
+async function rejectDuplicates() {
+  const r = await fetch(`${getApiBase()}/api/admin/incident-candidates/reject-duplicates`, { method: "POST", headers: headers() });
+  const b = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(b.error || `HTTP ${r.status}`);
+  return b.rejected || 0;
+}
+
 async function lookupPlace(q) {
   const r = await fetch(`${getApiBase()}/api/admin/places?q=${encodeURIComponent(q || "")}`, { headers: headers() });
   if (!r.ok) return { match: null, suggestions: [] };
@@ -98,6 +105,17 @@ export default function IncidentQueue() {
       setErr(x.message);
     } finally {
       setBusy(null);
+    }
+  }
+
+  const dupCount = rows.filter((x) => x.duplicate_of && x.status === "pending").length;
+  async function clearDuplicates() {
+    try {
+      await rejectDuplicates();
+      setRows((xs) => (filter === "all" ? xs : xs.filter((x) => !(x.duplicate_of && x.status === "pending"))));
+      setErr("");
+    } catch (x) {
+      setErr(x.message);
     }
   }
 
@@ -170,7 +188,13 @@ export default function IncidentQueue() {
             {f.label}
           </button>
         ))}
-        <button type="button" onClick={() => refresh()} className="ml-auto text-sm rounded-xl px-3 py-1.5 border bg-white text-gray-700 border-[#E5ECE7] hover:bg-[#F9FAF9]">Refresh</button>
+        {dupCount > 0 && (
+          <button type="button" onClick={clearDuplicates}
+                  className="ml-auto text-sm rounded-xl px-3 py-1.5 border bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100">
+            Reject marked duplicates ({dupCount})
+          </button>
+        )}
+        <button type="button" onClick={() => refresh()} className={(dupCount > 0 ? "" : "ml-auto ") + "text-sm rounded-xl px-3 py-1.5 border bg-white text-gray-700 border-[#E5ECE7] hover:bg-[#F9FAF9]"}>Refresh</button>
       </div>
       <div className="p-6 space-y-3">
         {!rows.length && <div className="text-sm text-gray-500">Nothing here.</div>}
@@ -187,6 +211,9 @@ export default function IncidentQueue() {
                 </span>
                 {c.link ? <a href={c.link} target="_blank" rel="noopener noreferrer" className="font-semibold text-gray-900 hover:underline">{c.title}</a>
                   : <span className="font-semibold text-gray-900">{c.title}</span>}
+                {c.duplicate_of && !locked && (
+                  <span className="text-xs font-semibold border rounded-lg px-2 py-0.5 bg-amber-50 text-amber-800 border-amber-200">Likely duplicate of #{c.duplicate_of}</span>
+                )}
                 {!locked && !hasPin(e) && (
                   <span className="text-xs font-semibold border rounded-lg px-2 py-0.5 bg-amber-50 text-amber-700 border-amber-200">Needs a place</span>
                 )}
@@ -196,6 +223,17 @@ export default function IncidentQueue() {
                 {m.effective_on ? `Effective ${m.effective_on}` : `Matched: ${(m.actions || []).join(", ")} + ${(m.places || []).join(", ")}`}
               </div>
               {m.description ? <div className="text-sm text-gray-600 mt-1 line-clamp-2">{m.description}</div> : null}
+              {(m.also || []).length > 0 && (
+                <div className="text-xs text-gray-600 mt-1">
+                  Also reported by {m.also.length} more:{" "}
+                  {m.also.map((a, i) => (
+                    <span key={i}>
+                      {i ? ", " : ""}
+                      {a.link ? <a href={a.link} target="_blank" rel="noopener noreferrer" className="underline">{a.source || "source"}</a> : (a.source || "source")}
+                    </span>
+                  ))}
+                </div>
+              )}
               <div className="grid grid-cols-2 md:grid-cols-6 gap-2 mt-3">
                 <input disabled={locked} className={inp + " md:col-span-2"} value={e.title || ""} onChange={(x) => setField(c.id, "title", x.target.value)} placeholder="Map title" />
                 <div className="md:col-span-2">
