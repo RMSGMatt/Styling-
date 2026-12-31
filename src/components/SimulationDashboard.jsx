@@ -3193,6 +3193,15 @@ export default function SimulationDashboard({
             if (!d0) return null;
             const sc = nextRunScenario;
             const fromToday = sc && sc.meta && sc.meta.source === "today_decision";
+            if (sc && sc.meta && sc.meta.source === "today_allocation") {
+              // The allocation test from a To check card (Dec 31, 2026)
+              const pct = Math.round((sc.meta.share || 0) * 100);
+              return (
+                <p className="mt-2 max-w-3xl text-xs text-slate-400 leading-5" data-testid="verdict-scenario-note">
+                  {`This run has ${sc.meta.sku} suppliers (${(sc.meta.sources || []).join(", ")}) ship ${pct}% of demand from ${fmt(sc.meta.start)} for ${sc.meta.days} days, the allocation Today's card describes. Open POs arrive in full. A what-if, not a forecast: Today counts releases in full until a supplier announces allocation.`}
+                </p>
+              );
+            }
             const shownName = shownRunName || "";
             const withFix = /\+ fix$/.test(shownName);
             let g = null;

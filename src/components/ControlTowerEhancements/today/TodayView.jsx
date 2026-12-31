@@ -1172,6 +1172,13 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
                           style={{ padding: "8px 12px", borderRadius: 9, background: LIME, color: "#0B1418", fontWeight: 700, border: "none", cursor: "pointer", fontSize: 12.5 }}>
                     {c.action?.label || "Open"}
                   </button>
+                  {c.scenario && planFromPanel ? (
+                    <button type="button" onClick={() => planFromPanel({ id: c.id, name: c.title, sim_scenario: c.scenario })}
+                            title="Opens Simulate with this what-if set up"
+                            style={{ padding: "8px 12px", borderRadius: 9, background: "transparent", color: LIME, border: `1px solid ${LIME}`, cursor: "pointer", fontSize: 12.5 }}>
+                      {c.test_label || "Test in Simulate"}
+                    </button>
+                  ) : null}
                   <button type="button" onClick={() => markChecked(c)} title="Hide this until it changes"
                           style={{ padding: "8px 12px", borderRadius: 9, background: "transparent", color: TEXT, border: "1px solid #2B3D45", cursor: "pointer", fontSize: 12.5 }}>
                     Checked
