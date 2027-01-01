@@ -672,7 +672,12 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                   ) : null}
                   <div style={sub}>{g.parts.join(", ")}</div>
                   {lensMode && g.incident_signals?.length ? (
-                    <div style={{ ...sub, color: AMBER, fontWeight: 600 }}>New: {g.incident_signals[0].title}{g.incident_signals.length > 1 ? ` and ${g.incident_signals.length - 1} more` : ""}</div>
+                    <div style={{ ...sub, color: AMBER, fontWeight: 600 }}>
+                      {/* Say what the incident is and how it links (Jan 1, 2027): near a supplier site, or matched to the parts. */}
+                      {g.incident_signals[0].near === "matches your parts" ? "Matches your parts" : `Near ${g.incident_signals[0].near}`}: {g.incident_signals[0].title}
+                      {g.incident_signals[0].type === "chokepoint" ? " (chokepoint, escalated)" : ""}
+                      {g.incident_signals.length > 1 ? ` and ${g.incident_signals.length - 1} more` : ""}
+                    </div>
                   ) : null}
                   {/* Compact rows (combined layout, Dec 24, 2026): suppliers, signal and brief move to the panel. */}
                   {!compact && g.suppliers?.length ? <div style={sub}>{g.suppliers.join(", ")}</div> : null}
@@ -1092,7 +1097,7 @@ function LensView({ groups, lv, table, onGo }) {
                     <th scope="row" style={{ ...td, textAlign: "left", fontWeight: 700, color: "#FFFFFF" }}>{b.title}</th>
                     <td style={td}>{b.why}</td>
                     <td style={td}><div style={{ fontWeight: 600, color: "#2EC4A6" }}>{b.option}</div>{b.option_note ? <div style={sub}>{b.option_note}</div> : null}</td>
-                    <td style={td}>{nextLabel[b.to] ? <button type="button" onClick={() => onGo(b.to)} style={{ all: "unset", cursor: "pointer", color: LIME, fontWeight: 700, textDecoration: "underline" }}>{nextLabel[b.to]} ›</button> : null}</td>
+                    <td style={td}>{nextLabel[b.to] ? <button type="button" onClick={() => onGo(b.to)} style={{ all: "unset", cursor: "pointer", color: LIME, fontWeight: 700, textDecoration: "underline" }}>{nextLabel[b.to]}&nbsp;›</button> : null}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1353,9 +1358,11 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
   const doneToday = command && !showTeam && groups.length === 0 && (res.in_progress || []).length > 0 && toCheck.length === 0;
   const n2 = toCheck.length;
   const fullTitle = n2 && h.decisions ? title.replace(/ to make( today)?/, (m0) => ` and ${n2} thing${n2 === 1 ? "" : "s"} to check${m0.includes("today") ? " today" : ""}`).replace(/^(\d+ decisions?)/, "$1") : title;
+  // With the buyer lenses on, the lenses are the plan, so Today's plan is not repeated above them (Jan 1, 2027).
+  const lensesOn = !!(res.lenses && res.lens_view);
   const decideEl = (
     <>
-      {!showTeam && read && command && !doneToday ? (
+      {!showTeam && read && command && !doneToday && !lensesOn ? (
         // Combined layout (Dec 28, 2026): the plan is a summary of Decide now, so it is one line until opened.
         <section id="today-plan" style={{ ...CARD, padding: "10px 16px", borderColor: "rgba(159,214,58,.35)", display: "flex", gap: 10, alignItems: "baseline" }}>
           <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".1em", color: LIME, flex: "none" }}>TODAY'S PLAN</span>
@@ -1364,7 +1371,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
                   style={{ all: "unset", cursor: "pointer", fontSize: 12.5, color: LIME, flex: "none" }}>{planOpen ? "Less" : "Full plan"}</button>
         </section>
       ) : null}
-      {!showTeam && read && !command ? (
+      {!showTeam && read && !command && !lensesOn ? (
         <section id="today-plan" style={{ ...CARD, padding: "14px 18px", borderColor: "rgba(159,214,58,.35)" }}>
           <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".1em", color: LIME, marginBottom: 6 }}>TODAY'S PLAN</div>
           <div style={{ fontSize: 14.5, lineHeight: 1.55, color: TEXT }}>{read}</div>
