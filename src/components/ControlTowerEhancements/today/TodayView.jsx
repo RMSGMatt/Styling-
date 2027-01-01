@@ -695,7 +695,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                             Likely {money(g.likely.revenue_at_risk)} at risk <Tip text={likelyText(g.likely.share)} />
                           </div>
                           <div style={sub}>
-                            {g.likely.worst_days_down != null ? `About ${Math.round(g.likely.worst_days_down)} days down${g.sites_short ? ` at ${g.sites_short} plant${g.sites_short === 1 ? "" : "s"}` : ""}` : ""}
+                            {g.likely.worst_days_down != null ? `About ${Math.round(g.likely.worst_days_down)} days down${g.sites_short ? (g.sites_short === 1 ? " at 1 plant" : ` at the worst of ${g.sites_short} plants`) : ""}` : ""}
                           </div>
                           {g.wait?.per_week ? (
                             <div style={{ ...sub, color: "#F59E8B" }} title="Quick estimate of what each week of delay adds. Open the row for detail.">
@@ -717,7 +717,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                           </div>
                           <div style={sub}>
                             {g.worst_days_down != null
-                              ? `Up to ${Math.round(g.worst_days_down)} days down${g.sites_short ? ` at ${g.sites_short} plant${g.sites_short === 1 ? "" : "s"}` : ""}`
+                              ? `Up to ${Math.round(g.worst_days_down)} days down${g.sites_short ? (g.sites_short === 1 ? " at 1 plant" : ` at the worst of ${g.sites_short} plants`) : ""}`
                               : `${Math.round(g.line_down_days)} line-down days`}
                           </div>
                         </>
