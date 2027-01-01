@@ -572,9 +572,10 @@ function UsersSection() {
     try {
       const base = normalizeBase(API_BASE);
 
-      // Try non-/api first, then /api
-      const urlA = new URL(`${base}/admin/users`);
-      const urlB = new URL(`${base}/api/admin/users`);
+      // The real route first (Jan 1, 2027: the browser blocked the old /admin/users try at its CORS check, so the
+      // fallback never ran and the list showed "Failed to fetch").
+      const urlA = new URL(`${base}/api/admin/users`);
+      const urlB = new URL(`${base}/admin/users`);
 
       const build = (u) => {
         if (q) u.searchParams.set("q", q);
@@ -609,8 +610,8 @@ function UsersSection() {
 
     try {
       const base = normalizeBase(API_BASE);
-      const urlA = `${base}/admin/users/${row.id}`;
-      const urlB = `${base}/api/admin/users/${row.id}`;
+      const urlA = `${base}/api/admin/users/${row.id}`;
+      const urlB = `${base}/admin/users/${row.id}`;
 
       let r = await fetch(urlA, {
         method: "PATCH",
