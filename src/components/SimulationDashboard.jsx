@@ -3143,7 +3143,7 @@ export default function SimulationDashboard({
     const revText = !isHealthy && execRevenueExposure > 0 ? ` About ${execRevenueExposure >= 1e6 ? `$${(execRevenueExposure / 1e6).toFixed(1)}M` : execRevenueExposure >= 1e3 ? `$${Math.round(execRevenueExposure / 1e3)}k` : `$${Math.round(execRevenueExposure)}`} of revenue is at risk.` : "";
     const fmtNumber = (v) => Number(v || 0).toLocaleString("en-US");
     const money = (v) => (Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : Math.abs(v) >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
-    const baseText = baseShort ? ` Without the disruption your network already runs short on ${fmt(baseShort.date)} (${baseShort.sku} at ${baseShort.facility}); that is not counted against this scenario.` : "";
+    const baseText = baseShort ? ` Without this scenario your network already runs short on ${fmt(baseShort.date)} (${baseShort.sku} at ${baseShort.facility}); that is not counted against this scenario.` : "";
     const brokerText = brokerAdded > 0 ? ` The disruption adds ${money(brokerAdded)} in broker buys.`
       : brokerOnly ? ` To get there the broker market supplies ${fmtNumber(dist.broker_units)} units for ${money(dist.broker_spend)} (${money(dist.broker_premium)} above normal cost), on ${dist.broker_parts?.length || 0} part(s).` : "";
     const pipeText = assumedPipeline ? (startInfo.stale
