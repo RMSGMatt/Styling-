@@ -27,9 +27,15 @@ const STATUS = {
   na: { label: "n/a", cls: "border-slate-700 text-slate-500", dot: "bg-slate-600" },
 };
 
-const REVENUE_ROW = (revenue) => ({
+// Jan 1, 2027: runs scored from this date measure demand not shipped on its due day, split into what shipped late and
+// what is still owed at the end; older runs measured the most owed at any one time and keep their old note.
+const usd = (v) => (v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
+const REVENUE_ROW = (revenue, sc) => ({
   key: "revenue", label: "Estimated revenue at risk", unit: "$", before: null, during: null, overall: revenue, worst: null,
-  status: "info", headline: true, hint: "Estimate based on unit values where provided; treat as indicative.",
+  status: "info", headline: true,
+  hint: sc?.revenue_measure === "delayed_or_lost"
+    ? `Value of customer demand not shipped on the day it was due: ${usd(sc.revenue_shipped_late || 0)} shipped late, ${usd(sc.revenue_still_owed || 0)} still owed at the end of the run. Most owed at any one time: ${usd(sc.revenue_peak_owed || 0)}. At your unit prices; treat as indicative.`
+    : "Most owed to customers at any one time, at your unit prices (runs before Jan 1, 2027). Treat as indicative.",
 });
 
 // A run with no disruption (a baseline) has no before and during: one value per measure, for the whole run.
@@ -89,7 +95,7 @@ export default function KpiScorecard({ scorecard, loading, revenue }) {
   }
   const allRowsFlat = scorecard.groups.flatMap((g) => g.rows);
   const headline = [
-    ...(revenue > 0 ? [REVENUE_ROW(revenue)] : []),
+    ...(revenue > 0 ? [REVENUE_ROW(revenue, scorecard)] : []),
     ...allRowsFlat.filter((r) => r.headline),
   ];
   const hiddenCount = allRowsFlat.filter((r) => !r.headline).length;
@@ -125,7 +131,7 @@ export default function KpiScorecard({ scorecard, loading, revenue }) {
             <tbody>{headline.map((r) => <Row key={r.key} r={r} single={single} />)}</tbody>
           ) : (
             <>
-              {revenue > 0 && <tbody><Row r={REVENUE_ROW(revenue)} single={single} /></tbody>}
+              {revenue > 0 && <tbody><Row r={REVENUE_ROW(revenue, scorecard)} single={single} /></tbody>}
               {scorecard.groups.map((g) => (
                 <tbody key={g.name}>
                   <tr><td colSpan={6} className="pt-4 pb-1 text-[11px] uppercase tracking-[0.18em] text-lime-400/80">{g.name}</td></tr>
