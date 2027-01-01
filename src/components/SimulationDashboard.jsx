@@ -3155,7 +3155,7 @@ export default function SimulationDashboard({
       // Dec 31, 2026: both start from the same supply picture (open POs, then releases after the lead time), so the
       // difference is only what each measures.
       return `Why this differs from Today: Today shows plants short${g.first_short ? ` from ${fmt(g.first_short)}` : ""}${rv}. ` +
-        `Both start from the same stock, open POs and releases; this run dates when customers feel it, which comes later, ` +
+        `Both start from the same stock, open POs and releases, and both catch up at the quoted lead; this run dates when customers feel it, which comes later, ` +
         `and counts revenue only on customer shipments it misses.`;
     })();
     const clock = computeClock(clockLevers, clockDate(scorecard?.first_shortage_date, scorecard?.plant_need_by, scorecard?.disruption_start), scorecard?.disruption_start);

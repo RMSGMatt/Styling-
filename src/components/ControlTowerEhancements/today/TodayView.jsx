@@ -128,7 +128,7 @@ const openCmdTab = (key) => { try { window.dispatchEvent(new CustomEvent("forc:c
 
 // Why a revenue figure is an upper bound, by the basis Early Warning used for it (Dec 22, 2026).
 const BASIS_TEXT = {
-  bom: "Upper bound: every finished good that uses a short part loses its full daily revenue for each day it would be down. Allocation, substitutes and catch-up production usually make the real loss smaller.",
+  bom: "Upper bound: every finished good that uses a short part loses its full daily revenue for each day it would be down, once the finished goods on the shelf have shipped. Allocation, substitutes and catch-up production usually make the real loss smaller.",
 };
 // An explanation that keyboard and touch users can open too, not only a mouse hover (Dec 23, 2026).
 function Tip({ text, label = "ⓘ" }) {
