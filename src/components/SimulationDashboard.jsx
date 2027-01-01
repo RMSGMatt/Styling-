@@ -3154,9 +3154,11 @@ export default function SimulationDashboard({
       const rv = g.likely > 0 ? ` and ${usd(g.likely)} likely at risk` : g.max > 0 ? ` and up to ${usd(g.max)} at risk` : "";
       // Dec 31, 2026: both start from the same supply picture (open POs, then releases after the lead time), so the
       // difference is only what each measures.
-      return `Why this differs from Today: Today shows plants short${g.first_short ? ` from ${fmt(g.first_short)}` : ""}${rv}. ` +
-        `Both start from the same stock, open POs and releases, and both catch up at the quoted lead; this run dates when customers feel it, which comes later, ` +
-        `and counts revenue only on customer shipments it misses.`;
+      // Jan 1, 2027: the main gap is the lead-time stretch Today prices for tightening chains, which a baseline leaves out.
+      return `Why this differs from Today: Today shows plants short${g.first_short ? ` from ${fmt(g.first_short)}` : ""}${rv}, ` +
+        `and its dollars assume component lead times stretch as the chains tighten. This baseline has no stretch: only the gap before ` +
+        `releases land. Both start from the same stock, open POs and releases and catch up at the quoted lead; this run dates when ` +
+        `customers feel it, a few days later, and counts only customer shipments missed on their due day.`;
     })();
     const clock = computeClock(clockLevers, clockDate(scorecard?.first_shortage_date, scorecard?.plant_need_by, scorecard?.disruption_start), scorecard?.disruption_start);
     // Exports are titled with the run on screen, not the Run name box, which holds the name for the NEXT run: a layered
