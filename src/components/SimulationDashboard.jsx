@@ -2209,6 +2209,8 @@ export default function SimulationDashboard({
                 if (skuOk && norm(from) === norm(adj.from_facility) && (!adj.to_facility || norm(to) === norm(adj.to_facility))) {
                   const key = ["lead_time_days", "lead_time", "lt"].find((k) => k in row) || "lead_time_days";
                   row[key] = String((Number(row[key]) || 0) + add);
+                  // A catch-up above forecast waits the quoted lead, which stretches too (Jan 1, 2027).
+                  if (row.quoted_lead_days !== undefined && String(row.quoted_lead_days).trim() !== "") row.quoted_lead_days = String((Number(row.quoted_lead_days) || 0) + add);
                   hit += 1;
                 }
               });
@@ -3125,6 +3127,8 @@ export default function SimulationDashboard({
       ? "Service holds through this scenario."
       : vsCopy && !d1
         ? "This scenario adds no customer shortage to what your network already has."
+      : vsCopy && !d0 && d1
+        ? `This scenario adds a customer shortage from ${fmt(d1)}.`   // a lead-time scenario has no disruption dates (Jan 1, 2027)
       : !d0 && d1
         ? `Your network runs short on ${fmt(d1)} without any disruption.`
       : hidden
@@ -3148,7 +3152,7 @@ export default function SimulationDashboard({
     const todayNote = (() => {
       let g = null;
       try { g = JSON.parse(sessionStorage.getItem("forc_today_glance") || "null"); } catch { g = null; }
-      if (!g || !g.decisions || !scorecard?.ok || d0) return "";   // baselines only: a scenario run has its own comparison
+      if (!g || !g.decisions || !scorecard?.ok || d0 || scorecard?.compared_to_copy) return "";   // baselines only: a scenario run has its own comparison
       if (d1 && g.first_short && String(d1).slice(0, 10) < String(g.first_short).slice(0, 10)) return "";   // the run is earlier: nothing to explain
       const usd = (v) => (v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
       const rv = g.likely > 0 ? ` and ${usd(g.likely)} likely at risk` : g.max > 0 ? ` and up to ${usd(g.max)} at risk` : "";
@@ -3192,9 +3196,10 @@ export default function SimulationDashboard({
           {(() => {
             // A run started from a Today row: say why its numbers are bigger than the row's, and offer the after-picture
             // (Dec 31, 2026, Scene 3: $84M here against $23.8M on Today, with no explanation).
-            if (!d0) return null;
             const sc = nextRunScenario;
-            const fromToday = sc && sc.meta && sc.meta.source === "today_decision";
+            if (!d0 && !(sc && sc.meta && sc.meta.source === "today_stretch")) return null;   // a stretch run has no disruption dates
+            const fromToday = sc && sc.meta && (sc.meta.source === "today_decision" || sc.meta.source === "today_stretch");
+            const isStretch = fromToday && sc.meta.source === "today_stretch";
             if (sc && sc.meta && sc.meta.source === "today_allocation") {
               // The allocation test from a To check card (Dec 31, 2026)
               const pct = Math.round((sc.meta.share || 0) * 100);
@@ -3211,8 +3216,13 @@ export default function SimulationDashboard({
             const row = fromToday && g && (g.rows || []).find((x) => x.id === sc.meta.decision_id);
             const usd = (v) => (v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
             if (!fromToday) return null;
+            const stretchText = isStretch ? (sc.meta.parts || []).map((p) => `${p.sku} ${p.weeks} weeks`).join(", ") : "";
             const note = withFix
-              ? `This is the same full cut with the recommended fix applied: ${sc.fix ? `${sc.fix.title}, landing ${fmt(sc.fix.lands)}` : "the row's best fix"}. Compare it with the run without the fix in Simulation History.`
+              ? `This is the same ${isStretch ? "lead-time stretch" : "full cut"} with the recommended fix applied: ${sc.fix ? `${sc.fix.title}, landing ${fmt(sc.fix.lands)}` : "the row's best fix"}. Compare it with the run without the fix in Simulation History.`
+              : isStretch
+              ? `This run is the case Today's row prices: from ${fmt(sc.meta.start)}, lead times stretch (${stretchText}) on every supplier lane of those parts, with open POs landing as promised and no response.` +
+                (row && row.revenue_at_risk ? ` Today prices it at ${usd(row.revenue_at_risk)}${row.likely ? `, or ${usd(row.likely)} likely if suppliers on allocation keep shipping ${row.share ? `${Math.round(row.share * 100)}%` : "part"} of your volume` : ""}.` : "") +
+                " This run dates it by customer shipments missed, which start a few days later."
               : `Why this differs from Today: this run cuts ${sc.meta.sku} completely at ${(sc.meta.sources || []).join(", ")} for ${sc.meta.days} days with no response, and counts every product that uses it.` +
                 (row && row.likely ? ` Today's ${row.name} row shows ${usd(row.likely)} likely${row.share ? `, with ${Math.round(row.share * 100)}% of supply still arriving under allocation` : ""}.` : "") +
                 " It is the do-nothing test, not a forecast.";

@@ -1065,7 +1065,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         // figure and best fix so a run started from a row can say why its numbers differ.
         broker_days: (res.rules || {}).broker_days || 14,
         rows: ds.slice(0, 20).map((g) => ({ id: g.id, name: g.name || g.title, likely: (g.likely || {}).revenue_at_risk ?? null,
-                                            share: (g.likely || {}).share ?? null, runs_short: g.runs_short || null,
+                                            share: (g.likely || {}).share ?? null, runs_short: g.runs_short || null, revenue_at_risk: g.revenue_at_risk ?? null,
                                             fix: ((g.best_fix || (g.answer || {}).best_fix) || {}).title || null })),
       }));
     } catch { /* storage unavailable */ }
@@ -1432,6 +1432,15 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
                                               style={{ all: "unset", cursor: "pointer", color: LIME, fontWeight: 700, textDecoration: "underline" }}>
                                         Test it in Simulate ›
                                       </button>
+                                      {openRow.sim_scenario_cut ? (
+                                        <>
+                                          {" (the lead-time stretch this row prices), or "}
+                                          <button type="button" onClick={() => planFromPanel({ ...openRow, sim_scenario: openRow.sim_scenario_cut })}
+                                                  style={{ all: "unset", cursor: "pointer", color: LIME, textDecoration: "underline" }}>
+                                            test a full cut ›
+                                          </button>
+                                        </>
+                                      ) : null}
                                       {command && sections.ask ? (
                                         <>
                                           {" or "}
