@@ -595,7 +595,7 @@ function ConfidenceChip({ c }) {
 const SEV = { escalate: ["Severe", RED], act: ["Elevated", AMBER], watch: ["Watch", MUTED] };
 
 function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignalActions, onChanged, openId, setOpenId,
-                         panel = false, actId: actIdUp, setActId: setActIdUp, compact = false, onActed = null }) {
+                         panel = false, actId: actIdUp, setActId: setActIdUp, compact = false, onActed = null, lensMode = false }) {
   const [actIdOwn, setActIdOwn] = useState(null); // the opened row whose Act panel is showing
   // With the side panel on, Today owns the opened row's Act state so the panel can show it (Dec 24, 2026).
   const actId = panel ? actIdUp : actIdOwn;
@@ -627,7 +627,8 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
         {rows.length ? (
           <thead>
           <tr>
-            <th scope="col" style={{ ...th, width: "30%" }}>Decision</th>
+            {lensMode ? <th scope="col" style={{ ...th, width: "9%" }}>Status</th> : null}
+            <th scope="col" style={{ ...th, width: lensMode ? "25%" : "30%" }}>Decision</th>
             <th scope="col" style={{ ...th, width: "13%" }}>Runs short</th>
             <th scope="col" style={{ ...th, width: "18%" }}>If you wait</th>
             <th scope="col" style={{ ...th, width: "24%" }}>Best fix</th>
@@ -644,6 +645,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
               <React.Fragment key={g.id}>
               <tr className="forc-row" onClick={(e) => { if (!e.target.closest("button, a, input")) toggle(g.id); }}
                   style={{ cursor: "pointer", background: isOpen ? "#132229" : undefined }}>
+                {lensMode ? <td style={{ ...td, borderBottom: isOpen ? "none" : td.borderBottom }} data-label="Status"><StatusChip s={g.status} /></td> : null}
                 <th scope="row" style={{ ...td, textAlign: "left", fontWeight: 400, borderBottom: isOpen ? "none" : td.borderBottom }}>
                   <button type="button" aria-expanded={isOpen} onClick={() => toggle(g.id)}
                           style={{ all: "unset", cursor: "pointer", fontWeight: 700, color: "#FFFFFF", fontSize: 14.5 }}>
@@ -669,6 +671,9 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                     </span>
                   ) : null}
                   <div style={sub}>{g.parts.join(", ")}</div>
+                  {lensMode && g.incident_signals?.length ? (
+                    <div style={{ ...sub, color: AMBER, fontWeight: 600 }}>New: {g.incident_signals[0].title}{g.incident_signals.length > 1 ? ` and ${g.incident_signals.length - 1} more` : ""}</div>
+                  ) : null}
                   {/* Compact rows (combined layout, Dec 24, 2026): suppliers, signal and brief move to the panel. */}
                   {!compact && g.suppliers?.length ? <div style={sub}>{g.suppliers.join(", ")}</div> : null}
                   {!compact && g.signal ? (
@@ -733,6 +738,11 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
                 <td style={td} data-label="Best fix">
                   <div style={{ fontWeight: 600, color: LIME }}>{fix.title || "Hold and watch"}</div>
                   <div style={sub}>{fix.cost != null ? money(fix.cost) : fix.cost_note || ""}</div>
+                  {lensMode && g.protect?.avoided_likely ? (
+                    <div style={{ ...sub, color: TEXT }} title="The loss without this fix less the loss with it, from the same options the row's dollars use.">
+                      Protects about {money(g.protect.avoided_likely)}{g.protect.basis === "likely" ? " likely" : ""}
+                    </div>
+                  ) : null}
                   {part && !compact ? <div style={sub}>Cheaper: {part.title.toLowerCase()} {money(part.cost)}, <span title={PLANT_DAYS_TIP}>still {Math.round(part.line_down_days)} plant-days short</span></div> : null}
                   {/* A visible way to act from the closed row (Dec 23, 2026): opens the row with the best fix's draft. */}
                   {g.drafts && Object.keys(g.drafts).length && !isOpen ? (
@@ -758,7 +768,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
               </tr>
               {isOpen && !panel && (
                 <tr className="forc-sub" style={{ background: "#132229" }}>
-                  <td colSpan={5} style={{ ...td, padding: "4px 18px 20px 30px" }}>
+                  <td colSpan={lensMode ? 6 : 5} style={{ ...td, padding: "4px 18px 20px 30px" }}>
                     <RowDetail g={g} actId={actId} setActId={setActId} setOpenId={setOpenId} onChanged={onChanged} renderActions={renderActions} onOpen={onOpen} onActed={onActed} />
                   </td>
                 </tr>
@@ -770,7 +780,7 @@ function DecisionTable({ rows, onOpen, renderActions, signals = [], renderSignal
               nothing that needs the buyer sits in a second place (Dec 22, 2026). */}
           {signals.length > 0 && (
             <tr className="forc-sub">
-              <th colSpan={5} scope="colgroup" style={{ ...th, background: "#0D181D", textTransform: "none", letterSpacing: 0, fontSize: 13 }}>
+              <th colSpan={lensMode ? 6 : 5} scope="colgroup" style={{ ...th, background: "#0D181D", textTransform: "none", letterSpacing: 0, fontSize: 13 }}>
                 <button type="button" aria-expanded={showSignals} onClick={() => setShowSignals(!showSignals)}
                         style={{ all: "unset", cursor: "pointer", color: MUTED }}>
                   <span aria-hidden="true" style={{ display: "inline-block", width: 14, color: LIME, transform: showSignals ? "rotate(90deg)" : "none" }}>›</span>
@@ -964,6 +974,136 @@ function StartCard({ message, onUpload, onLoaded }) {
 
 // `sections` are the Dashboard's own components, passed in by ControlTower so both pages show the same thing
 // (Dec 22, 2026): brief (the network read and the items with Brief buttons), ask, watchLog, briefs, latestRun.
+// ---------------- Today by buyer lens (Jan 1, 2027; behind the account's Today lenses switch) ----------------
+const STATUS = {
+  act: ["Act", "#F59E8B", "#3A1D1A"], watch: ["Watch", "#F5C451", "#33271A"], in_hand: ["In hand", "#7FB8FF", "#18263A"],
+  healthy: ["Healthy", "#2EC4A6", "#12302B"], option: ["Option", "#B8C6CE", "#1C2830"],
+};
+function StatusChip({ s }) {
+  const [label, color, bg] = STATUS[s] || STATUS.watch;
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "2px 9px", borderRadius: 999, fontSize: 12, fontWeight: 700, color, background: bg, whiteSpace: "nowrap" }}>
+      <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: color }} />{label}
+    </span>
+  );
+}
+function Rollup({ r }) {
+  const keys = ["act", "watch", "in_hand", "healthy", "option"].filter((k) => (r || {})[k]);
+  if (!keys.length) return <span style={{ fontSize: 12.5, color: MUTED }}>Nothing open</span>;
+  return <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{keys.map((k) => <span key={k} style={{ display: "inline-flex", gap: 4 }}><StatusChip s={k} /><span style={{ fontSize: 12.5, color: TEXT, alignSelf: "center" }}>{r[k]}</span></span>)}</span>;
+}
+// Rows the decision table does not draw: a chain's own plant gap, and actions already under way.
+function LensExtraTable({ rows }) {
+  if (!rows.length) return null;
+  const th = { textAlign: "left", fontSize: 11.5, fontWeight: 600, letterSpacing: ".04em", textTransform: "uppercase", color: MUTED, padding: "10px 12px", borderBottom: "1px solid #22323A", background: "#0F1C22" };
+  const td = { padding: "12px", borderBottom: "1px solid #1B2A31", verticalAlign: "top", fontSize: 13.5, color: TEXT };
+  const sub = { fontSize: 12, color: MUTED, marginTop: 3 };
+  return (
+    <div style={{ ...CARD, overflowX: "auto" }}>
+      <table style={{ width: "100%", minWidth: 700, borderCollapse: "separate", borderSpacing: 0 }}>
+        <thead><tr>
+          <th scope="col" style={{ ...th, width: "9%" }}>Status</th><th scope="col" style={{ ...th, width: "27%" }}>Item</th>
+          <th scope="col" style={{ ...th, width: "14%" }}>Runs short</th><th scope="col" style={{ ...th, width: "26%" }}>Why</th>
+          <th scope="col" style={{ ...th, width: "24%" }}>Next</th>
+        </tr></thead>
+        <tbody>
+          {rows.map((r) => r.kind === "chain_gap" ? (
+            <tr key={r.id}>
+              <td style={td}><StatusChip s={r.status} /></td>
+              <th scope="row" style={{ ...td, textAlign: "left" }}><div style={{ fontWeight: 700, color: "#FFFFFF" }}>{r.title}</div><div style={sub}>{r.parts.join(", ")}</div></th>
+              <td style={td}><div style={{ fontWeight: 600, color: RED }}>{day(r.runs_short)}</div><div style={sub}>{whenText(r.runs_short)}</div></td>
+              <td style={td}>About {Math.round(r.gap_days)} days until releases land<div style={sub}>{r.why}</div></td>
+              <td style={td}><div style={{ fontWeight: 600, color: LIME }}>{r.best_move?.title}</div><div style={sub}>{r.order_by_passed ? `Act today; order-by was ${day(r.order_by)}` : `Act by ${day(r.order_by)}`}</div></td>
+            </tr>
+          ) : (
+            <tr key={r.id}>
+              <td style={td}><StatusChip s="in_hand" /></td>
+              <th scope="row" style={{ ...td, textAlign: "left" }}><div style={{ fontWeight: 700, color: "#FFFFFF" }}>{r.title}</div></th>
+              <td style={td}>{r.expected ? day(r.expected) : ""}<div style={sub}>{r.expected ? "expected" : ""}</div></td>
+              <td style={td}>{r.option || "Action under way"}</td>
+              <td style={td}><div style={sub}>Tracked under In progress</div></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+const LENSES = [
+  ["week", "This week", "Keep the lines running", "Stock runs out before your normal releases land.", LIME],
+  ["market", "Market watch", "1 to 6 months", "Early Warning chains: what protecting yourself costs next to what waiting could cost.", AMBER],
+  ["base", "Supply base", "Quarters out", "Second sources, capacity and buffers, so the next crunch costs less.", "#2EC4A6"],
+];
+function LensView({ groups, lv, table, onGo }) {
+  const week = groups.filter((g) => g.lens === "week");
+  const market = groups.filter((g) => g.lens === "market");
+  const extraWeek = [...(lv.week_extra || []), ...(lv.in_hand || []).filter((r) => r.lens === "week")];
+  const extraMarket = (lv.in_hand || []).filter((r) => r.lens === "market");
+  const base = lv.supply_base || [];
+  const counts = { week: week.length + extraWeek.length, market: market.length + extraMarket.length, base: base.length };
+  const nouns = { week: ["decision", "decisions"], market: ["chain", "chains"], base: ["item to plan", "items to plan"] };
+  const go = (id) => document.getElementById(`lens-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const h2 = (color) => ({ margin: 0, fontSize: 18, color });
+  const th = { textAlign: "left", fontSize: 11.5, fontWeight: 600, letterSpacing: ".04em", textTransform: "uppercase", color: MUTED, padding: "10px 12px", borderBottom: "1px solid #22323A", background: "#0F1C22" };
+  const td = { padding: "12px", borderBottom: "1px solid #1B2A31", verticalAlign: "top", fontSize: 13.5, color: TEXT };
+  const sub = { fontSize: 12, color: MUTED, marginTop: 3 };
+  const nextLabel = { scenario: "Start a sourcing war game", optimize: "Price it in Optimize", safetystock: "Open Safety Stock" };
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 12 }}>
+        {LENSES.map(([id, name, horizon, , color]) => (
+          <button key={id} type="button" onClick={() => go(id)}
+                  style={{ ...CARD, textAlign: "left", cursor: "pointer", padding: 16, display: "flex", flexDirection: "column", gap: 6, color: TEXT }}>
+            <span style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: ".08em", color }}>{name.toUpperCase()} · {horizon.toUpperCase()}</span>
+            <span style={{ fontSize: 22, fontWeight: 700, color: "#FFFFFF" }}>{counts[id]} {counts[id] === 1 ? nouns[id][0] : nouns[id][1]}</span>
+            <Rollup r={(lv.rollup || {})[id]} />
+          </button>
+        ))}
+      </div>
+      <div style={{ fontSize: 12.5, color: MUTED }}>
+        Status: <b style={{ color: STATUS.act[1] }}>Act</b> order-by within {lv.rules?.act_days ?? 14} days or passed · <b style={{ color: STATUS.watch[1] }}>Watch</b> a plan with time to act ·{" "}
+        <b style={{ color: STATUS.in_hand[1] }}>In hand</b> a move is under way · <b style={{ color: STATUS.option[1] }}>Option</b> worth considering, nothing at risk
+      </div>
+      {LENSES.slice(0, 2).map(([id, name, , blurb, color]) => {
+        const rows = id === "week" ? week : market;
+        const extra = id === "week" ? extraWeek : extraMarket;
+        return (
+          <section key={id} id={`lens-${id}`} style={{ display: "flex", flexDirection: "column", gap: 8, scrollMarginTop: 80 }}>
+            <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}><h3 style={h2(color)}>{name}</h3><span style={{ fontSize: 13, color: MUTED }}>{blurb}</span></div>
+            {rows.length ? <DecisionTable {...table} rows={rows} signals={[]} lensMode /> : null}
+            <LensExtraTable rows={extra} />
+            {!rows.length && !extra.length ? <div style={{ ...CARD, padding: 14, fontSize: 13.5, color: MUTED }}>Nothing here today.</div> : null}
+          </section>
+        );
+      })}
+      <section id="lens-base" style={{ display: "flex", flexDirection: "column", gap: 8, scrollMarginTop: 80 }}>
+        <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}><h3 style={h2("#2EC4A6")}>Supply base</h3><span style={{ fontSize: 13, color: MUTED }}>{LENSES[2][3]}</span></div>
+        {base.length ? (
+          <div style={{ ...CARD, overflowX: "auto" }}>
+            <table style={{ width: "100%", minWidth: 700, borderCollapse: "separate", borderSpacing: 0 }}>
+              <thead><tr>
+                <th scope="col" style={{ ...th, width: "9%" }}>Status</th><th scope="col" style={{ ...th, width: "24%" }}>What to plan</th>
+                <th scope="col" style={{ ...th, width: "31%" }}>Why</th><th scope="col" style={{ ...th, width: "20%" }}>Option</th><th scope="col" style={{ ...th, width: "16%" }}>Next step</th>
+              </tr></thead>
+              <tbody>
+                {base.map((b) => (
+                  <tr key={b.id}>
+                    <td style={td}><StatusChip s={b.status} /></td>
+                    <th scope="row" style={{ ...td, textAlign: "left", fontWeight: 700, color: "#FFFFFF" }}>{b.title}</th>
+                    <td style={td}>{b.why}</td>
+                    <td style={td}><div style={{ fontWeight: 600, color: "#2EC4A6" }}>{b.option}</div>{b.option_note ? <div style={sub}>{b.option_note}</div> : null}</td>
+                    <td style={td}>{nextLabel[b.to] ? <button type="button" onClick={() => onGo(b.to)} style={{ all: "unset", cursor: "pointer", color: LIME, fontWeight: 700, textDecoration: "underline" }}>{nextLabel[b.to]} ›</button> : null}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <div style={{ ...CARD, padding: 14, fontSize: 13.5, color: MUTED }}>Nothing to plan from today's data.</div>}
+      </section>
+    </div>
+  );
+}
+
 export default function TodayView({ renderMap, networkStrip, headlines = [], onOpenChain, onOpenDashboard, sections = {},
                                     renderActions, signals = [], renderSignalActions, onOpenPlan, onOpenBrief, onOpenBuffer, onOpenScreening }) {
   const [res, setRes] = useState(null);
@@ -1121,7 +1261,10 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
   const askAbout = (g) => { closePanel(); askText(`What if ${partOf(g)} lead times slip four more weeks?`); };
   const askTop = command && sections.ask && !showTeam;
   // To check (Dec 28, 2026): things that changed, no decision yet, from engines that already raise them.
-  const toCheck = command && !showTeam ? (res?.to_check || []).filter((c) => !checkedIds.has(c.id)) : [];
+  // With the lenses on, an incident that touches a decision's supplier shows on that row instead (Jan 1, 2027).
+  const linkedIds = new Set((res?.lenses && res?.lens_view?.linked_ids) || []);
+  const toCheck = command && !showTeam ? (res?.to_check || []).filter((c) => !checkedIds.has(c.id) && !linkedIds.has(c.id)) : [];
+  const goLens = (to) => { if (to === "safetystock") onOpenBuffer?.(); else onOpenPlan?.({}); };
   const openCheck = (c) => {
     const to = c?.action?.to;
     if (to === "safetystock") onOpenBuffer?.();
@@ -1261,8 +1404,18 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
           {byView === "supplier" && Array.isArray(res.suppliers) ? (
             <SupplierView suppliers={res.suppliers} onOpenDecision={(id) => { if (!panel) setByView("decision"); setOpenId(id); }} />
           ) : (
+          res.lenses && res.lens_view ? (
+            // Today by buyer lens (Jan 1, 2027): the same decision table, one per lens, with the other signals after.
+            <>
+              <LensView groups={groups} lv={res.lens_view} onGo={goLens}
+                        table={{ onActed: acted, onOpen: open, renderActions, onChanged: reload, openId, setOpenId, panel, actId, setActId, compact: command && panel }} />
+              {signals.length ? <DecisionTable rows={[]} onActed={acted} onOpen={open} renderActions={renderActions} signals={signals} renderSignalActions={renderSignalActions} onChanged={reload}
+                                               openId={openId} setOpenId={setOpenId} panel={panel} actId={actId} setActId={setActId} compact={command && panel} /> : null}
+            </>
+          ) : (
           <DecisionTable rows={groups} onActed={acted} onOpen={open} renderActions={renderActions} signals={signals} renderSignalActions={renderSignalActions} onChanged={reload}
                          openId={openId} setOpenId={setOpenId} panel={panel} actId={actId} setActId={setActId} compact={command && panel} />
+          )
           )}
           <Parked rows={res.parked} onChanged={reload} />
         </section>

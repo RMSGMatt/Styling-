@@ -634,7 +634,7 @@ function UsersSection() {
   };
 
   // Today's four switches per account (Dec 26, 2026): set by console commands before, now here.
-  const TODAY_SWITCHES = [["view", "today-view", "Today page"], ["panel", "today-panel", "Side panel"], ["command", "today-command", "Combined layout"], ["team", "today-team", "Team view"]];
+  const TODAY_SWITCHES = [["view", "today-view", "Today page"], ["panel", "today-panel", "Side panel"], ["command", "today-command", "Combined layout"], ["team", "today-team", "Team view"], ["lenses", "today-lenses", "Buyer lenses"]];
   const setToday = async (row, key, route, on) => {
     try {
       const base = normalizeBase(API_BASE);
