@@ -2231,6 +2231,9 @@ export default function SimulationDashboard({
         if (transformedLanes && files.lanes) setFormFile(formData, "base_lanes", files.lanes, "base_lanes.csv");
         const effLabel = runLabel || (() => { try { const n = localStorage.getItem("currentScenarioName"); return n ? `${n} (${new Date().toISOString().slice(0, 10)})` : ""; } catch (e) { return ""; } })();
         if (effLabel) formData.append("run_name", effLabel);
+        // The scenario's own description, kept under the run's name so the Verdict can explain the run after the
+        // scenario itself is cleared (Jan 1, 2027: a stretch run from Today showed the baseline note instead).
+        try { if (effLabel && scenarioData?.meta) sessionStorage.setItem(`forc_run_meta:${effLabel}`, JSON.stringify({ ...scenarioData, extraReceipts: undefined })); } catch { /* storage unavailable */ }
         await handleSubmit(formData);
       }
     } catch (err) { alert("Scenario run failed. Check console + backend logs for details."); }
@@ -3196,7 +3199,11 @@ export default function SimulationDashboard({
           {(() => {
             // A run started from a Today row: say why its numbers are bigger than the row's, and offer the after-picture
             // (Dec 31, 2026, Scene 3: $84M here against $23.8M on Today, with no explanation).
-            const sc = nextRunScenario;
+            const sc = (() => {
+              // The run on screen's own scenario first (kept when it ran), else the one set for the next run.
+              try { const kept = JSON.parse(sessionStorage.getItem(`forc_run_meta:${shownRunName || ""}`) || "null"); if (kept && kept.meta) return kept; } catch { /* none kept */ }
+              return nextRunScenario;
+            })();
             if (!d0 && !(sc && sc.meta && sc.meta.source === "today_stretch")) return null;   // a stretch run has no disruption dates
             const fromToday = sc && sc.meta && (sc.meta.source === "today_decision" || sc.meta.source === "today_stretch");
             const isStretch = fromToday && sc.meta.source === "today_stretch";
