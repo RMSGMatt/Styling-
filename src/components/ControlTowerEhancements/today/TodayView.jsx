@@ -1039,13 +1039,13 @@ const LENSES = [
   ["market", "Market watch", "1 to 6 months", "Early Warning chains: what protecting yourself costs next to what waiting could cost.", AMBER],
   ["base", "Supply base", "Quarters out", "Second sources, capacity and buffers, so the next crunch costs less.", "#2EC4A6"],
 ];
-function LensView({ groups, lv, table, onGo }) {
+function LensView({ groups, lv, table, onGo, cards = { market: [], base: [] }, card = null }) {
   const week = groups.filter((g) => g.lens === "week");
   const market = groups.filter((g) => g.lens === "market");
   const extraWeek = [...(lv.week_extra || []), ...(lv.in_hand || []).filter((r) => r.lens === "week")];
   const extraMarket = (lv.in_hand || []).filter((r) => r.lens === "market");
   const base = lv.supply_base || [];
-  const counts = { week: week.length + extraWeek.length, market: market.length + extraMarket.length, base: base.length };
+  const counts = { week: week.length + extraWeek.length, market: market.length + extraMarket.length, base: base.length + cards.base.length };
   const nouns = { week: ["decision", "decisions"], market: ["chain", "chains"], base: ["item to plan", "items to plan"] };
   const go = (id) => document.getElementById(`lens-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   const h2 = (color) => ({ margin: 0, fontSize: 18, color });
@@ -1062,6 +1062,7 @@ function LensView({ groups, lv, table, onGo }) {
             <span style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: ".08em", color }}>{name.toUpperCase()} · {horizon.toUpperCase()}</span>
             <span style={{ fontSize: 22, fontWeight: 700, color: "#FFFFFF" }}>{counts[id]} {counts[id] === 1 ? nouns[id][0] : nouns[id][1]}</span>
             <Rollup r={(lv.rollup || {})[id]} />
+            {id === "market" && cards.market.length ? <span style={{ fontSize: 12.5, color: MUTED }}>+ {cards.market.length} more watching</span> : null}
           </button>
         ))}
       </div>
@@ -1077,7 +1078,13 @@ function LensView({ groups, lv, table, onGo }) {
             <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}><h3 style={h2(color)}>{name}</h3><span style={{ fontSize: 13, color: MUTED }}>{blurb}</span></div>
             {rows.length ? <DecisionTable {...table} rows={rows} signals={[]} lensMode /> : null}
             <LensExtraTable rows={extra} />
-            {!rows.length && !extra.length ? <div style={{ ...CARD, padding: 14, fontSize: 13.5, color: MUTED }}>Nothing here today.</div> : null}
+            {id === "market" && card && cards.market.length ? (
+              <>
+                <div style={{ fontSize: 13, fontWeight: 700, color: TEXT, marginTop: 4 }}>Watching <span style={{ fontWeight: 500, color: MUTED }}>· tightening, no decision yet</span></div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 10 }}>{cards.market.map(card)}</div>
+              </>
+            ) : null}
+            {!rows.length && !extra.length && !(id === "market" && cards.market.length) ? <div style={{ ...CARD, padding: 14, fontSize: 13.5, color: MUTED }}>Nothing here today.</div> : null}
           </section>
         );
       })}
@@ -1103,7 +1110,10 @@ function LensView({ groups, lv, table, onGo }) {
               </tbody>
             </table>
           </div>
-        ) : <div style={{ ...CARD, padding: 14, fontSize: 13.5, color: MUTED }}>Nothing to plan from today's data.</div>}
+        ) : (!cards.base.length ? <div style={{ ...CARD, padding: 14, fontSize: 13.5, color: MUTED }}>Nothing to plan from today's data.</div> : null)}
+        {card && cards.base.length ? (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 10 }}>{cards.base.map(card)}</div>
+        ) : null}
       </section>
     </div>
   );
@@ -1301,13 +1311,8 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
   )) : null;
   // To check and Ask as their own pieces (Dec 28, 2026): To check sits above the plan; Ask sits above Decide now on a
   // phone and below it on a wide screen, so the first screen holds what to act on.
-  const checkEl = toCheck.length ? (
-        <section id="today-check" aria-labelledby="today-check-h" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <h3 id="today-check-h" style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>
-            To check today <span style={{ fontWeight: 500, color: MUTED, fontSize: 13 }}>· changed, no decision yet</span>
-          </h3>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: 10 }}>
-            {toCheck.map((c) => (
+  // One To check card (Dec 28, 2026); with the buyer lenses on, each card sits in its lens (Jan 1, 2027).
+  const checkCard = (c) => (
               <div key={c.id} style={{ ...CARD, padding: 14, display: "flex", flexDirection: "column", gap: 6 }}>
                 <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".06em", color: "#F5C451" }}>{c.label}</div>
                 <div style={{ fontSize: 14.5, fontWeight: 600, color: "#FFFFFF", overflowWrap: "anywhere" }}>{c.title}</div>
@@ -1335,7 +1340,21 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
                   </button>
                 </div>
               </div>
-            ))}
+  );
+  // Only while the lenses are on screen (By decision, not Team): otherwise every card stays in To check.
+  const lensesOnTop = !!(res?.lenses && res?.lens_view) && byView === "decision" && !showTeam;
+  const lensKind = (c) => { const k = String(c.kind || ""); return k.startsWith("signal") ? "market" : (k.startsWith("stock") || k === "list") ? "base" : "near"; };
+  const nearCards = lensesOnTop ? toCheck.filter((c) => lensKind(c) === "near") : toCheck;
+  const lensCards = { market: lensesOnTop ? toCheck.filter((c) => lensKind(c) === "market") : [], base: lensesOnTop ? toCheck.filter((c) => lensKind(c) === "base") : [] };
+  const checkEl = nearCards.length ? (
+        <section id="today-check" aria-labelledby="today-check-h" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <h3 id="today-check-h" style={{ margin: 0, fontSize: 16, color: "#FFFFFF" }}>
+            {lensesOnTop
+              ? <>Near your network <span style={{ fontWeight: 500, color: MUTED, fontSize: 13 }}>· not linked to a part yet</span></>
+              : <>To check today <span style={{ fontWeight: 500, color: MUTED, fontSize: 13 }}>· changed, no decision yet</span></>}
+          </h3>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: 10 }}>
+            {nearCards.map(checkCard)}
           </div>
         </section>
   ) : null;
@@ -1356,7 +1375,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
         </section>
   ) : null;
   const doneToday = command && !showTeam && groups.length === 0 && (res.in_progress || []).length > 0 && toCheck.length === 0;
-  const n2 = toCheck.length;
+  const n2 = nearCards.length;
   const fullTitle = n2 && h.decisions ? title.replace(/ to make( today)?/, (m0) => ` and ${n2} thing${n2 === 1 ? "" : "s"} to check${m0.includes("today") ? " today" : ""}`).replace(/^(\d+ decisions?)/, "$1") : title;
   // With the buyer lenses on, the lenses are the plan, so Today's plan is not repeated above them (Jan 1, 2027).
   const lensesOn = !!(res.lenses && res.lens_view);
@@ -1414,7 +1433,7 @@ export default function TodayView({ renderMap, networkStrip, headlines = [], onO
           res.lenses && res.lens_view ? (
             // Today by buyer lens (Jan 1, 2027): the same decision table, one per lens, with the other signals after.
             <>
-              <LensView groups={groups} lv={res.lens_view} onGo={goLens}
+              <LensView groups={groups} lv={res.lens_view} onGo={goLens} cards={lensCards} card={checkCard}
                         table={{ onActed: acted, onOpen: open, renderActions, onChanged: reload, openId, setOpenId, panel, actId, setActId, compact: command && panel }} />
               {signals.length ? <DecisionTable rows={[]} onActed={acted} onOpen={open} renderActions={renderActions} signals={signals} renderSignalActions={renderSignalActions} onChanged={reload}
                                                openId={openId} setOpenId={setOpenId} panel={panel} actId={actId} setActId={setActId} compact={command && panel} /> : null}
